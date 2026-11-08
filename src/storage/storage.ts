@@ -77,6 +77,11 @@ function migrate(db: ShotdayDb): ShotdayDb {
   // of `undefined`, while existing user data is preserved.
   const empty = cloneEmpty();
   const profile = { ...empty.profile, ...(db.profile ?? {}) };
+  const rawInjections = Array.isArray(db.injections) ? db.injections : [];
+  profile.lifetimeInjectionsCount = Math.max(
+    profile.lifetimeInjectionsCount ?? 0,
+    rawInjections.length,
+  );
   const rawWeightEntries = Array.isArray(db.weightEntries) ? db.weightEntries : [];
   const rawRefillHistory = Array.isArray(db.refillHistory) ? db.refillHistory : [];
   const refill = db.refill ?? null;

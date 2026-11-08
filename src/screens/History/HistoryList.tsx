@@ -34,7 +34,12 @@ interface DateGroup {
 export function HistoryList({ db, onDeleteEntry }: HistoryListProps): React.ReactElement {
   const theme = useTheme();
   const { hasProAccess, openPaywall } = useProAccess();
-  const limitReached = isFreeShotLimitReached(db.injections.length, hasProAccess);
+  const effectiveCount = Math.max(db.injections.length, db.profile.lifetimeInjectionsCount ?? 0);
+  const limitReached = isFreeShotLimitReached(
+    db.injections.length,
+    hasProAccess,
+    db.profile.lifetimeInjectionsCount,
+  );
 
   const groups = useMemo<DateGroup[]>(() => {
     const timeline = buildTimeline(db);
@@ -124,7 +129,7 @@ export function HistoryList({ db, onDeleteEntry }: HistoryListProps): React.Reac
           <Lock size={16} color={limitReached ? theme.colors.danger : theme.colors.primary} style={{ marginRight: 8 }} />
           <View style={{ flex: 1 }}>
             <Text style={[theme.typography.captionMedium, { color: limitReached ? theme.colors.danger : theme.colors.primary }]}>
-              {limitReached ? 'FREE SHOT LIMIT REACHED (3/3)' : `FREE TIER (${db.injections.length}/${FREE_SHOT_LIMIT} SHOTS LOGGED)`}
+              {limitReached ? 'FREE SHOT LIMIT REACHED (3/3)' : `FREE TIER (${effectiveCount}/${FREE_SHOT_LIMIT} SHOTS LOGGED)`}
             </Text>
             <Text style={[theme.typography.caption, { color: theme.colors.textMuted, marginTop: 2 }]}>
               {limitReached

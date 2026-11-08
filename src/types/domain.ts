@@ -304,6 +304,12 @@ export interface UserProfile {
    * Prevents re-opening the paywall automatically on every subsequent cold launch.
    */
   hasSeenOnboardingPaywall?: boolean;
+  /**
+   * Monotonically increasing counter of total lifetime injections logged on this device.
+   * Unlike db.injections.length, this counter is never decremented when an entry is deleted,
+   * preventing free-tier limit evasion by deleting historical records.
+   */
+  lifetimeInjectionsCount?: number;
 }
 
 // ────────────────────────────────────────────────────────────────────
@@ -349,6 +355,7 @@ export const DEFAULT_PROFILE: UserProfile = {
   proUntil: null,
   devProOverride: false,
   hasSeenOnboardingPaywall: false,
+  lifetimeInjectionsCount: 0,
 };
 
 export const EMPTY_DB: ShotdayDb = {

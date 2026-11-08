@@ -113,8 +113,16 @@ function logInjection(
   zone: Injection['zone'],
   takenAt: Date,
 ): ShotdayDb {
+  const nextLifetime = Math.max(
+    db.profile.lifetimeInjectionsCount ?? 0,
+    db.injections.length,
+  ) + 1;
   return {
     ...db,
+    profile: {
+      ...db.profile,
+      lifetimeInjectionsCount: nextLifetime,
+    },
     injections: [
       {
         id: `inj-${takenAt.getTime()}-${zone}`,
@@ -1287,10 +1295,25 @@ describe('User Journey: Active GLP-1 Levels, Half-Life Curve & Titration Simulat
     // Free user logs 3rd shot (reaches max free limit)
     db = logInjection(db, 'BELLY_LL', new Date('2026-08-23T09:00:00Z'));
     expect(db.injections).toHaveLength(3);
-    expect(isFreeShotLimitReached(db.injections.length, false)).toBe(true);
+    expect(isFreeShotLimitReached(db.injections.length, false, db.profile.lifetimeInjectionsCount)).toBe(true);
+
+    // Anti-loophole regression: user deletes an old injection from history to bypass limit
+    const dbWithDeletedShot: ShotdayDb = {
+      ...db,
+      injections: db.injections.slice(0, 2), // length drops to 2
+    };
+    expect(dbWithDeletedShot.injections).toHaveLength(2);
+    // Lifetime count stays 3, so limit is STILL reached (loophole blocked!)
+    expect(
+      isFreeShotLimitReached(
+        dbWithDeletedShot.injections.length,
+        false,
+        dbWithDeletedShot.profile.lifetimeInjectionsCount,
+      ),
+    ).toBe(true);
 
     // Attempting to check limit before 4th shot confirms limit is reached
-    const block4thShot = isFreeShotLimitReached(db.injections.length, false);
+    const block4thShot = isFreeShotLimitReached(db.injections.length, false, db.profile.lifetimeInjectionsCount);
     expect(block4thShot).toBe(true);
 
     // User purchases Pro subscription (proUntil set in future)
@@ -1305,7 +1328,7 @@ describe('User Journey: Active GLP-1 Levels, Half-Life Curve & Titration Simulat
     expect(proEnt).toBe('PRO');
 
     // Pro user is unblocked to log 4th shot and beyond
-    expect(isFreeShotLimitReached(db.injections.length, true)).toBe(false);
+    expect(isFreeShotLimitReached(db.injections.length, true, db.profile.lifetimeInjectionsCount)).toBe(false);
     db = logInjection(db, 'BELLY_LR', new Date('2026-08-30T09:00:00Z'));
     expect(db.injections).toHaveLength(4);
   });

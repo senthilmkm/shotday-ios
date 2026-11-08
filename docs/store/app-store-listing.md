@@ -5,10 +5,10 @@ within Apple's hard limits as of June 2026:
 
 | Field | Limit | Used |
 |---|---|---|
-| App name | 30 chars | 7 |
+| App name | 30 chars | 29 |
 | Subtitle | 30 chars | 28 |
 | Promotional text | 170 chars | 163 |
-| Keywords | 100 chars | 99 |
+| Keywords | 100 chars | 97 |
 | Description | 4000 chars | ~2950 |
 | What's New | 4000 chars | ~480 |
 
@@ -17,13 +17,13 @@ within Apple's hard limits as of June 2026:
 ## App Name (30)
 
 ```
-Shotday
+Shotday – GLP-1 Injection Log
 ```
 
 ## Subtitle (30)
 
 ```
-Weekly GLP-1 tracker, no cloud
+Weekly dose & refill tracker
 ```
 
 ## Promotional Text (170)
@@ -36,7 +36,7 @@ The log is free. 14-day Pro trial for coach, reports, alerts. Track shots, sympt
 ## Keywords (100, comma-separated, no spaces after commas)
 
 ```
-glp1,ozempic,wegovy,mounjaro,zepbound,injection,tracker,semaglutide,tirzepatide,refill,protein,dose
+semaglutide,tirzepatide,ozempic,wegovy,mounjaro,zepbound,calendar,reminder,symptom,protein,weight
 ```
 
 ---

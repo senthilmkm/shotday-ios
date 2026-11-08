@@ -4,6 +4,7 @@ import { Alert, Dimensions, Pressable, ScrollView, StyleSheet, Text, View } from
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button } from '../../components/Button';
 import { DateTimePickerSheet } from '../../components/DateTimePickerSheet';
+import { ShareableProgressCard } from '../../components/ShareableProgressCard';
 import { ShotCelebrationModal } from '../../components/ShotCelebrationModal';
 import { checkDoseSafety, type DoseSafety } from '../../domain/doseSafety';
 import { isFreeShotLimitReached } from '../../domain/proGating';
@@ -109,6 +110,7 @@ export function BodyDiagramScreen({ onLogged }: BodyDiagramScreenProps): React.R
     nextDateStr: string;
     weekCount: number;
   } | null>(null);
+  const [shareCardOpen, setShareCardOpen] = useState(false);
 
   /**
    * Append a brand-new injection for the currently selected zone.
@@ -122,8 +124,16 @@ export function BodyDiagramScreen({ onLogged }: BodyDiagramScreenProps): React.R
       zone: pendingZone,
       doseMg: db.profile.currentDoseMg,
     };
+    const nextLifetimeCount = Math.max(
+      db.profile.lifetimeInjectionsCount ?? 0,
+      db.injections.length,
+    ) + 1;
     updateDb((prev) => ({
       ...prev,
+      profile: {
+        ...prev.profile,
+        lifetimeInjectionsCount: Math.max(prev.profile.lifetimeInjectionsCount ?? 0, nextLifetimeCount),
+      },
       injections: [newInjection, ...prev.injections],
     }));
 
@@ -174,7 +184,13 @@ export function BodyDiagramScreen({ onLogged }: BodyDiagramScreenProps): React.R
   const onLog = (): void => {
     if (!pendingZone) return;
 
-    if (isFreeShotLimitReached(db.injections.length, hasProAccess)) {
+    if (
+      isFreeShotLimitReached(
+        db.injections.length,
+        hasProAccess,
+        db.profile.lifetimeInjectionsCount,
+      )
+    ) {
       Alert.alert(
         'Free limit reached',
         "You've logged 3 free shots! Upgrade to Shotday Pro for unlimited shot logging and full insights.",
@@ -380,6 +396,21 @@ export function BodyDiagramScreen({ onLogged }: BodyDiagramScreenProps): React.R
         weekCount={celebrationData?.weekCount ?? 1}
         onClose={() => {
           setCelebrationData(null);
+          onLogged?.();
+        }}
+        onShareMilestone={() => {
+          setCelebrationData(null);
+          setTimeout(() => {
+            setShareCardOpen(true);
+          }, 250);
+        }}
+      />
+
+      <ShareableProgressCard
+        visible={shareCardOpen}
+        db={db}
+        onClose={() => {
+          setShareCardOpen(false);
           onLogged?.();
         }}
       />

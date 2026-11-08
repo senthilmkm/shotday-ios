@@ -268,7 +268,32 @@ export function PaywallScreen(): React.ReactElement {
               {trialTermsText}
             </Text>
 
-            <Pressable onPress={onRestore} disabled={restoring} style={({ pressed }) => [{ marginTop: 12, opacity: pressed ? 0.5 : 1 }]}>
+            {!isPro && (
+              <Pressable
+                onPress={() => navigation.goBack()}
+                hitSlop={12}
+                accessibilityRole="button"
+                accessibilityLabel="Continue with free tier"
+                style={({ pressed }) => [
+                  styles.continueFreeBtn,
+                  { opacity: pressed ? 0.5 : 0.8 },
+                ]}
+              >
+                <Text
+                  style={[
+                    theme.typography.caption,
+                    {
+                      color: theme.colors.textMuted,
+                      textAlign: 'center',
+                    },
+                  ]}
+                >
+                  Continue with free tier
+                </Text>
+              </Pressable>
+            )}
+
+            <Pressable onPress={onRestore} disabled={restoring} style={({ pressed }) => [{ marginTop: 14, opacity: pressed ? 0.5 : 1 }]}>
               <Text
                 style={[
                   theme.typography.captionMedium,
@@ -449,6 +474,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     marginTop: 12,
+  },
+  continueFreeBtn: {
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+    marginTop: 8,
+    alignItems: 'center',
   },
 });
 

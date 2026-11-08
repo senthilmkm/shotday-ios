@@ -39,16 +39,22 @@ describe('pro gating contract', () => {
     expect(overlap).toEqual([]);
   });
 
-  it('correctly calculates free shot limit reach status', () => {
+  it('correctly calculates free shot limit reach status and blocks deletion bypass', () => {
     expect(FREE_SHOT_LIMIT).toBe(3);
     expect(isFreeShotLimitReached(0, false)).toBe(false);
     expect(isFreeShotLimitReached(2, false)).toBe(false);
     expect(isFreeShotLimitReached(3, false)).toBe(true);
     expect(isFreeShotLimitReached(4, false)).toBe(true);
 
+    // Anti-loophole: deleting an injection so length is 2, but lifetime logged is 3
+    expect(isFreeShotLimitReached(2, false, 3)).toBe(true);
+    expect(isFreeShotLimitReached(1, false, 3)).toBe(true);
+    expect(isFreeShotLimitReached(0, false, 4)).toBe(true);
+
     // Pro users are never limited
     expect(isFreeShotLimitReached(3, true)).toBe(false);
     expect(isFreeShotLimitReached(10, true)).toBe(false);
+    expect(isFreeShotLimitReached(2, true, 3)).toBe(false);
   });
 
   it('paywall benefits include unlimited shot logging and Pro promises', () => {

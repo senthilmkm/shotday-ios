@@ -132,6 +132,26 @@ describe('loadDb', () => {
       },
     ]);
   });
+
+  it('backfills lifetimeInjectionsCount from existing injections on legacy blobs', async () => {
+    const legacy = {
+      schemaVersion: CURRENT_SCHEMA_VERSION,
+      profile: { ...EMPTY_DB.profile }, // lacks lifetimeInjectionsCount
+      injections: [
+        { id: 'inj-1', takenAt: '2026-06-01T00:00:00.000Z', zone: 'BELLY_UL' as const, doseMg: 0.5 },
+        { id: 'inj-2', takenAt: '2026-06-08T00:00:00.000Z', zone: 'BELLY_UR' as const, doseMg: 0.5 },
+      ],
+      sideEffects: [],
+      foods: [],
+      weightEntries: [],
+      doseHistory: [],
+      refill: null,
+      refillHistory: [],
+    };
+    const store = createMemoryStore({ [STORAGE_KEY]: JSON.stringify(legacy) });
+    const db = await loadDb(store);
+    expect(db.profile.lifetimeInjectionsCount).toBe(2);
+  });
 });
 
 describe('saveDb', () => {

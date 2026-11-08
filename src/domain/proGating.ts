@@ -18,10 +18,17 @@ export const FREE_SHOT_LIMIT = 3;
 /**
  * Checks if a user has reached or exceeded the free shot limit.
  * Free users can log up to 3 shots; logging a 4th shot requires Pro.
+ * Compares against both current array length and monotonic lifetimeCount to block
+ * deleting history entries to evade the paywall.
  */
-export function isFreeShotLimitReached(injectionsCount: number, hasProAccess: boolean): boolean {
+export function isFreeShotLimitReached(
+  injectionsCount: number,
+  hasProAccess: boolean,
+  lifetimeCount?: number,
+): boolean {
   if (hasProAccess) return false;
-  return injectionsCount >= FREE_SHOT_LIMIT;
+  const count = Math.max(injectionsCount, lifetimeCount ?? 0);
+  return count >= FREE_SHOT_LIMIT;
 }
 
 export const FREE_FOREVER_FEATURES = [

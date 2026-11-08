@@ -492,9 +492,7 @@ export function HomeScreen(): React.ReactElement {
               <Calendar size={18} color={theme.colors.text} strokeWidth={2} />
             </Pressable>
             <Pressable
-              onPress={() => {
-                if (requireProAccess()) setShareCardOpen(true);
-              }}
+              onPress={() => setShareCardOpen(true)}
               hitSlop={12}
               accessibilityRole="button"
               accessibilityLabel="Share progress card"
