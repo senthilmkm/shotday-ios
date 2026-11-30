@@ -80,14 +80,18 @@ export function rungsForDrug(drug: DrugFamily): DoseRung[] {
  * Returns -1 if not found (e.g., custom dose, or off-ladder value
  * after a drug switch).
  */
+function mgEquals(a: number, b: number): boolean {
+  return Math.abs(a - b) < 1e-6;
+}
+
 export function rungIndexForMg(drug: DrugFamily, mg: number): number {
-  return rungsForDrug(drug).findIndex((r) => r.mg === mg);
+  return rungsForDrug(drug).findIndex((r) => mgEquals(r.mg, mg));
 }
 
 /** Returns the next rung up, or null if already at the top of the ladder. */
 export function nextRung(drug: DrugFamily, currentMg: number): DoseRung | null {
   const rungs = rungsForDrug(drug);
-  const idx = rungs.findIndex((r) => r.mg === currentMg);
+  const idx = rungs.findIndex((r) => mgEquals(r.mg, currentMg));
   if (idx === -1 || idx === rungs.length - 1) return null;
   return rungs[idx + 1] ?? null;
 }
@@ -95,7 +99,7 @@ export function nextRung(drug: DrugFamily, currentMg: number): DoseRung | null {
 /** Returns the previous rung, or null if already at the bottom. */
 export function previousRung(drug: DrugFamily, currentMg: number): DoseRung | null {
   const rungs = rungsForDrug(drug);
-  const idx = rungs.findIndex((r) => r.mg === currentMg);
+  const idx = rungs.findIndex((r) => mgEquals(r.mg, currentMg));
   if (idx <= 0) return null;
   return rungs[idx - 1] ?? null;
 }

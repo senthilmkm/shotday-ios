@@ -1,4 +1,4 @@
-import { Droplet, HeartPulse, Plus, Utensils } from 'lucide-react-native';
+import { Droplet, HeartPulse, Utensils } from 'lucide-react-native';
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
@@ -8,15 +8,22 @@ interface QuickLogMicroBarProps {
   onAddWaterOz: (oz: number) => void;
   onAddProteinGrams: (grams: number) => void;
   onOpenSymptoms: () => void;
+  /** When true, water chip shows ml (still logs 8 oz under the hood). */
+  isMetric?: boolean;
+  /** Hide Symptoms chip when this bar sits inside a protein/water card. */
+  showSymptoms?: boolean;
 }
 
 export function QuickLogMicroBar({
   onAddWaterOz,
   onAddProteinGrams,
   onOpenSymptoms,
+  isMetric = false,
+  showSymptoms = true,
 }: QuickLogMicroBarProps): React.ReactElement {
   const theme = useTheme();
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const waterChip = isMetric ? '+250 ml' : '+8 oz';
 
   const triggerToast = (msg: string) => {
     setToastMessage(msg);
@@ -26,13 +33,13 @@ export function QuickLogMicroBar({
   const handleWater = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
     onAddWaterOz(8);
-    triggerToast('+8 oz water logged! 💧');
+    triggerToast(`${waterChip} water logged`);
   };
 
   const handleProtein = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
     onAddProteinGrams(25);
-    triggerToast('+25g protein logged! 🥩');
+    triggerToast('+25 g protein logged');
   };
 
   const handleSymptoms = () => {
@@ -64,7 +71,7 @@ export function QuickLogMicroBar({
         <Pressable
           onPress={handleWater}
           accessibilityRole="button"
-          accessibilityLabel="Quick log 8 ounces of water"
+          accessibilityLabel={isMetric ? 'Quick log 250 milliliters of water' : 'Quick log 8 ounces of water'}
           style={({ pressed }) => [
             styles.microBtn,
             { opacity: pressed ? 0.6 : 1 },
@@ -72,7 +79,7 @@ export function QuickLogMicroBar({
         >
           <Droplet size={14} color="#06B6D4" strokeWidth={2.5} />
           <Text style={[theme.typography.captionMedium, { color: theme.colors.text, marginLeft: 5, fontSize: 11 }]}>
-            +8 oz Water
+            {waterChip}
           </Text>
         </Pressable>
 
@@ -94,23 +101,25 @@ export function QuickLogMicroBar({
           </Text>
         </Pressable>
 
-        <View style={[styles.divider, { backgroundColor: theme.colors.border }]} />
-
-        {/* Quick Symptoms Check-in */}
-        <Pressable
-          onPress={handleSymptoms}
-          accessibilityRole="button"
-          accessibilityLabel="Open 30 second symptom check-in"
-          style={({ pressed }) => [
-            styles.microBtn,
-            { opacity: pressed ? 0.6 : 1 },
-          ]}
-        >
-          <HeartPulse size={14} color="#EC4899" strokeWidth={2.5} />
-          <Text style={[theme.typography.captionMedium, { color: theme.colors.text, marginLeft: 5, fontSize: 11 }]}>
-            Check-in
-          </Text>
-        </Pressable>
+        {showSymptoms ? (
+          <>
+            <View style={[styles.divider, { backgroundColor: theme.colors.border }]} />
+            <Pressable
+              onPress={handleSymptoms}
+              accessibilityRole="button"
+              accessibilityLabel="Open symptoms log"
+              style={({ pressed }) => [
+                styles.microBtn,
+                { opacity: pressed ? 0.6 : 1 },
+              ]}
+            >
+              <HeartPulse size={14} color="#EC4899" strokeWidth={2.5} />
+              <Text style={[theme.typography.captionMedium, { color: theme.colors.text, marginLeft: 5, fontSize: 11 }]}>
+                Symptoms
+              </Text>
+            </Pressable>
+          </>
+        ) : null}
       </View>
     </View>
   );
@@ -118,7 +127,7 @@ export function QuickLogMicroBar({
 
 const styles = StyleSheet.create({
   wrapper: {
-    marginBottom: 14,
+    marginBottom: 0,
     position: 'relative',
   },
   container: {

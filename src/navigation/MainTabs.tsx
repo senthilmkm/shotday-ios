@@ -10,8 +10,8 @@ import { SideEffectLogScreen } from '../screens/SideEffects/SideEffectLogScreen'
 import { useTheme } from '../theme/ThemeProvider';
 
 /**
- * Bottom tabs. Shot / Food / Symptoms stay usable after the Pro trial
- * ends. Coach, reports, alerts, and milestones remain paywalled.
+ * Bottom tabs — five clear jobs: Home, Shot, Fuel, Symptoms, Settings.
+ * Core logging stays free. Coach / levels / reports / alerts are Pro.
  */
 export type MainTabsParamList = {
   Home: undefined;
@@ -63,6 +63,8 @@ export function MainTabs(): React.ReactElement {
         name="Food"
         component={FoodLogScreen}
         options={{
+          title: 'Fuel',
+          tabBarLabel: 'Fuel',
           tabBarIcon: ({ color, size }) => <Utensils color={color} size={size} strokeWidth={2} />,
         }}
       />

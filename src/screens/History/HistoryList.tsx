@@ -1,7 +1,6 @@
 import { Lock } from 'lucide-react-native';
 import React, { useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { FREE_SHOT_LIMIT, isFreeShotLimitReached } from '../../domain/proGating';
 import { useProAccess } from '../../hooks/useProAccess';
 import { useTheme } from '../../theme/ThemeProvider';
 import { TimelineRow } from './TimelineRow';
@@ -34,12 +33,6 @@ interface DateGroup {
 export function HistoryList({ db, onDeleteEntry }: HistoryListProps): React.ReactElement {
   const theme = useTheme();
   const { hasProAccess, openPaywall } = useProAccess();
-  const effectiveCount = Math.max(db.injections.length, db.profile.lifetimeInjectionsCount ?? 0);
-  const limitReached = isFreeShotLimitReached(
-    db.injections.length,
-    hasProAccess,
-    db.profile.lifetimeInjectionsCount,
-  );
 
   const groups = useMemo<DateGroup[]>(() => {
     const timeline = buildTimeline(db);
@@ -80,10 +73,10 @@ export function HistoryList({ db, onDeleteEntry }: HistoryListProps): React.Reac
             <Lock size={16} color={theme.colors.primary} style={{ marginRight: 8 }} />
             <View style={{ flex: 1 }}>
               <Text style={[theme.typography.captionMedium, { color: theme.colors.primary }]}>
-                FREE TIER (0/{FREE_SHOT_LIMIT} SHOTS LOGGED)
+                SHOTDAY PRO
               </Text>
               <Text style={[theme.typography.caption, { color: theme.colors.textMuted, marginTop: 2 }]}>
-                Subscribe for unlimited shot logging & doctor reports.
+                Unlock live medication curves, smart alerts & doctor reports.
               </Text>
             </View>
             <Text style={[theme.typography.captionMedium, { color: theme.colors.primary, marginLeft: 6 }]}>
@@ -119,22 +112,20 @@ export function HistoryList({ db, onDeleteEntry }: HistoryListProps): React.Reac
             styles.proBanner,
             {
               backgroundColor: theme.colors.surface,
-              borderColor: limitReached ? theme.colors.danger : theme.colors.border,
+              borderColor: theme.colors.border,
               borderRadius: theme.radii.md,
               marginTop: 12,
               opacity: pressed ? 0.9 : 1,
             },
           ]}
         >
-          <Lock size={16} color={limitReached ? theme.colors.danger : theme.colors.primary} style={{ marginRight: 8 }} />
+          <Lock size={16} color={theme.colors.primary} style={{ marginRight: 8 }} />
           <View style={{ flex: 1 }}>
-            <Text style={[theme.typography.captionMedium, { color: limitReached ? theme.colors.danger : theme.colors.primary }]}>
-              {limitReached ? 'FREE SHOT LIMIT REACHED (3/3)' : `FREE TIER (${effectiveCount}/${FREE_SHOT_LIMIT} SHOTS LOGGED)`}
+            <Text style={[theme.typography.captionMedium, { color: theme.colors.primary }]}>
+              SHOTDAY PRO
             </Text>
             <Text style={[theme.typography.caption, { color: theme.colors.textMuted, marginTop: 2 }]}>
-              {limitReached
-                ? 'Upgrade to Shotday Pro for unlimited shot logging & doctor reports.'
-                : 'Subscribe for unlimited shot logging, doctor reports & smart alerts.'}
+              Unlock live medication curves, doctor reports & smart alerts.
             </Text>
           </View>
           <Text style={[theme.typography.captionMedium, { color: theme.colors.primary, marginLeft: 6 }]}>

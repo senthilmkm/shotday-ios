@@ -1,11 +1,11 @@
-import { useNavigation } from '@react-navigation/native';
+import { useIsFocused, useNavigation } from '@react-navigation/native';
 import type { CompositeNavigationProp } from '@react-navigation/native';
 import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import * as Haptics from 'expo-haptics';
-import React, { useMemo, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { Alert, AppState, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button } from '../../components/Button';
 import { Chip } from '../../components/Chip';
@@ -54,6 +54,7 @@ type Nav = CompositeNavigationProp<
 export function SideEffectLogScreen(): React.ReactElement {
   const theme = useTheme();
   const navigation = useNavigation<Nav>();
+  const isFocused = useIsFocused();
   const tabBarHeight = useBottomTabBarHeight();
   const { db, updateDb } = useShotdayDb();
 
@@ -61,8 +62,17 @@ export function SideEffectLogScreen(): React.ReactElement {
   const [chips, setChips] = useState<SideEffectChip[]>([]);
   const [customDraft, setCustomDraft] = useState('');
   const [customs, setCustoms] = useState<string[]>([]);
+  const [now, setNow] = useState(() => new Date());
 
-  const now = useMemo(() => new Date(), []);
+  useEffect(() => {
+    if (!isFocused) return;
+    setNow(new Date());
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') setNow(new Date());
+    });
+    return () => sub.remove();
+  }, [isFocused]);
+
   const day = dayAfterShot(db.injections, now);
   const last = mostRecentInjection(db.injections);
   const inWindow = day !== null;
@@ -87,41 +97,60 @@ export function SideEffectLogScreen(): React.ReactElement {
     setCustoms((prev) => prev.filter((_, i) => i !== idx));
   };
 
+  const resetForm = (): void => {
+    setMetrics(defaultMetrics());
+    setChips([]);
+    setCustomDraft('');
+    setCustoms([]);
+  };
+
+  const mergedCustoms = (): string[] => {
+    const draft = customDraft.trim();
+    return draft ? [...customs, draft] : customs;
+  };
+
   const onSave = (): void => {
     const fresh = new Date();
-    // Always stamp the REAL day-after-shot when shot history exists,
-    // even when we're past the prompt window. Earlier versions
-    // stamped 1 for any "ad-hoc" entry, which corrupted the timeline
-    // (a day-5 entry would render as day-1 in Charts).
+    const customSymptoms = mergedCustoms();
+    // Recompute window at save time — tab can stay mounted past day 7.
+    const liveDay = dayAfterShot(db.injections, fresh);
     const realDay = dayAfterShotClamped(db.injections, fresh);
-    const entry = inWindow
+    const postShot = liveDay !== null
       ? buildPostShotEntry({
           metrics,
           chips,
-          customSymptoms: customs,
+          customSymptoms,
           injections: db.injections,
           now: fresh,
         })
-      : buildAdHocEntry({
-          metrics,
-          chips,
-          customSymptoms: customs,
-          doseMg: last?.doseMg ?? db.profile.currentDoseMg,
-          dayAfterShot: realDay ?? 1,
-          now: fresh,
-        });
-    if (!entry) return;
+      : null;
+    const entry =
+      postShot ??
+      buildAdHocEntry({
+        metrics,
+        chips,
+        customSymptoms,
+        doseMg: last?.doseMg ?? db.profile.currentDoseMg,
+        dayAfterShot: realDay ?? 1,
+        now: fresh,
+      });
+    if (!entry) {
+      Alert.alert('Could not save', 'Try again in a moment.');
+      return;
+    }
     updateDb((prev) => ({ ...prev, sideEffects: [entry, ...prev.sideEffects] }));
+    resetForm();
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-    Alert.alert('Logged', 'Saved to your timeline.');
+    // Go straight to Home — next-step card shows what to do next (no blocking alert).
     navigation.navigate('Home');
   };
 
   const onFeelingGreat = (): void => {
     const fresh = new Date();
-    const realDay = dayAfterShotClamped(db.injections, fresh);
     const zeroMetrics = defaultMetrics();
-    const entry = inWindow
+    const liveDay = dayAfterShot(db.injections, fresh);
+    const realDay = dayAfterShotClamped(db.injections, fresh);
+    const postShot = liveDay !== null
       ? buildPostShotEntry({
           metrics: zeroMetrics,
           chips: [],
@@ -129,18 +158,24 @@ export function SideEffectLogScreen(): React.ReactElement {
           injections: db.injections,
           now: fresh,
         })
-      : buildAdHocEntry({
-          metrics: zeroMetrics,
-          chips: [],
-          customSymptoms: [],
-          doseMg: last?.doseMg ?? db.profile.currentDoseMg,
-          dayAfterShot: realDay ?? 1,
-          now: fresh,
-        });
-    if (!entry) return;
+      : null;
+    const entry =
+      postShot ??
+      buildAdHocEntry({
+        metrics: zeroMetrics,
+        chips: [],
+        customSymptoms: [],
+        doseMg: last?.doseMg ?? db.profile.currentDoseMg,
+        dayAfterShot: realDay ?? 1,
+        now: fresh,
+      });
+    if (!entry) {
+      Alert.alert('Could not save', 'Try again in a moment.');
+      return;
+    }
     updateDb((prev) => ({ ...prev, sideEffects: [entry, ...prev.sideEffects] }));
+    resetForm();
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-    Alert.alert('Logged: Feeling Great! ✨', 'Zero symptoms recorded to your timeline.');
     navigation.navigate('Home');
   };
 
@@ -152,12 +187,16 @@ export function SideEffectLogScreen(): React.ReactElement {
   const subtitle = inWindow
     ? `Day ${day} after your ${last?.doseMg ?? '?'} mg shot`
     : last
-      ? 'More than a week since your last shot — saving as a follow-up check-in.'
-      : 'No injection logged yet — saving as an ad-hoc check-in.';
+      ? 'More than a week since your last shot — saving as a follow-up.'
+      : 'No shot logged yet — you can still check in, or log a shot first on the Shot tab.';
 
   return (
-    <SafeAreaView style={[styles.flex, { backgroundColor: theme.colors.bg }]} edges={['top', 'bottom']}>
-      <ScrollView contentContainerStyle={{ padding: theme.spacing.lg, paddingBottom: tabBarHeight + theme.spacing.lg }}>
+    <SafeAreaView style={[styles.flex, { backgroundColor: theme.colors.bg }]} edges={['top']}>
+      <ScrollView
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        contentContainerStyle={{ padding: theme.spacing.lg, paddingBottom: tabBarHeight + theme.spacing.lg }}
+      >
         <Text style={[theme.typography.title, { color: theme.colors.text }]}>How are you feeling?</Text>
         <Text style={[theme.typography.caption, { color: theme.colors.textMuted, marginTop: 4 }]}>
           {subtitle}

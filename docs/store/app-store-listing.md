@@ -30,7 +30,7 @@ Weekly dose & refill tracker
 *(can be edited any time without re-submitting; great for launch / sales / holidays)*
 
 ```
-The log is free. 14-day Pro trial for coach, reports, alerts. Track shots, symptoms, dose, protein, refills on device.
+Logging is free forever. Start a 14-day Apple trial of Pro for coach, reports, and alerts — cancel anytime.
 ```
 
 ## Keywords (100, comma-separated, no spaces after commas)
@@ -78,7 +78,7 @@ Full dark and light themes that follow iOS system settings, or pick one manually
 Shotday is a tracking tool, not medical advice. It's built from publicly available manufacturer guidance and standard nutrition science. Always consult your prescribing physician before starting, stopping, or changing any medication. In an emergency, call your local emergency number.
 
 ▸ SHOTDAY PRO
-The log is free. Shot, food, symptom, dose, refill, history, and weight tracking stay available after the trial. Optional Shotday Pro adds Cycle Concierge, doctor-ready reports, milestones, and smart alerts — $4.99/month or $29.99/year (auto-renewable via your Apple ID), with a 14-day free trial. Cancel any time in your Apple ID Account Settings. Your data stays on your device whether or not you subscribe.
+The log is free forever. Shot, food, symptom, dose, refill, history, and weight tracking never require a subscription. Optional Shotday Pro adds Cycle Concierge, estimated medication levels, doctor-ready reports, milestones, and smart alerts — $4.99/month or $29.99/year (auto-renewable via your Apple ID), with a 14-day free trial through Apple when you subscribe. Cancel any time in your Apple ID Account Settings. Your data stays on your device whether or not you subscribe.
 
 ————————
 

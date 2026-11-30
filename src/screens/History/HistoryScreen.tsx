@@ -9,6 +9,7 @@ import { DateTimePickerSheet } from '../../components/DateTimePickerSheet';
 import { useShotdayDb } from '../../hooks/useShotdayDb';
 import type { AppStackParamList } from '../../navigation/AppNavigator';
 import { useTheme } from '../../theme/ThemeProvider';
+import { deferPresentation } from '../../utils/deferPresentation';
 import { HistoryCalendar } from './HistoryCalendar';
 import { HistoryCharts } from './HistoryCharts';
 import { HistoryList } from './HistoryList';
@@ -78,6 +79,8 @@ export function HistoryScreen(): React.ReactElement {
    * action sheet: edit the time (most-requested correction), delete,
    * or cancel. Other entry kinds fall through to the simpler delete
    * confirmation.
+   *
+   * Defer follow-up Alert/Modal so iOS doesn't drop nested presentations.
    */
   const onEntryLongPress = useCallback(
     (entry: TimelineEntry): void => {
@@ -93,11 +96,17 @@ export function HistoryScreen(): React.ReactElement {
           {
             text: 'Edit time',
             onPress: () => {
-              setEditingInjectionId(inj.id);
-              setEditingInjectionDate(new Date(inj.takenAt));
+              deferPresentation(() => {
+                setEditingInjectionId(inj.id);
+                setEditingInjectionDate(new Date(inj.takenAt));
+              });
             },
           },
-          { text: 'Delete', style: 'destructive', onPress: () => confirmDelete(entry) },
+          {
+            text: 'Delete',
+            style: 'destructive',
+            onPress: () => deferPresentation(() => confirmDelete(entry)),
+          },
           { text: 'Cancel', style: 'cancel' },
         ],
       );

@@ -56,13 +56,13 @@ export function DateTimePickerSheet(props: Props): React.ReactElement {
 
   return (
     <Modal animationType="slide" transparent visible={visible} onRequestClose={onClose}>
-      <Pressable
-        style={styles.backdrop}
-        onPress={onClose}
-        accessibilityRole="button"
-        accessibilityLabel={`Dismiss ${title}`}
-      />
-      <View style={styles.anchor}>
+      <View style={styles.root}>
+        <Pressable
+          style={styles.backdrop}
+          onPress={onClose}
+          accessibilityRole="button"
+          accessibilityLabel={`Dismiss ${title}`}
+        />
         <View
           style={[
             styles.sheet,
@@ -90,7 +90,7 @@ export function DateTimePickerSheet(props: Props): React.ReactElement {
             onChange={handleChange}
             maximumDate={maximumDate}
             minimumDate={minimumDate}
-            themeVariant={theme.colors.bg === '#000' ? 'dark' : undefined}
+            themeVariant={theme.mode === 'dark' ? 'dark' : 'light'}
             style={styles.picker}
           />
 
@@ -120,8 +120,8 @@ export function DateTimePickerSheet(props: Props): React.ReactElement {
 }
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)' },
-  anchor: { justifyContent: 'flex-end' },
+  root: { flex: 1, justifyContent: 'flex-end' },
+  backdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.4)' },
   sheet: { paddingTop: 8 },
   picker: { alignSelf: 'stretch' },
 });

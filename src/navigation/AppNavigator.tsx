@@ -47,7 +47,7 @@ function ProtectedMedicationLevelScreen(): React.ReactElement {
   return (
     <ProtectedFeature
       title="Unlock estimated medication levels"
-      body="Subscribe for GLP-1 level curves, peak/trough timing, and titration tools. Shot logging stays free."
+      body="Pro unlocks GLP-1 level curves, peak/trough timing, and titration tools."
       onClose={() => navigation.goBack()}
     >
       <MedicationLevelScreen />
@@ -60,7 +60,7 @@ function ProtectedDoctorReportScreen(): React.ReactElement {
   return (
     <ProtectedFeature
       title="Unlock doctor-ready reports"
-      body="Subscribe to generate a shareable GLP-1 summary. Shot, food, and symptom logging stay free."
+      body="Pro unlocks a shareable GLP-1 summary for appointments."
       onClose={() => navigation.goBack()}
     >
       <DoctorReportScreen />
@@ -73,7 +73,7 @@ function ProtectedWeeklyProgressScreen(): React.ReactElement {
   return (
     <ProtectedFeature
       title="Unlock weekly milestones"
-      body="Subscribe for progress score, weight milestones, and weekly rhythm. Shot, food, and symptom logging stay free."
+      body="Pro unlocks progress score, weight milestones, and weekly rhythm."
       onClose={() => navigation.goBack()}
     >
       <WeeklyProgressScreen />
@@ -112,7 +112,7 @@ export function AppNavigator(): React.ReactElement {
         component={DoseLadderScreen}
         options={{
           presentation: 'modal',
-          headerTitle: '',
+          headerShown: false,
           animation: 'slide_from_bottom',
         }}
       />
@@ -121,7 +121,7 @@ export function AppNavigator(): React.ReactElement {
         component={RefillScreen}
         options={{
           presentation: 'modal',
-          headerTitle: '',
+          headerShown: false,
           animation: 'slide_from_bottom',
         }}
       />
@@ -150,7 +150,7 @@ export function AppNavigator(): React.ReactElement {
         component={PaywallScreen}
         options={{
           presentation: 'modal',
-          headerTitle: '',
+          headerShown: false,
           animation: 'slide_from_bottom',
           gestureEnabled: true,
         }}

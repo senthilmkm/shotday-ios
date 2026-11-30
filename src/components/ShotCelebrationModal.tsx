@@ -64,11 +64,13 @@ export function ShotCelebrationModal({
           </View>
 
           <Text style={[theme.typography.hero, { color: theme.colors.text, fontSize: 24, textAlign: 'center', marginTop: 16 }]}>
-            Week {weekCount > 0 ? weekCount : 1} Shot Logged! 🏆
+            {weekCount <= 1 ? 'First shot logged!' : `Week ${weekCount} shot logged!`}
           </Text>
 
           <Text style={[theme.typography.body, { color: theme.colors.textMuted, textAlign: 'center', marginTop: 6, lineHeight: 20 }]}>
-            Consistency protects your progress. Your body will absorb this dose smoothly over the coming days.
+            {weekCount <= 1
+              ? 'Nice start. Next up on Home: protein and water while appetite is quiet.'
+              : 'Consistency protects your progress. Next on Home: protein, water, and how you feel.'}
           </Text>
 
           {/* Dose & Site Recap */}
@@ -104,27 +106,27 @@ export function ShotCelebrationModal({
             </View>
           </View>
 
-          {onShareMilestone && (
-            <Button
-              label="✨ Share Milestone & Stats"
-              variant="secondary"
-              fullWidth
-              size="lg"
-              onPress={() => {
-                onClose();
-                onShareMilestone();
-              }}
-              style={{ marginTop: 16 }}
-            />
-          )}
-
           <Button
-            label="Done"
+            label={weekCount <= 1 ? "Continue — what's next" : 'Continue on Home'}
             fullWidth
             size="lg"
             onPress={onClose}
-            style={{ marginTop: onShareMilestone ? 10 : 20 }}
+            style={{ marginTop: 20 }}
           />
+
+          {onShareMilestone && (weekCount === 1 || weekCount % 4 === 0) ? (
+            <Button
+              label="Share progress"
+              variant="ghost"
+              fullWidth
+              onPress={() => {
+                // Parent closes celebration then opens share after a defer —
+                // calling onClose here would race a second modal on iOS.
+                onShareMilestone();
+              }}
+              style={{ marginTop: 8 }}
+            />
+          ) : null}
         </View>
       </View>
     </Modal>

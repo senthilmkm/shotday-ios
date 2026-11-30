@@ -58,36 +58,6 @@ export function DoseLadderScreen(): React.ReactElement {
   const [customUnit, setCustomUnit] = useState<'MG' | 'UNITS'>('MG');
   const [customMg, setCustomMg] = useState('');
 
-  const bumpTo = (rung: DoseRung): void => {
-    Alert.alert(
-      `Move up to ${rung.label}?`,
-      'Future shots will be logged at this dose. Past entries are preserved.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Confirm',
-          style: 'default',
-          onPress: () => commit(rung.label, rung.mg),
-        },
-      ],
-    );
-  };
-
-  const dropTo = (rung: DoseRung): void => {
-    Alert.alert(
-      `Step back to ${rung.label}?`,
-      'Use this if your doctor lowered your dose or side effects became too strong.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Confirm',
-          style: 'destructive',
-          onPress: () => commit(rung.label, rung.mg),
-        },
-      ],
-    );
-  };
-
   const commit = (label: string, mg: number): void => {
     updateDb((prev) => ({
       ...prev,
@@ -100,14 +70,74 @@ export function DoseLadderScreen(): React.ReactElement {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
   };
 
+  /**
+   * Pick any rung. Must work when dose is unset or off-ladder (currentIdx < 0) —
+   * previously those taps were no-ops. Avoid nested Alert.alert (iOS often
+   * drops the second sheet, which felt like “can’t select doses”).
+   */
+  const selectRung = (rung: DoseRung): void => {
+    // Same mg + same label → already current. Allow label-only switch
+    // (e.g. "25 units" → "0.25 mg") when labels differ.
+    if (sameMg(rung.mg, currentMg) && rung.label === (db.profile.currentDoseLabel || '')) return;
+
+    // Unset or off-ladder: any tap sets the dose.
+    if (currentIdx < 0 || currentMg <= 0 || stranded) {
+      Alert.alert(
+        `Set dose to ${rung.label}?`,
+        'Future shots will use this dose. Past logs stay as they were.',
+        [
+          { text: 'Cancel', style: 'cancel' },
+          { text: 'Set dose', onPress: () => commit(rung.label, rung.mg) },
+        ],
+      );
+      return;
+    }
+
+    const goingUp = rung.mg > currentMg;
+    if (goingUp && !eligible) {
+      Alert.alert(
+        `Change to ${rung.label}?`,
+        `Standard practice is ${STANDARD_ESCALATION_INTERVAL_DAYS} days per dose. ${daysToBump} day${daysToBump === 1 ? '' : 's'} left on ${db.profile.currentDoseLabel || 'this dose'}. Change only if your clinician directed it.`,
+        [
+          { text: 'Cancel', style: 'cancel' },
+          {
+            text: 'Change anyway',
+            style: 'destructive',
+            onPress: () => commit(rung.label, rung.mg),
+          },
+        ],
+      );
+      return;
+    }
+
+    Alert.alert(
+      goingUp ? `Move up to ${rung.label}?` : `Step back to ${rung.label}?`,
+      goingUp
+        ? 'Future shots will be logged at this dose. Past entries are preserved.'
+        : 'Use this if your clinician lowered your dose or side effects became too strong.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Confirm',
+          style: goingUp ? 'default' : 'destructive',
+          onPress: () => commit(rung.label, rung.mg),
+        },
+      ],
+    );
+  };
+
   const onSaveCustom = (): void => {
     const val = parseFloat(customMg);
     if (!Number.isFinite(val) || val <= 0) {
       Alert.alert('Invalid', `Enter a positive number of ${customUnit === 'MG' ? 'milligrams' : 'units'}.`);
       return;
     }
+    if (customUnit === 'UNITS' && Math.round(val) < 1) {
+      Alert.alert('Invalid', 'Enter at least 1 syringe unit.');
+      return;
+    }
     const label = customUnit === 'MG' ? `${val} mg` : `${Math.round(val)} units`;
-    const mg = customUnit === 'MG' ? val : val / 100;
+    const mg = customUnit === 'MG' ? val : Math.round(val) / 100;
     commit(label, mg);
     setCustomMg('');
     setCustomOpen(false);
@@ -175,18 +205,24 @@ export function DoseLadderScreen(): React.ReactElement {
               },
             ]}
           >
-            {stranded ? 'OFF THE STANDARD LADDER' : eligible ? 'ELIGIBLE TO BUMP' : 'NOT YET'}
+            {stranded
+              ? 'OFF THE STANDARD LADDER'
+              : currentMg <= 0
+                ? 'PICK A STARTING DOSE'
+                : eligible
+                  ? 'READY TO CHANGE'
+                  : `${daysToBump} DAYS ON THIS DOSE`}
           </Text>
           <Text style={[theme.typography.body, { color: theme.colors.text, marginTop: 4 }]}>
             {stranded
-              ? `${db.profile.currentDoseLabel || `${currentMg} mg`} isn\u2019t a standard ${prettyDrug(db.profile.drug).toLowerCase()} dose. Pick a rung below to align with the FDA schedule, or use \u201CEnter a custom dose\u201D if your prescriber set this on purpose.`
-              : !lastChange
-                ? `Set a starting dose first.`
+              ? `${db.profile.currentDoseLabel || `${currentMg} mg`} isn\u2019t a standard ${prettyDrug(db.profile.drug).toLowerCase()} dose. Tap any dose below to align, or enter a custom dose if your clinician set this on purpose.`
+              : currentMg <= 0
+                ? 'Tap a dose below. You can change it anytime.'
                 : eligible
                   ? upcoming
-                    ? `You can move up to ${upcoming.label} when ready.`
-                    : 'You\u2019re at the top of the ladder.'
-                  : `${daysToBump} day${daysToBump === 1 ? '' : 's'} until you\u2019ve been on ${db.profile.currentDoseLabel} for the standard ${STANDARD_ESCALATION_INTERVAL_DAYS}-day window.`}
+                    ? `Tap ${upcoming.label} (or any other) when your clinician says to change.`
+                    : 'You\u2019re at the top of the ladder. Tap a lower dose to step back.'
+                  : `Tap any dose to change. Clinicians often wait ${STANDARD_ESCALATION_INTERVAL_DAYS} days between increases.`}
           </Text>
         </View>
 
@@ -194,10 +230,10 @@ export function DoseLadderScreen(): React.ReactElement {
         {!isCustom ? (
           <View style={{ marginTop: 24 }}>
             {[...rungs].reverse().map((rung) => {
-              const isCurrent = rung.mg === currentMg;
-              const isPast = currentIdx >= 0 && rung.mg < currentMg;
-              const isFuture = currentIdx >= 0 && rung.mg > currentMg;
-              const isNextStep = upcoming?.mg === rung.mg;
+              const isCurrent = sameMg(rung.mg, currentMg);
+              const isPast = currentIdx >= 0 && rung.mg < currentMg && !isCurrent;
+              const isFuture = currentIdx >= 0 && rung.mg > currentMg && !isCurrent;
+              const isNextStep = upcoming != null && sameMg(upcoming.mg, rung.mg);
               return (
                 <Pressable
                   key={rung.label}
@@ -209,37 +245,11 @@ export function DoseLadderScreen(): React.ReactElement {
                       : isNextStep
                         ? `${rung.label}, next step`
                         : isPast
-                          ? `${rung.label}, previous rung`
-                          : `${rung.label}, future rung`
+                          ? `${rung.label}, previous dose`
+                          : `${rung.label}`
                   }
-                  accessibilityHint={
-                    isCurrent
-                      ? undefined
-                      : isFuture
-                        ? eligible
-                          ? 'Confirms a dose increase'
-                          : 'Not eligible yet — opens override dialog'
-                        : 'Confirms a dose decrease'
-                  }
-                  onPress={() => {
-                    if (isCurrent) return;
-                    if (isFuture) {
-                      if (!eligible) {
-                        Alert.alert(
-                          'Not eligible yet',
-                          `Standard practice is to stay on each dose for ${STANDARD_ESCALATION_INTERVAL_DAYS} days. ${daysToBump} day${daysToBump === 1 ? '' : 's'} to go.`,
-                          [
-                            { text: 'OK', style: 'cancel' },
-                            { text: 'Bump anyway', style: 'destructive', onPress: () => bumpTo(rung) },
-                          ],
-                        );
-                      } else {
-                        bumpTo(rung);
-                      }
-                    } else if (isPast) {
-                      dropTo(rung);
-                    }
-                  }}
+                  accessibilityHint={isCurrent ? undefined : 'Sets this as your current dose'}
+                  onPress={() => selectRung(rung)}
                   style={({ pressed }) => [
                     styles.rung,
                     {
@@ -254,7 +264,7 @@ export function DoseLadderScreen(): React.ReactElement {
                           ? theme.colors.primary
                           : theme.colors.border,
                       borderRadius: theme.radii.md,
-                      opacity: isFuture && !isNextStep ? 0.55 : pressed ? 0.85 : 1,
+                      opacity: pressed ? 0.85 : 1,
                     },
                   ]}
                 >
@@ -352,16 +362,16 @@ export function DoseLadderScreen(): React.ReactElement {
 
       {/* ─── Custom-dose modal ─────────────────────────── */}
       <Modal animationType="slide" transparent visible={customOpen} onRequestClose={() => setCustomOpen(false)}>
-        <Pressable
-          style={styles.modalBackdrop}
-          onPress={() => setCustomOpen(false)}
-          accessibilityRole="button"
-          accessibilityLabel="Dismiss custom dose sheet"
-        />
         <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-          style={styles.modalAnchor}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          style={styles.modalRoot}
         >
+          <Pressable
+            style={styles.modalBackdrop}
+            onPress={() => setCustomOpen(false)}
+            accessibilityRole="button"
+            accessibilityLabel="Dismiss custom dose sheet"
+          />
           <View
             style={[
               styles.modalCard,
@@ -449,6 +459,11 @@ function prettyDrug(d: string): string {
   return d.charAt(0) + d.slice(1).toLowerCase();
 }
 
+/** Ladder mg values are decimals; tolerate tiny float drift from storage/parsing. */
+function sameMg(a: number, b: number): boolean {
+  return Math.abs(a - b) < 1e-6;
+}
+
 function prettyDate(d: Date): string {
   return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
 }
@@ -487,8 +502,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     marginBottom: 8,
   },
-  modalBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)' },
-  modalAnchor: { justifyContent: 'flex-end' },
+  modalRoot: { flex: 1, justifyContent: 'flex-end' },
+  modalBackdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.4)' },
   modalCard: { padding: 24, paddingBottom: 36 },
   modalInput: {
     borderWidth: 1,

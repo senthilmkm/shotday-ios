@@ -1,29 +1,25 @@
-// Entitlement state machine.
+// Entitlement state machine — Apple-trial-only model.
 //
-// Three independent inputs map to one of four states:
-//
-//   devProOverride                    → PRO    (highest priority)
+//   devProOverride                    → PRO
 //   proUntil > now                    → PRO
-//   trialStartedAt + 14d > now        → TRIAL
-//   trialStartedAt + 14d <= now       → EXPIRED
-//   trialStartedAt === null           → NEW_USER
+//   otherwise                         → FREE
 //
-// PRO grants extras regardless of trial status. EXPIRED keeps core
-// logging free (Shot, Food, Symptoms, dose, refill, history, weight)
-// and gates Pro extras: Cycle Concierge, smart alerts, medication
-// levels, weekly progress / milestones, and doctor reports. TRIAL is
-// the happy path with a "Trial ends in N days" banner once we're
-// inside the warning window.
+// Pro extras unlock ONLY via an App Store / RevenueCat subscription
+// (including Apple’s introductory free trial when configured in ASC).
+// There is no local on-device Pro trial.
+//
+// Core logging stays free forever: Shot, Food, Symptoms, dose, refill,
+// history, weight, trough day, local reminders, export.
+//
+// Legacy fields `trialStartedAt` may still exist on old profiles; they
+// no longer grant Pro access.
 
 import type { UserProfile } from '../types/domain';
 
-export type EntitlementState = 'NEW_USER' | 'TRIAL' | 'EXPIRED' | 'PRO';
+export type EntitlementState = 'FREE' | 'PRO';
 
-/** Length of the free trial in days. App Store-friendly default. */
-export const TRIAL_DAYS = 14;
-
-/** Days-remaining threshold below which we surface the trial-ending banner. */
-export const TRIAL_WARNING_DAYS = 3;
+/** Display copy for Apple’s intro when present on the product. */
+export const APPLE_TRIAL_LABEL = '14-day free trial';
 
 /**
  * Computes the current entitlement state. Pure: same inputs → same output.
@@ -39,36 +35,40 @@ export function computeEntitlement(profile: UserProfile, now: Date): Entitlement
     }
   }
 
-  if (!profile.trialStartedAt) return 'NEW_USER';
-  const start = new Date(profile.trialStartedAt).getTime();
-  if (!Number.isFinite(start)) return 'NEW_USER';
-  const expiry = start + TRIAL_DAYS * 24 * 60 * 60 * 1000;
+  return 'FREE';
+}
 
-  return now.getTime() < expiry ? 'TRIAL' : 'EXPIRED';
+/** True when Pro extras are unlocked (paid / Apple-intro subscription only). */
+export function hasAccess(state: EntitlementState): boolean {
+  return state === 'PRO';
 }
 
 /**
- * Days remaining in the trial. Returns 0 once expired (never negative).
- * Returns null when there's no trial (NEW_USER or PRO without trial start).
+ * @deprecated Local trial removed — always null. Kept so older call sites compile.
  */
-export function trialDaysRemaining(profile: UserProfile, now: Date): number | null {
-  if (!profile.trialStartedAt) return null;
-  const start = new Date(profile.trialStartedAt).getTime();
-  if (!Number.isFinite(start)) return null;
-  const expiry = start + TRIAL_DAYS * 24 * 60 * 60 * 1000;
-  const msLeft = expiry - now.getTime();
-  if (msLeft <= 0) return 0;
-  return Math.ceil(msLeft / (1000 * 60 * 60 * 24));
+export function trialDaysRemaining(_profile: UserProfile, _now: Date): number | null {
+  return null;
 }
 
-/** True when Pro extras are unlocked (PRO or in trial). Core logging stays free. */
-export function hasAccess(state: EntitlementState): boolean {
-  return state === 'PRO' || state === 'TRIAL';
+/**
+ * @deprecated Local trial removed — never show local trial banners.
+ */
+export function shouldShowTrialBanner(_profile: UserProfile, _now: Date): boolean {
+  return false;
 }
 
-/** True when the trial-ending banner should appear on home. */
-export function shouldShowTrialBanner(profile: UserProfile, now: Date): boolean {
-  if (computeEntitlement(profile, now) !== 'TRIAL') return false;
-  const days = trialDaysRemaining(profile, now);
-  return days !== null && days <= TRIAL_WARNING_DAYS;
+/**
+ * @deprecated Local trial removed — never show local trial banners.
+ */
+export function shouldShowTrialActiveBanner(_profile: UserProfile, _now: Date): boolean {
+  return false;
 }
+
+/** @deprecated No-op — local Pro trial was removed. */
+export function withTrialStarted(profile: UserProfile, _now?: Date): UserProfile {
+  return profile;
+}
+
+/** Legacy constant; Apple intro length is configured in App Store Connect. */
+export const TRIAL_DAYS = 14;
+export const TRIAL_WARNING_DAYS = 3;

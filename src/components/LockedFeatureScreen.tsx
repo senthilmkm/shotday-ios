@@ -65,7 +65,7 @@ export function LockedFeatureScreen({
         <Text style={[theme.typography.body, { color: theme.colors.textMuted, marginTop: 10, textAlign: 'center', lineHeight: 22 }]}>
           {body}
         </Text>
-        <Button label="Subscribe to unlock" onPress={onUpgrade} fullWidth style={{ marginTop: 22 }} />
+        <Button label="Start free trial" onPress={onUpgrade} fullWidth style={{ marginTop: 22 }} />
       </View>
     </SafeAreaView>
   );

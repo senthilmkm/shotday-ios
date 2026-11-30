@@ -44,11 +44,8 @@ import {
 } from '../domain/dose';
 import {
   computeEntitlement,
-  shouldShowTrialBanner,
-  TRIAL_DAYS,
-  trialDaysRemaining,
+  hasAccess,
 } from '../domain/entitlement';
-import { FREE_SHOT_LIMIT, isFreeShotLimitReached } from '../domain/proGating';
 import { proteinTargetGrams } from '../domain/protein';
 import {
   calculateActiveLevelAt,
@@ -824,163 +821,68 @@ describe('integration: notification plan reacts to state', () => {
 // PHASE E: Trial + subscription gating
 // ────────────────────────────────────────────────────────────────────
 
-describe('integration: subscription lifecycle', () => {
+describe('integration: subscription lifecycle (Apple-trial-only)', () => {
   const ONE_DAY_MS = 24 * 60 * 60 * 1000;
 
-  it('NEW_USER → TRIAL the moment onboarding completes', () => {
+  it('onboarding completes as FREE — no local Pro trial', () => {
     let db = freshDb();
-    expect(computeEntitlement(db.profile, new Date())).toBe('NEW_USER');
+    expect(computeEntitlement(db.profile, new Date())).toBe('FREE');
+    expect(hasAccess(computeEntitlement(db.profile, new Date()))).toBe(false);
 
-    // Simulating the NotificationPermissionScreen `completeOnboarding`.
     const now = new Date(2026, 5, 1, 9, 0);
     db = {
       ...db,
       profile: {
         ...db.profile,
         onboardingComplete: true,
-        trialStartedAt: now.toISOString(),
       },
     };
-    expect(computeEntitlement(db.profile, now)).toBe('TRIAL');
-    expect(trialDaysRemaining(db.profile, now)).toBe(TRIAL_DAYS);
+    expect(computeEntitlement(db.profile, now)).toBe('FREE');
+    expect(hasAccess(computeEntitlement(db.profile, now))).toBe(false);
   });
 
-  it('does not reset trialStartedAt if already set (re-running onboarding)', () => {
-    const original = new Date(2026, 5, 1).toISOString();
-    let db = applyOnboarding(freshDb(), {
-      trialStartedAt: original,
-    });
-    // User goes back through onboarding flow; the screen guards with `?? new Date()`.
-    db = {
-      ...db,
-      profile: {
-        ...db.profile,
-        trialStartedAt: db.profile.trialStartedAt ?? new Date().toISOString(),
-      },
-    };
-    expect(db.profile.trialStartedAt).toBe(original);
-  });
-
-  it('shows the trial-ending banner only inside the warning window', () => {
+  it('legacy trialStartedAt does not grant Pro access', () => {
     const start = new Date(2026, 5, 1);
     const db = applyOnboarding(freshDb(), { trialStartedAt: start.toISOString() });
-
-    // Day 0 — no banner
-    expect(shouldShowTrialBanner(db.profile, start)).toBe(false);
-    // Day 11 — 3 days left → banner
-    expect(
-      shouldShowTrialBanner(db.profile, new Date(start.getTime() + 11 * ONE_DAY_MS)),
-    ).toBe(true);
-    // Day 14 — expired → no banner (paywall takes over)
-    expect(
-      shouldShowTrialBanner(db.profile, new Date(start.getTime() + 14 * ONE_DAY_MS)),
-    ).toBe(false);
+    expect(computeEntitlement(db.profile, start)).toBe('FREE');
+    expect(hasAccess(computeEntitlement(db.profile, start))).toBe(false);
   });
 
-  it('TRIAL → EXPIRED at exactly day 14, blocking Pro extras (not core logging)', () => {
-    const start = new Date(2026, 5, 1);
-    const db = applyOnboarding(freshDb(), { trialStartedAt: start.toISOString() });
+  it('successful purchase moves FREE → PRO via proUntil', () => {
+    let db = applyOnboarding(freshDb());
+    const now = new Date(2026, 5, 20);
+    expect(computeEntitlement(db.profile, now)).toBe('FREE');
 
-    const day13 = new Date(start.getTime() + 13 * ONE_DAY_MS);
-    expect(computeEntitlement(db.profile, day13)).toBe('TRIAL');
-
-    const day14 = new Date(start.getTime() + 14 * ONE_DAY_MS);
-    expect(computeEntitlement(db.profile, day14)).toBe('EXPIRED');
-  });
-
-  it('successful purchase moves EXPIRED → PRO via proUntil', () => {
-    const start = new Date(2026, 5, 1);
-    let db = applyOnboarding(freshDb(), { trialStartedAt: start.toISOString() });
-
-    const day20 = new Date(start.getTime() + 20 * ONE_DAY_MS);
-    expect(computeEntitlement(db.profile, day20)).toBe('EXPIRED');
-
-    // Simulate a successful App Store purchase that grants 1 month.
-    const proUntil = new Date(day20.getTime() + 30 * ONE_DAY_MS).toISOString();
+    const proUntil = new Date(now.getTime() + 30 * ONE_DAY_MS).toISOString();
     db = { ...db, profile: { ...db.profile, proUntil } };
-    expect(computeEntitlement(db.profile, day20)).toBe('PRO');
+    expect(computeEntitlement(db.profile, now)).toBe('PRO');
+    expect(hasAccess(computeEntitlement(db.profile, now))).toBe(true);
 
-    // 60 days later subscription has lapsed — back to EXPIRED.
-    const day80 = new Date(start.getTime() + 80 * ONE_DAY_MS);
-    expect(computeEntitlement(db.profile, day80)).toBe('EXPIRED');
+    const afterLapse = new Date(now.getTime() + 60 * ONE_DAY_MS);
+    expect(computeEntitlement(db.profile, afterLapse)).toBe('FREE');
   });
 
-  it('dev override grants PRO regardless of trial state', () => {
-    let db = freshDb(); // no trial, no purchase, no onboarding
-    expect(computeEntitlement(db.profile, new Date())).toBe('NEW_USER');
+  it('dev override grants PRO regardless of purchase state', () => {
+    let db = freshDb();
+    expect(computeEntitlement(db.profile, new Date())).toBe('FREE');
 
     db = { ...db, profile: { ...db.profile, devProOverride: true } };
     expect(computeEntitlement(db.profile, new Date())).toBe('PRO');
-
-    // Even when the trial has long expired underneath:
-    const ancientStart = new Date(2026, 0, 1);
-    db = {
-      ...db,
-      profile: {
-        ...db.profile,
-        trialStartedAt: ancientStart.toISOString(),
-      },
-    };
-    expect(computeEntitlement(db.profile, new Date(2026, 6, 1))).toBe('PRO');
   });
 
-  it('reset wipes trialStartedAt so the next onboarding starts a fresh trial', () => {
-    const start = new Date(2026, 5, 1);
-    let db = applyOnboarding(freshDb(), { trialStartedAt: start.toISOString() });
-    expect(db.profile.trialStartedAt).toBe(start.toISOString());
-
-    // Simulating Settings → Reset all data.
-    db = freshDb();
-    expect(db.profile.trialStartedAt).toBeNull();
-    expect(computeEntitlement(db.profile, new Date())).toBe('NEW_USER');
-
-    // New onboarding starts a brand-new trial clock.
-    const restart = new Date(2026, 7, 15);
-    db = {
-      ...db,
-      profile: {
-        ...db.profile,
-        onboardingComplete: true,
-        trialStartedAt: restart.toISOString(),
-      },
-    };
-    expect(computeEntitlement(db.profile, restart)).toBe('TRIAL');
-  });
-
-  it('PRO subscription overrides EXPIRED trial without losing trial history', () => {
-    const start = new Date(2026, 5, 1);
-    let db = applyOnboarding(freshDb(), { trialStartedAt: start.toISOString() });
-    const day40 = new Date(start.getTime() + 40 * ONE_DAY_MS);
-    expect(computeEntitlement(db.profile, day40)).toBe('EXPIRED');
-
-    // User subscribes — proUntil set, trialStartedAt preserved.
-    db = {
-      ...db,
-      profile: {
-        ...db.profile,
-        proUntil: new Date(day40.getTime() + 365 * ONE_DAY_MS).toISOString(),
-      },
-    };
-    expect(db.profile.trialStartedAt).toBe(start.toISOString());
-    expect(computeEntitlement(db.profile, day40)).toBe('PRO');
-  });
-
-  it('persists trialStartedAt + proUntil round-trip through storage', async () => {
+  it('persists proUntil round-trip through storage', async () => {
     const store = createMemoryStore();
-    const start = new Date(2026, 5, 1).toISOString();
     const proUntil = new Date(2027, 5, 1).toISOString();
     const db: ShotdayDb = {
       ...applyOnboarding(freshDb()),
       profile: {
         ...applyOnboarding(freshDb()).profile,
-        trialStartedAt: start,
         proUntil,
         devProOverride: false,
       },
     };
     await saveDb(store, db);
     const reloaded = await loadDb(store);
-    expect(reloaded.profile.trialStartedAt).toBe(start);
     expect(reloaded.profile.proUntil).toBe(proUntil);
     expect(reloaded.profile.devProOverride).toBe(false);
   });
@@ -1274,47 +1176,19 @@ describe('User Journey: Active GLP-1 Levels, Half-Life Curve & Titration Simulat
     expect(db.sideEffects).toHaveLength(1);
   });
 
-  it('scenario 20: 3-shot free limit enforcement and subscription entitlement override', async () => {
-    let db = applyOnboarding(freshDb(), {
-      trialStartedAt: new Date('2025-01-01T00:00:00Z').toISOString(), // expired trial
-    });
+  it('scenario 20: new user starts on free tier without silent trial, logs 4+ shots freely, and unlocks Pro on subscription', async () => {
+    let db = applyOnboarding(freshDb());
     const now = new Date('2026-08-30T12:00:00Z');
     const ent = computeEntitlement(db.profile, now);
-    expect(ent).toBe('EXPIRED');
+    expect(ent).toBe('FREE');
+    expect(hasAccess(ent)).toBe(false);
 
-    // Free user logs 1st shot
+    // Free user can log 4+ shots without hitting an artificial shot limit
     db = logInjection(db, 'BELLY_UL', new Date('2026-08-09T09:00:00Z'));
-    expect(db.injections).toHaveLength(1);
-    expect(isFreeShotLimitReached(db.injections.length, false)).toBe(false);
-
-    // Free user logs 2nd shot
     db = logInjection(db, 'BELLY_UR', new Date('2026-08-16T09:00:00Z'));
-    expect(db.injections).toHaveLength(2);
-    expect(isFreeShotLimitReached(db.injections.length, false)).toBe(false);
-
-    // Free user logs 3rd shot (reaches max free limit)
     db = logInjection(db, 'BELLY_LL', new Date('2026-08-23T09:00:00Z'));
-    expect(db.injections).toHaveLength(3);
-    expect(isFreeShotLimitReached(db.injections.length, false, db.profile.lifetimeInjectionsCount)).toBe(true);
-
-    // Anti-loophole regression: user deletes an old injection from history to bypass limit
-    const dbWithDeletedShot: ShotdayDb = {
-      ...db,
-      injections: db.injections.slice(0, 2), // length drops to 2
-    };
-    expect(dbWithDeletedShot.injections).toHaveLength(2);
-    // Lifetime count stays 3, so limit is STILL reached (loophole blocked!)
-    expect(
-      isFreeShotLimitReached(
-        dbWithDeletedShot.injections.length,
-        false,
-        dbWithDeletedShot.profile.lifetimeInjectionsCount,
-      ),
-    ).toBe(true);
-
-    // Attempting to check limit before 4th shot confirms limit is reached
-    const block4thShot = isFreeShotLimitReached(db.injections.length, false, db.profile.lifetimeInjectionsCount);
-    expect(block4thShot).toBe(true);
+    db = logInjection(db, 'BELLY_LR', new Date('2026-08-30T09:00:00Z'));
+    expect(db.injections).toHaveLength(4);
 
     // User purchases Pro subscription (proUntil set in future)
     db = {
@@ -1326,11 +1200,7 @@ describe('User Journey: Active GLP-1 Levels, Half-Life Curve & Titration Simulat
     };
     const proEnt = computeEntitlement(db.profile, now);
     expect(proEnt).toBe('PRO');
-
-    // Pro user is unblocked to log 4th shot and beyond
-    expect(isFreeShotLimitReached(db.injections.length, true, db.profile.lifetimeInjectionsCount)).toBe(false);
-    db = logInjection(db, 'BELLY_LR', new Date('2026-08-30T09:00:00Z'));
-    expect(db.injections).toHaveLength(4);
+    expect(hasAccess(proEnt)).toBe(true);
   });
 });
 

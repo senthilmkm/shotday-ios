@@ -219,7 +219,11 @@ export function RefillScreen(): React.ReactElement {
           <X size={18} color={theme.colors.text} strokeWidth={2} />
         </Pressable>
       </View>
-      <ScrollView contentContainerStyle={{ padding: theme.spacing.lg, paddingTop: 0 }}>
+      <ScrollView
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        contentContainerStyle={{ padding: theme.spacing.lg, paddingTop: 0 }}
+      >
 
         {/* ─── Status pill (only if configured) ────────────── */}
         {!status.unconfigured && (
@@ -389,7 +393,6 @@ export function RefillScreen(): React.ReactElement {
                 label="Turn on refill tracking"
                 fullWidth
                 size="lg"
-                disabled={!canSave}
                 onPress={onSaveSetup}
                 style={{ marginTop: 24 }}
               />

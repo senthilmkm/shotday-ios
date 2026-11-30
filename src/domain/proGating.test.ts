@@ -1,7 +1,6 @@
 import {
   FREE_FOREVER_FEATURES,
-  FREE_SHOT_LIMIT,
-  isFreeShotLimitReached,
+  FREE_FOREVER_SUMMARY,
   PRO_ONLY_FEATURES,
   PRO_PAYWALL_BENEFITS,
 } from './proGating';
@@ -39,32 +38,20 @@ describe('pro gating contract', () => {
     expect(overlap).toEqual([]);
   });
 
-  it('correctly calculates free shot limit reach status and blocks deletion bypass', () => {
-    expect(FREE_SHOT_LIMIT).toBe(3);
-    expect(isFreeShotLimitReached(0, false)).toBe(false);
-    expect(isFreeShotLimitReached(2, false)).toBe(false);
-    expect(isFreeShotLimitReached(3, false)).toBe(true);
-    expect(isFreeShotLimitReached(4, false)).toBe(true);
-
-    // Anti-loophole: deleting an injection so length is 2, but lifetime logged is 3
-    expect(isFreeShotLimitReached(2, false, 3)).toBe(true);
-    expect(isFreeShotLimitReached(1, false, 3)).toBe(true);
-    expect(isFreeShotLimitReached(0, false, 4)).toBe(true);
-
-    // Pro users are never limited
-    expect(isFreeShotLimitReached(3, true)).toBe(false);
-    expect(isFreeShotLimitReached(10, true)).toBe(false);
-    expect(isFreeShotLimitReached(2, true, 3)).toBe(false);
-  });
-
-  it('paywall benefits include unlimited shot logging and Pro promises', () => {
+  it('paywall benefits focus on Pro outcomes without gating shot logging', () => {
     expect(PRO_PAYWALL_BENEFITS.map((item) => item.title)).toEqual([
-      'Unlimited shot logging',
-      'Smart GLP-1 coach',
-      'Smart alerts',
-      'Weekly milestones',
-      'Doctor-ready report',
+      'See when your medication peaks & fades',
+      'Catch appetite-return days early',
+      'Smart alerts that keep you on track',
+      'Weekly milestones & progress score',
+      '1-tap doctor-ready report',
     ]);
   });
+
+  it('paywall free summary lists core logging without Pro extras', () => {
+    expect(FREE_FOREVER_SUMMARY.join(' ').toLowerCase()).toMatch(/shot|trough/);
+    expect(FREE_FOREVER_SUMMARY.join(' ').toLowerCase()).not.toContain('doctor');
+  });
 });
+
 

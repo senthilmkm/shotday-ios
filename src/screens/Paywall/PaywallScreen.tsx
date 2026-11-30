@@ -16,18 +16,14 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button } from '../../components/Button';
 import {
-  FREE_TRIAL_LABEL,
   MANAGE_SUBSCRIPTIONS_URL,
   PRIVACY_URL,
   SUBSCRIPTION_DISCLOSURE,
   SUBSCRIPTION_TITLE,
   TERMS_URL,
 } from '../../copy/subscription';
-import {
-  computeEntitlement,
-  trialDaysRemaining,
-} from '../../domain/entitlement';
-import { PRO_PAYWALL_BENEFITS } from '../../domain/proGating';
+import { computeEntitlement } from '../../domain/entitlement';
+import { FREE_FOREVER_SUMMARY, PRO_PAYWALL_BENEFITS } from '../../domain/proGating';
 import { useShotdayDb } from '../../hooks/useShotdayDb';
 import {
   fetchProducts,
@@ -52,7 +48,16 @@ export function PaywallScreen(): React.ReactElement {
   const [restoring, setRestoring] = useState(false);
 
   const ent = computeEntitlement(db.profile, new Date());
-  const trialDays = trialDaysRemaining(db.profile, new Date());
+
+  const loadProducts = async (): Promise<void> => {
+    setLoading(true);
+    const list = await fetchProducts();
+    setProducts(list);
+    // Default to yearly (better deal) if available, else monthly.
+    const yearly = list.find((p) => p.period === 'YEAR');
+    setSelectedId(yearly?.id ?? list[0]?.id ?? null);
+    setLoading(false);
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -90,8 +95,9 @@ export function PaywallScreen(): React.ReactElement {
         profile: { ...prev.profile, proUntil: result.proUntil },
       }));
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-      Alert.alert('Welcome to Pro', 'Thanks for supporting the app.');
-      navigation.goBack();
+      Alert.alert('Welcome to Pro', 'Thanks for supporting the app.', [
+        { text: 'OK', onPress: () => navigation.goBack() },
+      ]);
     } else if (result.error !== 'user_cancelled') {
       Alert.alert('Purchase failed', humanizeError(result.error));
     }
@@ -106,8 +112,9 @@ export function PaywallScreen(): React.ReactElement {
         ...prev,
         profile: { ...prev.profile, proUntil: result.proUntil },
       }));
-      Alert.alert('Restored', 'Your subscription has been restored.');
-      navigation.goBack();
+      Alert.alert('Restored', 'Your subscription has been restored.', [
+        { text: 'OK', onPress: () => navigation.goBack() },
+      ]);
     } else if (result.error === 'unavailable') {
       Alert.alert(
         'Unavailable here',
@@ -130,23 +137,27 @@ export function PaywallScreen(): React.ReactElement {
     Linking.openURL(PRIVACY_URL).catch(() => {});
   };
 
-  const isLocked = ent === 'EXPIRED';
   const isPro = ent === 'PRO';
-  const headline = isPro ? 'You\u2019re Pro' : 'Start Your 14-Day Free Trial';
+  const selectedProduct = products.find((p) => p.id === selectedId);
+  const offeringsUnavailable = isIapAvailable() && products.length > 0 && products.every((p) => p.isFallback);
+  const hasIntroTrial = Boolean(selectedProduct?.introLabel);
+  const headline = isPro ? 'You\u2019re Pro' : 'Unlock Shotday Pro';
   const description = isPro
     ? 'Thanks. You\u2019re helping keep Shotday private, account-free, and ad-free.'
-    : 'Full access to Cycle Concierge, smart alerts, medication levels, and doctor reports. $0.00 today.';
+    : 'Logging stays free forever. Pro adds coach, levels, alerts, milestones, and doctor reports — with a 14-day free trial via Apple when you subscribe.';
   const purchaseLabel = purchasing
     ? 'Processing…'
     : isPro
       ? 'Manage Subscription'
-      : 'Start 14-Day Free Trial \u2014 $0.00 Today';
+      : hasIntroTrial
+        ? `Start ${selectedProduct?.introLabel} \u2014 $0.00 Today`
+        : `Subscribe (${selectedProduct?.priceString ?? '$29.99'})`;
 
-  const selectedProduct = products.find((p) => p.id === selectedId);
-  const trialTermsText =
-    selectedProduct?.period === 'YEAR'
-      ? '14 days free, then $29.99/year (~$2.50/mo). Cancel anytime in Apple ID Settings.'
-      : '14 days free, then $4.99/month. Cancel anytime in Apple ID Settings.';
+  const periodSuffix = selectedProduct?.period === 'YEAR' ? '/year' : '/month';
+  const priceLabel = `${selectedProduct?.priceString ?? (selectedProduct?.period === 'YEAR' ? '$29.99' : '$4.99')}${periodSuffix}`;
+  const trialTermsText = hasIntroTrial
+    ? `${selectedProduct?.introLabel}, then ${priceLabel}. Cancel anytime in Apple ID Settings.`
+    : `${priceLabel}. Cancel anytime in Apple ID Settings.`;
 
   return (
     <SafeAreaView style={[styles.flex, { backgroundColor: theme.colors.bg }]} edges={['top', 'bottom']}>
@@ -175,7 +186,42 @@ export function PaywallScreen(): React.ReactElement {
           {description}
         </Text>
 
-        <View style={{ marginTop: 28 }}>
+        {ent !== 'PRO' && (
+          <View
+            style={[
+              styles.contrastBlock,
+              {
+                backgroundColor: theme.colors.surfaceMuted,
+                borderRadius: theme.radii.lg,
+                marginTop: 20,
+              },
+            ]}
+          >
+            <Text style={[theme.typography.captionMedium, { color: theme.colors.textMuted }]}>
+              FREE FOREVER
+            </Text>
+            {FREE_FOREVER_SUMMARY.map((line) => (
+              <Text
+                key={line}
+                style={[theme.typography.caption, { color: theme.colors.text, marginTop: 6, lineHeight: 18 }]}
+              >
+                · {line}
+              </Text>
+            ))}
+          </View>
+        )}
+
+        <View style={{ marginTop: ent === 'PRO' ? 28 : 16 }}>
+          {ent !== 'PRO' && (
+            <Text
+              style={[
+                theme.typography.captionMedium,
+                { color: theme.colors.primary, marginBottom: 10 },
+              ]}
+            >
+              PRO UNLOCKS
+            </Text>
+          )}
           {PRO_PAYWALL_BENEFITS.map((b) => (
             <View
               key={b.title}
@@ -254,6 +300,19 @@ export function PaywallScreen(): React.ReactElement {
               style={{ marginTop: 16 }}
             />
 
+            {offeringsUnavailable && (
+              <Pressable onPress={loadProducts} style={{ marginTop: 10 }}>
+                <Text
+                  style={[
+                    theme.typography.captionMedium,
+                    { color: theme.colors.danger, textAlign: 'center' },
+                  ]}
+                >
+                  Could not load App Store plans. Tap to retry.
+                </Text>
+              </Pressable>
+            )}
+
             <Text
               style={[
                 theme.typography.caption,
@@ -267,31 +326,6 @@ export function PaywallScreen(): React.ReactElement {
             >
               {trialTermsText}
             </Text>
-
-            {!isPro && (
-              <Pressable
-                onPress={() => navigation.goBack()}
-                hitSlop={12}
-                accessibilityRole="button"
-                accessibilityLabel="Continue with free tier"
-                style={({ pressed }) => [
-                  styles.continueFreeBtn,
-                  { opacity: pressed ? 0.5 : 0.8 },
-                ]}
-              >
-                <Text
-                  style={[
-                    theme.typography.caption,
-                    {
-                      color: theme.colors.textMuted,
-                      textAlign: 'center',
-                    },
-                  ]}
-                >
-                  Continue with free tier
-                </Text>
-              </Pressable>
-            )}
 
             <Pressable onPress={onRestore} disabled={restoring} style={({ pressed }) => [{ marginTop: 14, opacity: pressed ? 0.5 : 1 }]}>
               <Text
@@ -377,25 +411,9 @@ export function PaywallScreen(): React.ReactElement {
         )}
       </ScrollView>
 
-      {/*
-       * Always-visible escape hatch.
-       *
-       *   PRO     → "Done" closes the screen.
-       *   TRIAL   → "Continue without subscribing" returns to Home.
-       *   EXPIRED → "Not now — keep logging for free" returns to Home.
-       *             Shot / Food / Symptoms stay available. We deliberately
-       *             do NOT hide this link: trapping the user would violate
-       *             App Review 3.1.2 and tank 1-star reviews. Pro extras
-       *             stay behind the Home banner and Settings row.
-       */}
+      {/* Escape hatch — never trap users; logging stays free. */}
       <Button
-        label={
-          isPro
-            ? 'Done'
-            : isLocked
-              ? 'Not now — keep logging for free'
-              : 'Continue with basic free logging'
-        }
+        label={isPro ? 'Done' : 'Not now — keep logging for free'}
         variant="ghost"
         fullWidth
         haptic={false}
@@ -414,35 +432,8 @@ function humanizeError(err: string | null): string {
   return err;
 }
 
-function paywallDescription(ent: string): string {
-  switch (ent) {
-    case 'EXPIRED':
-      return 'Logging stays free. Subscribe for Cycle Concierge, doctor reports, milestones, and smart alerts.';
-    case 'PRO':
-      return 'Thanks. You’re helping keep Shotday private, account-free, and ad-free.';
-    case 'TRIAL':
-      return 'Shot, food, and symptom logging stay free. Keep coach, doctor reports, smart alerts, and milestones after your trial.';
-    default:
-      return `Coach, alerts, milestones, and doctor reports. ${FREE_TRIAL_LABEL} included. Logging stays free.`;
-  }
-}
-
-function purchaseCtaLabel(ent: string): string {
-  switch (ent) {
-    case 'TRIAL':
-      return 'Keep Shotday Pro';
-    case 'EXPIRED':
-      return 'Subscribe to Shotday Pro';
-    default:
-      return `Start ${FREE_TRIAL_LABEL}`;
-  }
-}
-
-function unavailablePurchaseMessage(ent: string): string {
-  if (ent === 'EXPIRED') {
-    return 'Purchases require a native development build. If you are testing locally, use Settings → Dev Tools to simulate a Pro account.';
-  }
-  return 'Purchases require a native development build. In Expo Go you can still test all the features while your trial is active. Use the Settings → Dev Tools toggle to simulate a Pro account.';
+function unavailablePurchaseMessage(_ent: string): string {
+  return 'Purchases require a native App Store build. If you are testing locally, use Settings → Dev Tools to simulate a Pro account.';
 }
 
 const styles = StyleSheet.create({
@@ -458,6 +449,9 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  contrastBlock: {
+    padding: 16,
   },
   benefit: {
     padding: 16,

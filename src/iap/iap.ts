@@ -25,6 +25,10 @@ export interface SubscriptionProduct {
   priceString: string;
   /** Period in App Store terms: "MONTH" or "YEAR". */
   period: 'MONTH' | 'YEAR';
+  /** Human-readable introductory offer from StoreKit/RevenueCat when present (e.g. "14 days free"). */
+  introLabel?: string | null;
+  /** True when returning placeholder products because live offerings were unavailable. */
+  isFallback?: boolean;
 }
 
 export interface PurchaseResult {
@@ -100,8 +104,8 @@ export async function configureIap(apiKey: string): Promise<void> {
  */
 export async function fetchProducts(): Promise<SubscriptionProduct[]> {
   const mock: SubscriptionProduct[] = [
-    { id: PRODUCT_IDS.monthly, title: 'Monthly', priceString: '$4.99', period: 'MONTH' },
-    { id: PRODUCT_IDS.yearly, title: 'Yearly', priceString: '$29.99', period: 'YEAR' },
+    { id: PRODUCT_IDS.monthly, title: 'Monthly', priceString: '$4.99', period: 'MONTH', introLabel: '14 days free', isFallback: true },
+    { id: PRODUCT_IDS.yearly, title: 'Yearly', priceString: '$29.99', period: 'YEAR', introLabel: '14 days free', isFallback: true },
   ];
   if (!isIapAvailable()) return mock;
 
@@ -112,18 +116,43 @@ export async function fetchProducts(): Promise<SubscriptionProduct[]> {
       current?: {
         availablePackages?: Array<{
           identifier?: string;
-          product?: { identifier?: string; title?: string; priceString?: string; subscriptionPeriod?: string };
+          product?: {
+            identifier?: string;
+            title?: string;
+            priceString?: string;
+            subscriptionPeriod?: string;
+            introPrice?: {
+              price?: number;
+              priceString?: string;
+              periodNumberOfUnits?: number;
+              periodUnit?: string;
+            } | null;
+          };
         }>;
       };
     };
     const pkgs = offerings?.current?.availablePackages ?? [];
     if (pkgs.length === 0) return mock;
-    return pkgs.map((pkg) => ({
-      id: pkg.identifier ?? pkg.product?.identifier ?? PRODUCT_IDS.monthly,
-      title: pkg.product?.title ?? 'Subscription',
-      priceString: pkg.product?.priceString ?? '$4.99',
-      period: (pkg.product?.subscriptionPeriod ?? 'P1M').includes('Y') ? 'YEAR' : 'MONTH',
-    }));
+    return pkgs.map((pkg) => {
+      const intro = pkg.product?.introPrice;
+      let introLabel: string | null = null;
+      if (intro) {
+        if (intro.price === 0 && intro.periodNumberOfUnits && intro.periodUnit) {
+          const unit = intro.periodUnit.toLowerCase();
+          introLabel = `${intro.periodNumberOfUnits} ${unit}${intro.periodNumberOfUnits > 1 ? 's' : ''} free`;
+        } else if (intro.priceString) {
+          introLabel = intro.priceString;
+        }
+      }
+      return {
+        id: pkg.identifier ?? pkg.product?.identifier ?? PRODUCT_IDS.monthly,
+        title: pkg.product?.title ?? 'Subscription',
+        priceString: pkg.product?.priceString ?? '$4.99',
+        period: (pkg.product?.subscriptionPeriod ?? 'P1M').includes('Y') ? 'YEAR' : 'MONTH',
+        introLabel,
+        isFallback: false,
+      };
+    });
   } catch (e) {
     console.warn('[shotday] fetchProducts failed', e);
     return mock;

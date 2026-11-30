@@ -1,3 +1,7 @@
+import { useNavigation } from '@react-navigation/native';
+import type { CompositeNavigationProp } from '@react-navigation/native';
+import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import * as Haptics from 'expo-haptics';
 import React, { useMemo, useState } from 'react';
 import { Alert, Dimensions, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -7,13 +11,18 @@ import { DateTimePickerSheet } from '../../components/DateTimePickerSheet';
 import { ShareableProgressCard } from '../../components/ShareableProgressCard';
 import { ShotCelebrationModal } from '../../components/ShotCelebrationModal';
 import { checkDoseSafety, type DoseSafety } from '../../domain/doseSafety';
-import { isFreeShotLimitReached } from '../../domain/proGating';
 import { hotZones, lastUsedZone, suggestNextZone } from '../../domain/rotation';
-import { useProAccess } from '../../hooks/useProAccess';
 import { useShotdayDb } from '../../hooks/useShotdayDb';
+import type { AppStackParamList } from '../../navigation/AppNavigator';
+import type { MainTabsParamList } from '../../navigation/MainTabs';
 import { useTheme } from '../../theme/ThemeProvider';
 import type { Injection, InjectionZone } from '../../types/domain';
 import { BodyDiagramSvg } from './BodyDiagramSvg';
+
+type Nav = CompositeNavigationProp<
+  BottomTabNavigationProp<MainTabsParamList, 'Shot'>,
+  NativeStackNavigationProp<AppStackParamList>
+>;
 
 const ZONE_LABEL: Record<InjectionZone, string> = {
   BELLY_UL: 'Upper-left belly',
@@ -55,11 +64,16 @@ const MAX_BACKDATE_DAYS = 14;
  */
 export function BodyDiagramScreen({ onLogged }: BodyDiagramScreenProps): React.ReactElement {
   const theme = useTheme();
+  const navigation = useNavigation<Nav>();
   const { db, updateDb } = useShotdayDb();
-  const { hasProAccess, openPaywall } = useProAccess();
-  const [pendingZone, setPendingZone] = useState<InjectionZone | null>(null);
-  const [takenAt, setTakenAt] = useState<Date>(() => new Date());
+  const [pendingZone, setPendingZone] = useState<InjectionZone | null>(() =>
+    suggestNextZone(db.injections),
+  );
+  const [zoneTouched, setZoneTouched] = useState(false);
+  /** null = use wall-clock "now" at log time (avoids stale tab mount date). */
+  const [customTakenAt, setCustomTakenAt] = useState<Date | null>(null);
   const [pickerOpen, setPickerOpen] = useState<boolean>(false);
+  const takenAt = customTakenAt ?? new Date();
 
   const window = Dimensions.get('window');
   const svgHeight = Math.min(Math.max(window.height - 360, 340), 500);
@@ -90,19 +104,18 @@ export function BodyDiagramScreen({ onLogged }: BodyDiagramScreenProps): React.R
     return map;
   }, [last, suggested, pendingZone, theme]);
 
+  React.useEffect(() => {
+    if (zoneTouched) return;
+    setPendingZone(suggestNextZone(db.injections));
+  }, [db.injections, zoneTouched]);
+
   const onZonePress = (zone: InjectionZone): void => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    setZoneTouched(true);
     setPendingZone(zone);
   };
 
-  const isBackdated = useMemo(() => {
-    const now = new Date();
-    // Same calendar day AND within ~5 minutes counts as "now".
-    if (sameDay(now, takenAt) && Math.abs(now.getTime() - takenAt.getTime()) < 5 * 60 * 1000) {
-      return false;
-    }
-    return takenAt.getTime() < now.getTime() - 60 * 1000;
-  }, [takenAt]);
+  const isBackdated = customTakenAt !== null;
 
   const [celebrationData, setCelebrationData] = useState<{
     zoneLabel: string;
@@ -118,9 +131,10 @@ export function BodyDiagramScreen({ onLogged }: BodyDiagramScreenProps): React.R
    */
   const appendInjection = (_catchUp: boolean): void => {
     if (!pendingZone) return;
+    const effectiveTakenAt = customTakenAt ?? new Date();
     const newInjection: Injection = {
       id: `inj-${Date.now()}`,
-      takenAt: takenAt.toISOString(),
+      takenAt: effectiveTakenAt.toISOString(),
       zone: pendingZone,
       doseMg: db.profile.currentDoseMg,
     };
@@ -138,7 +152,7 @@ export function BodyDiagramScreen({ onLogged }: BodyDiagramScreenProps): React.R
     }));
 
     const weekCount = db.injections.length + 1;
-    const nextDate = new Date(takenAt);
+    const nextDate = new Date(effectiveTakenAt);
     nextDate.setDate(nextDate.getDate() + 7);
     const nextDateStr = nextDate.toLocaleDateString(undefined, {
       weekday: 'short',
@@ -154,7 +168,7 @@ export function BodyDiagramScreen({ onLogged }: BodyDiagramScreenProps): React.R
     });
 
     setPendingZone(null);
-    setTakenAt(new Date());
+    setCustomTakenAt(null);
   };
 
   /**
@@ -164,9 +178,10 @@ export function BodyDiagramScreen({ onLogged }: BodyDiagramScreenProps): React.R
    */
   const replaceInjection = (existingId: string): void => {
     if (!pendingZone) return;
+    const effectiveTakenAt = customTakenAt ?? new Date();
     const replacement: Injection = {
       id: existingId,
-      takenAt: takenAt.toISOString(),
+      takenAt: effectiveTakenAt.toISOString(),
       zone: pendingZone,
       doseMg: db.profile.currentDoseMg,
     };
@@ -175,37 +190,17 @@ export function BodyDiagramScreen({ onLogged }: BodyDiagramScreenProps): React.R
       injections: prev.injections.map((i) => (i.id === existingId ? replacement : i)),
     }));
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-    Alert.alert('Updated', `That shot is now ${ZONE_LABEL[pendingZone]}.`);
     setPendingZone(null);
-    setTakenAt(new Date());
+    setCustomTakenAt(null);
     onLogged?.();
+    navigation.navigate('Home');
   };
 
   const onLog = (): void => {
     if (!pendingZone) return;
 
-    if (
-      isFreeShotLimitReached(
-        db.injections.length,
-        hasProAccess,
-        db.profile.lifetimeInjectionsCount,
-      )
-    ) {
-      Alert.alert(
-        'Free limit reached',
-        "You've logged 3 free shots! Upgrade to Shotday Pro for unlimited shot logging and full insights.",
-        [
-          { text: 'Not now', style: 'cancel' },
-          {
-            text: 'View Shotday Pro',
-            onPress: openPaywall,
-          },
-        ],
-      );
-      return;
-    }
-
-    const safety: DoseSafety = checkDoseSafety(db.injections, takenAt);
+    const effectiveTakenAt = customTakenAt ?? new Date();
+    const safety: DoseSafety = checkDoseSafety(db.injections, effectiveTakenAt);
 
     if (safety.kind === 'OK') {
       appendInjection(false);
@@ -258,7 +253,27 @@ export function BodyDiagramScreen({ onLogged }: BodyDiagramScreenProps): React.R
   return (
     <SafeAreaView style={[styles.flex, { backgroundColor: theme.colors.bg }]} edges={['top']}>
       <View style={[styles.header, { padding: theme.spacing.lg, paddingBottom: theme.spacing.sm }]}>
-        <Text style={[theme.typography.title, { color: theme.colors.text }]}>Where today?</Text>
+        <Text style={[theme.typography.title, { color: theme.colors.text }]}>Log this week's shot</Text>
+        <Pressable
+          onPress={() => navigation.navigate('DoseLadder')}
+          accessibilityRole="button"
+          accessibilityLabel="Current dose. Tap to change."
+          hitSlop={8}
+        >
+          <Text style={[theme.typography.caption, { color: theme.colors.textMuted, marginTop: 4 }]}>
+            {shotDoseSummary(
+              db.profile.drug,
+              db.profile.customDrugName,
+              db.profile.currentDoseLabel,
+              db.profile.currentDoseMg,
+            )}
+            {' · '}
+            <Text style={{ color: theme.colors.primary }}>Change dose</Text>
+          </Text>
+        </Pressable>
+        <Text style={[theme.typography.caption, { color: theme.colors.textMuted, marginTop: 4 }]}>
+          Suggested site is highlighted — tap Log when ready, or pick another spot.
+        </Text>
       </View>
 
       <ScrollView
@@ -385,7 +400,7 @@ export function BodyDiagramScreen({ onLogged }: BodyDiagramScreenProps): React.R
         minimumDate={minBackdate}
         maximumDate={new Date()}
         onClose={() => setPickerOpen(false)}
-        onConfirm={(d) => setTakenAt(d)}
+        onConfirm={(d) => setCustomTakenAt(d)}
       />
 
       <ShotCelebrationModal
@@ -397,12 +412,15 @@ export function BodyDiagramScreen({ onLogged }: BodyDiagramScreenProps): React.R
         onClose={() => {
           setCelebrationData(null);
           onLogged?.();
+          // Always send user to Home — next-step card shows what to do next.
+          navigation.navigate('Home');
         }}
         onShareMilestone={() => {
           setCelebrationData(null);
+          // Wait for celebration modal dismiss before opening share sheet (iOS).
           setTimeout(() => {
             setShareCardOpen(true);
-          }, 250);
+          }, 350);
         }}
       />
 
@@ -412,10 +430,26 @@ export function BodyDiagramScreen({ onLogged }: BodyDiagramScreenProps): React.R
         onClose={() => {
           setShareCardOpen(false);
           onLogged?.();
+          navigation.navigate('Home');
         }}
       />
     </SafeAreaView>
   );
+}
+
+function shotDoseSummary(
+  drug: string,
+  customName: string | null | undefined,
+  doseLabel: string | null | undefined,
+  doseMg: number,
+): string {
+  const name =
+    drug === 'OTHER' && customName
+      ? customName
+      : drug.charAt(0) + drug.slice(1).toLowerCase().replace(/_/g, ' ');
+  if (doseLabel && doseLabel.trim()) return `${name} · ${doseLabel}`;
+  if (doseMg > 0) return `${name} · ${doseMg} mg`;
+  return `${name} · dose not set`;
 }
 
 function Legend({ color, label }: { color: string; label: string }): React.ReactElement {

@@ -33,7 +33,7 @@ const DAYS: { value: DayOfWeek; label: string }[] = [
   { value: 'SUNDAY', label: 'Sun' },
 ];
 
-export function QuickSetupScreen({}: Props): React.ReactElement {
+export function QuickSetupScreen({ navigation }: Props): React.ReactElement {
   const theme = useTheme();
   const { db, updateDb } = useShotdayDb();
 
@@ -125,6 +125,8 @@ export function QuickSetupScreen({}: Props): React.ReactElement {
       // a week to be eligible — instead of a full month from install.
       const doseStartedIso = hasDose ? doseStartedAt.toISOString() : nowIso;
 
+      // Save profile now, but do NOT flip onboardingComplete yet —
+      // SetupComplete is the explicit finish beat before Home.
       updateDb((prev) => ({
         ...prev,
         profile: {
@@ -138,8 +140,6 @@ export function QuickSetupScreen({}: Props): React.ReactElement {
           weightUpdatedAt: weightValid ? nowIso : null,
           shotDay,
           notificationsEnabled: reminders,
-          onboardingComplete: true,
-          trialStartedAt: prev.profile.trialStartedAt ?? nowIso,
         },
         doseHistory:
           finalDoseMg > 0
@@ -166,6 +166,7 @@ export function QuickSetupScreen({}: Props): React.ReactElement {
             ]
           : prev.weightEntries,
       }));
+      navigation.navigate('SetupComplete');
     } finally {
       setBusy(false);
     }
@@ -327,7 +328,7 @@ export function QuickSetupScreen({}: Props): React.ReactElement {
             onChangeText={setWeightStr}
             placeholder="0"
             placeholderTextColor={theme.colors.textMuted}
-            keyboardType="number-pad"
+            keyboardType="decimal-pad"
             accessibilityLabel="Body weight"
             style={[
               styles.weightInput,
@@ -422,7 +423,7 @@ export function QuickSetupScreen({}: Props): React.ReactElement {
 
         {/* ─── Submit ─────────────────────────────────────────── */}
         <Button
-          label="Start tracking"
+          label="Continue"
           fullWidth
           size="lg"
           loading={busy}
@@ -440,7 +441,7 @@ export function QuickSetupScreen({}: Props): React.ReactElement {
             },
           ]}
         >
-          You can change anything later in Settings. Logging stays free. A 14-day Pro trial covers coach, alerts, milestones, and reports.
+          Next: you're done. Then log your first shot on Home.
         </Text>
       </ScrollView>
 

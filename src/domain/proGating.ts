@@ -13,24 +13,6 @@
  * requireProAccess(). Do not show full Pro data on free surfaces.
  */
 
-export const FREE_SHOT_LIMIT = 3;
-
-/**
- * Checks if a user has reached or exceeded the free shot limit.
- * Free users can log up to 3 shots; logging a 4th shot requires Pro.
- * Compares against both current array length and monotonic lifetimeCount to block
- * deleting history entries to evade the paywall.
- */
-export function isFreeShotLimitReached(
-  injectionsCount: number,
-  hasProAccess: boolean,
-  lifetimeCount?: number,
-): boolean {
-  if (hasProAccess) return false;
-  const count = Math.max(injectionsCount, lifetimeCount ?? 0);
-  return count >= FREE_SHOT_LIMIT;
-}
-
 export const FREE_FOREVER_FEATURES = [
   'shot_log',
   'food_log',
@@ -55,26 +37,34 @@ export const PRO_ONLY_FEATURES = [
 export type FreeForeverFeature = (typeof FREE_FOREVER_FEATURES)[number];
 export type ProOnlyFeature = (typeof PRO_ONLY_FEATURES)[number];
 
+/** What the free tier already includes — shown on Paywall for contrast. */
+export const FREE_FOREVER_SUMMARY = [
+  'Trough Day cycle ring',
+  'Shot, food, and symptom logging',
+  'Dose ladder, refill countdown, weight',
+  'History, export, local reminders',
+] as const;
+
 export const PRO_PAYWALL_BENEFITS = [
   {
-    title: 'Unlimited shot logging',
-    body: 'Log beyond the 3 free shots with unlimited dose history and tracking.',
+    title: 'See when your medication peaks & fades',
+    body: 'Track your live GLP-1 concentration curve and simulate dose changes before your next titration.',
   },
   {
-    title: 'Smart GLP-1 coach',
-    body: 'Cycle Concierge tells you what to log next. Estimated medication levels and peak/trough timing sit here too.',
+    title: 'Catch appetite-return days early',
+    body: 'Cycle Concierge adapts daily guidance to where you are in your 7-day shot cycle.',
   },
   {
-    title: 'Smart alerts',
-    body: 'In-app reminders when a shot, symptom check-in, protein log, or refill needs attention.',
+    title: 'Smart alerts that keep you on track',
+    body: 'Timely nudges when a shot, symptom check-in, protein target, or pharmacy refill needs attention.',
   },
   {
-    title: 'Weekly milestones',
-    body: 'Progress score, 8-week rhythm, and weight-loss milestones that make consistency visible.',
+    title: 'Weekly milestones & progress score',
+    body: '8-week adherence rhythm and weight-loss milestones that make consistency visible.',
   },
   {
-    title: 'Doctor-ready report',
-    body: 'Share shots, missed/late doses, symptoms, weight, protein, refills, and notes in one summary.',
+    title: '1-tap doctor-ready report',
+    body: 'Walk into every appointment with shots, symptoms, weight, protein, and refills in one summary.',
   },
 ] as const;
 

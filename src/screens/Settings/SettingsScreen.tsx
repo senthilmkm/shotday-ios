@@ -34,13 +34,11 @@ import {
 } from '../../copy/subscription';
 import { isOffLadder } from '../../domain/dose';
 import { refillStatus } from '../../domain/refill';
-import {
-  computeEntitlement,
-  trialDaysRemaining,
-} from '../../domain/entitlement';
+import { computeEntitlement } from '../../domain/entitlement';
 import { buildCsv, buildJson } from '../../domain/export';
 import { proteinTargetGrams } from '../../domain/protein';
 import { isInQuietHours } from '../../notifications/schedule';
+import { deferPresentation } from '../../utils/deferPresentation';
 import { useProAccess } from '../../hooks/useProAccess';
 import { useShotdayDb } from '../../hooks/useShotdayDb';
 import { useTheme } from '../../theme/ThemeProvider';
@@ -98,7 +96,6 @@ export function SettingsScreen(): React.ReactElement {
   const profile = db.profile;
 
   const ent = computeEntitlement(profile, new Date());
-  const trialDays = trialDaysRemaining(profile, new Date());
   const isDev = Boolean((globalThis as { __DEV__?: boolean }).__DEV__ ?? false);
   const refill = useMemo(() => refillStatus(db.refill, db.injections, new Date()), [db.refill, db.injections]);
 
@@ -260,19 +257,27 @@ export function SettingsScreen(): React.ReactElement {
         {
           text: 'CSV (spreadsheet)',
           onPress: () => {
-            Share.share({
-              title: 'Shotday data export.csv',
-              message: buildCsv(db),
-            }).catch(() => {});
+            deferPresentation(() => {
+              Share.share({
+                title: 'Shotday data export.csv',
+                message: buildCsv(db),
+              }).catch(() => {
+                Alert.alert('Export failed', 'Could not open the share sheet. Try again.');
+              });
+            });
           },
         },
         {
           text: 'JSON (full backup)',
           onPress: () => {
-            Share.share({
-              title: 'Shotday data export.json',
-              message: buildJson(db),
-            }).catch(() => {});
+            deferPresentation(() => {
+              Share.share({
+                title: 'Shotday data export.json',
+                message: buildJson(db),
+              }).catch(() => {
+                Alert.alert('Export failed', 'Could not open the share sheet. Try again.');
+              });
+            });
           },
         },
       ],
@@ -298,8 +303,12 @@ export function SettingsScreen(): React.ReactElement {
   };
 
   return (
-    <SafeAreaView style={[styles.flex, { backgroundColor: theme.colors.bg }]} edges={['bottom']}>
-      <ScrollView contentContainerStyle={{ padding: theme.spacing.lg, paddingBottom: tabBarHeight + theme.spacing.lg }}>
+    <SafeAreaView style={[styles.flex, { backgroundColor: theme.colors.bg }]} edges={['top']}>
+      <ScrollView
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        contentContainerStyle={{ padding: theme.spacing.lg, paddingBottom: tabBarHeight + theme.spacing.lg }}
+      >
         <Text style={[theme.typography.title, { color: theme.colors.text }]}>Settings</Text>
 
         {/* ─── Subscription ───────────────────────────────── */}
@@ -307,7 +316,7 @@ export function SettingsScreen(): React.ReactElement {
           <Pressable
             onPress={() => navigation.navigate('Paywall')}
             accessibilityRole="button"
-            accessibilityLabel={`Subscription: ${labelForEntitlement(ent, trialDays)}`}
+            accessibilityLabel={`Subscription: ${labelForEntitlement(ent)}`}
             accessibilityHint="Opens the subscription screen"
             style={({ pressed }) => [
               styles.row,
@@ -320,10 +329,10 @@ export function SettingsScreen(): React.ReactElement {
           >
             <View style={{ flex: 1 }}>
               <Text style={[theme.typography.bodyMedium, { color: theme.colors.text }]}>
-                {labelForEntitlement(ent, trialDays)}
+                {labelForEntitlement(ent)}
               </Text>
               <Text style={[theme.typography.caption, { color: theme.colors.textMuted, marginTop: 2 }]}>
-                {sublabelForEntitlement(ent, trialDays)}
+                {sublabelForEntitlement(ent)}
               </Text>
             </View>
             <Text style={[theme.typography.bodyMedium, { color: theme.colors.primary }]}>
@@ -711,34 +720,36 @@ export function SettingsScreen(): React.ReactElement {
               />
             </View>
             <Button
-              label="Set trial → 1 day left"
+              label="Grant Pro (30 days)"
               variant="ghost"
               fullWidth
               haptic={false}
               onPress={() => {
-                const now = new Date();
-                const past = new Date(now.getTime() - 13 * 24 * 60 * 60 * 1000);
+                const until = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
                 updateDb((prev) => ({
                   ...prev,
-                  profile: { ...prev.profile, trialStartedAt: past.toISOString() },
+                  profile: {
+                    ...prev.profile,
+                    proUntil: until.toISOString(),
+                    entitlementSource: 'dev',
+                    devProOverride: false,
+                  },
                 }));
               }}
               style={{ marginTop: 8 }}
             />
             <Button
-              label="Expire trial now"
+              label="Clear Pro"
               variant="ghost"
               fullWidth
               haptic={false}
               onPress={() => {
-                const now = new Date();
-                const past = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
                 updateDb((prev) => ({
                   ...prev,
                   profile: {
                     ...prev.profile,
-                    trialStartedAt: past.toISOString(),
                     proUntil: null,
+                    entitlementSource: 'none',
                     devProOverride: false,
                   },
                 }));
@@ -838,11 +849,11 @@ export function SettingsScreen(): React.ReactElement {
         visible={drugSheetOpen}
         onRequestClose={() => setDrugSheetOpen(false)}
       >
-        <Pressable style={styles.modalBackdrop} onPress={() => setDrugSheetOpen(false)} />
         <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-          style={styles.modalAnchor}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          style={styles.modalRoot}
         >
+          <Pressable style={styles.modalBackdrop} onPress={() => setDrugSheetOpen(false)} />
           <View
             style={[
               styles.modalCard,
@@ -908,11 +919,11 @@ export function SettingsScreen(): React.ReactElement {
         visible={weightSheetOpen}
         onRequestClose={() => setWeightSheetOpen(false)}
       >
-        <Pressable style={styles.modalBackdrop} onPress={() => setWeightSheetOpen(false)} />
         <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-          style={styles.modalAnchor}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          style={styles.modalRoot}
         >
+          <Pressable style={styles.modalBackdrop} onPress={() => setWeightSheetOpen(false)} />
           <View
             style={[
               styles.modalCard,
@@ -933,7 +944,7 @@ export function SettingsScreen(): React.ReactElement {
                 onChangeText={setDraftWeight}
                 placeholder="0"
                 placeholderTextColor={theme.colors.textMuted}
-                keyboardType="number-pad"
+                keyboardType="decimal-pad"
                 accessibilityLabel="Body weight"
                 maxLength={5}
                 style={[
@@ -1067,30 +1078,14 @@ function prettyDrug(d: string): string {
   return d.charAt(0) + d.slice(1).toLowerCase();
 }
 
-function labelForEntitlement(ent: string, days: number | null): string {
-  switch (ent) {
-    case 'PRO':
-      return 'Shotday Pro';
-    case 'TRIAL':
-      return days === 0 ? 'Trial ends today' : `Trial — ${days} day${days === 1 ? '' : 's'} left`;
-    case 'EXPIRED':
-      return 'Trial ended';
-    default:
-      return 'Free trial';
-  }
+function labelForEntitlement(ent: string): string {
+  return ent === 'PRO' ? 'Shotday Pro' : 'Free logging';
 }
 
-function sublabelForEntitlement(ent: string, _days: number | null): string {
-  switch (ent) {
-    case 'PRO':
-      return 'Coach, doctor reports, milestones, and smart alerts are active';
-    case 'TRIAL':
-      return 'Logging stays free. Keep coach, alerts, milestones, and reports after trial';
-    case 'EXPIRED':
-      return 'Logging stays free. Subscribe for coach, alerts, milestones, and reports';
-    default:
-      return '14-day Pro trial for coach, alerts, milestones, and reports';
-  }
+function sublabelForEntitlement(ent: string): string {
+  return ent === 'PRO'
+    ? 'Coach, levels, alerts, milestones, and doctor reports are active'
+    : 'Logging is free. Pro adds insights with a 14-day free trial via Apple';
 }
 
 const styles = StyleSheet.create({
@@ -1115,8 +1110,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: 14,
   },
-  modalBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)' },
-  modalAnchor: { justifyContent: 'flex-end' },
+  modalRoot: { flex: 1, justifyContent: 'flex-end' },
+  modalBackdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.4)' },
   modalCard: { padding: 24, paddingBottom: 36 },
   modalInput: {
     borderWidth: 1,

@@ -126,8 +126,26 @@ export function BodyDiagramSvg({
       <ZoneCircle cx={152} cy={150} zone="ARM_R" state={styleFor('ARM_R')} onPress={onZonePress} />
 
       {/* Belly midline reference (visual cue for the 4 quadrants) */}
-      <Line x1={100} y1={108} x2={100} y2={195} stroke={outline} strokeOpacity={0.25} strokeWidth={1} />
-      <Line x1={62} y1={150} x2={138} y2={150} stroke={outline} strokeOpacity={0.25} strokeWidth={1} />
+      <Line
+        x1={100}
+        y1={108}
+        x2={100}
+        y2={195}
+        stroke={outline}
+        strokeOpacity={0.25}
+        strokeWidth={1}
+        pointerEvents="none"
+      />
+      <Line
+        x1={62}
+        y1={150}
+        x2={138}
+        y2={150}
+        stroke={outline}
+        strokeOpacity={0.25}
+        strokeWidth={1}
+        pointerEvents="none"
+      />
     </Svg>
   );
 }
@@ -140,12 +158,50 @@ interface ZoneCircleProps {
   onPress: (zone: InjectionZone) => void;
 }
 
+/** Clamp belly quadrant hit boxes at midlines so neighbors don't steal taps. */
+function hitBox(
+  zone: InjectionZone,
+  cx: number,
+  cy: number,
+): { x: number; y: number; width: number; height: number } {
+  const pad = 22;
+  let x = cx - pad;
+  let y = cy - pad;
+  let width = pad * 2;
+  let height = pad * 2;
+  const midX = 100;
+  const midY = 151;
+  if (zone === 'BELLY_UL') {
+    width = Math.max(8, midX - x);
+    height = Math.max(8, midY - y);
+  } else if (zone === 'BELLY_UR') {
+    const right = x + width;
+    x = midX;
+    width = Math.max(8, right - midX);
+    height = Math.max(8, midY - y);
+  } else if (zone === 'BELLY_LL') {
+    width = Math.max(8, midX - x);
+    const bottom = y + height;
+    y = midY;
+    height = Math.max(8, bottom - midY);
+  } else if (zone === 'BELLY_LR') {
+    const right = x + width;
+    const bottom = y + height;
+    x = midX;
+    y = midY;
+    width = Math.max(8, right - midX);
+    height = Math.max(8, bottom - midY);
+  }
+  return { x, y, width, height };
+}
+
 function ZoneCircle({ cx, cy, zone, state, onPress }: ZoneCircleProps): React.ReactElement {
   const r = 14;
   const a11yLabel = state.pulsing
     ? `${ZONE_A11Y_LABEL[zone]}, suggested site`
     : ZONE_A11Y_LABEL[zone];
   const press = (): void => onPress(zone);
+  const box = hitBox(zone, cx, cy);
 
   const pulse = useSharedValue(0);
 
@@ -191,27 +247,39 @@ function ZoneCircle({ cx, cy, zone, state, onPress }: ZoneCircleProps): React.Re
         onPress={press}
       />
       {/* Invisible larger hit target for finger-friendly tapping +
-          VoiceOver. We attach a11y here (not the visual circle) so the
-          announced touch area matches the physical hit area.
-
-          react-native-svg only exposes `accessible` + `accessibilityLabel`
-          on Rect, not role/hint, so we encode the affordance directly in
-          the label text ("…site" makes the action obvious). */}
+          VoiceOver. Belly zones clamp at midlines (x=100, y=151) so
+          adjacent quadrants never steal each other's taps. */}
       <Rect
-        x={cx - 22}
-        y={cy - 22}
-        width={44}
-        height={44}
+        x={box.x}
+        y={box.y}
+        width={box.width}
+        height={box.height}
         fill="transparent"
         onPress={press}
         accessible
         accessibilityLabel={a11yLabel}
       />
-      {/* Subtle plus glyph in the middle when not in a special state. */}
+      {/* Subtle plus glyph — decorative only, must not steal taps. */}
       {!state.pulsing && (
         <>
-          <Line x1={cx - 4} y1={cy} x2={cx + 4} y2={cy} stroke={state.stroke} strokeWidth={2} />
-          <Line x1={cx} y1={cy - 4} x2={cx} y2={cy + 4} stroke={state.stroke} strokeWidth={2} />
+          <Line
+            x1={cx - 4}
+            y1={cy}
+            x2={cx + 4}
+            y2={cy}
+            stroke={state.stroke}
+            strokeWidth={2}
+            pointerEvents="none"
+          />
+          <Line
+            x1={cx}
+            y1={cy - 4}
+            x2={cx}
+            y2={cy + 4}
+            stroke={state.stroke}
+            strokeWidth={2}
+            pointerEvents="none"
+          />
         </>
       )}
     </>

@@ -1,51 +1,26 @@
-import { useNavigation } from '@react-navigation/native';
+import { useIsFocused, useNavigation } from '@react-navigation/native';
 import type { CompositeNavigationProp } from '@react-navigation/native';
 import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import {
-  Activity,
-  Bell,
-  Calendar,
-  FileText,
-  HeartPulse,
-  History,
-  Pill,
-  Scale,
-  Settings,
-  Share2,
-  Syringe,
-  Utensils,
-  type LucideIcon,
-} from 'lucide-react-native';
+import { Bell, Calendar, Share2 } from 'lucide-react-native';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Alert, AppState, Linking, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AddWeightSheet } from '../../components/AddWeightSheet';
-import { AdherenceRing } from '../../components/AdherenceRing';
-import { Button } from '../../components/Button';
 import { Card } from '../../components/Card';
 import { ShareableProgressCard } from '../../components/ShareableProgressCard';
 import { SoftReviewPromptSheet } from '../../components/SoftReviewPromptSheet';
-import { CycleConciergeCard } from '../../components/CycleConciergeCard';
 import { SmartAlertsSheet } from '../../components/SmartAlertsSheet';
 import { TroughDayRing } from '../../components/TroughDayRing';
 import { TroughDayShareCard } from '../../components/TroughDayShareCard';
 import { QuickLogMicroBar } from '../../components/QuickLogMicroBar';
-import { adherenceCount, recentWeeklyAdherence } from '../../domain/adherence';
-import { buildCycleConcierge, type ConciergeAction } from '../../domain/cycleConcierge';
-import { daysUntilEligibleToBump, nextRung } from '../../domain/dose';
-import {
-  computeEntitlement,
-  shouldShowTrialBanner,
-  trialDaysRemaining,
-} from '../../domain/entitlement';
 import { buildCsv, buildJson } from '../../domain/export';
 import { totalProteinForDay } from '../../domain/food';
+import { buildHomeNextStep } from '../../domain/homeNextStep';
 import { summarizeActiveLevel } from '../../domain/medicationLevel';
 import { buildTroughDayState } from '../../domain/troughDay';
 import { proteinProgress, proteinTargetGrams } from '../../domain/protein';
-import { refillStatus } from '../../domain/refill';
 import type { FoodEntry, WaterEntry } from '../../types/domain';
 import {
   APP_STORE_REVIEW_URL,
@@ -57,9 +32,7 @@ import {
   markSmartAlertsSeen,
   unreadSmartAlertCount,
   type SmartAlertAction,
-  type SmartAlertIcon,
 } from '../../domain/smartAlerts';
-import { buildTodaysCoach, type CoachAction } from '../../domain/todaysCoach';
 import { weightMilestoneSummary } from '../../domain/weight';
 import { summarizeWeeklyProgress } from '../../domain/weeklyProgress';
 import {
@@ -73,32 +46,26 @@ import { useShotdayDb } from '../../hooks/useShotdayDb';
 import { useTheme } from '../../theme/ThemeProvider';
 import type { AppStackParamList } from '../../navigation/AppNavigator';
 import type { MainTabsParamList } from '../../navigation/MainTabs';
+import { deferPresentation } from '../../utils/deferPresentation';
 
 /**
  * Home is hosted inside `MainTabs`, which itself is hosted inside the
  * root native stack. We compose both navigation prop types so callers
  * can `navigate('Shot')` (a tab) or `navigate('DoseLadder')` (a modal
  * on the parent stack) without TypeScript complaining.
+ *
+ * Layout goal: one next action, then dose/weight, then fuel — no wall
+ * of competing cycle cards.
  */
 type Nav = CompositeNavigationProp<
   BottomTabNavigationProp<MainTabsParamList, 'Home'>,
   NativeStackNavigationProp<AppStackParamList>
 >;
 
-const ACTION_ICONS: Record<SmartAlertIcon, LucideIcon> = {
-  settings: Settings,
-  syringe: Syringe,
-  scale: Scale,
-  heart: HeartPulse,
-  utensils: Utensils,
-  pill: Pill,
-  file: FileText,
-  download: FileText,
-};
-
 export function HomeScreen(): React.ReactElement {
   const theme = useTheme();
   const navigation = useNavigation<Nav>();
+  const isFocused = useIsFocused();
   const tabBarHeight = useBottomTabBarHeight();
   const { db, updateDb } = useShotdayDb();
   const [weightSheetOpen, setWeightSheetOpen] = useState(false);
@@ -122,9 +89,6 @@ export function HomeScreen(): React.ReactElement {
       sub.remove();
     };
   }, []);
-  const coach = useMemo(() => buildTodaysCoach(db, today), [db, today]);
-  const cycleConcierge = useMemo(() => buildCycleConcierge(db, today), [db, today]);
-
   // Active GLP-1 blood level and cycle phase
   const activeLevel = useMemo(
     () => summarizeActiveLevel(db.injections, db.profile.drug, today),
@@ -134,14 +98,6 @@ export function HomeScreen(): React.ReactElement {
   // Free Trough Day hero (named cycle day — no mg)
   const troughDay = useMemo(() => buildTroughDayState(db, today), [db, today]);
 
-  // Adherence ring: how many of the last 8 weekly windows had a shot
-  // logged? The current (in-progress) week shows hollow until logged.
-  const ADHERENCE_WEEKS = 8;
-  const adherence = useMemo(
-    () => recentWeeklyAdherence(db.injections, db.profile.shotDay, today, ADHERENCE_WEEKS),
-    [db.injections, db.profile.shotDay, today],
-  );
-  const adherenceHits = adherenceCount(adherence);
   const weeklyProgress = useMemo(
     () => summarizeWeeklyProgress(db, today),
     [db, today],
@@ -208,66 +164,37 @@ export function HomeScreen(): React.ReactElement {
       ...prev,
       smartAlerts: markSmartAlertsSeen(prev.smartAlerts, smartAlerts, new Date()),
     }));
-    switch (action) {
-      case 'DOSE':
-        openDoseLadder();
-        return;
-      case 'SHOT':
-        openShotLog();
-        return;
-      case 'WEIGHT':
-        openWeightSheet();
-        return;
-      case 'SYMPTOMS':
-        openSymptomsLog();
-        return;
-      case 'FOOD':
-        openFoodLog();
-        return;
-      case 'REFILL':
-        openRefill();
-        return;
-      case 'WEEKLY_PROGRESS':
-        openWeeklyProgress();
-        return;
-      case 'DOCTOR_REPORT':
-        openDoctorReport();
-        return;
-      case 'SETTINGS_EXPORT':
-        openExportDialog();
-    }
-  };
-
-  const onConciergeAction = (action: ConciergeAction): void => {
-    switch (action.type) {
-      case 'SHOT':
-        openShotLog();
-        return;
-      case 'WEIGHT':
-        openWeightSheet();
-        return;
-      case 'SYMPTOMS':
-        openSymptomsLog();
-        return;
-      case 'FOOD':
-        openFoodLog(action.initialTab ?? 'PROTEIN');
-        return;
-      case 'DOSE':
-        openDoseLadder();
-        return;
-      case 'REFILL':
-        openRefill();
-        return;
-      case 'WEEKLY_PROGRESS':
-        openWeeklyProgress();
-        return;
-      case 'DOCTOR_REPORT':
-        openDoctorReport();
-        return;
-      case 'MEDICATION_LEVELS':
-        openMedicationLevels();
-        return;
-    }
+    // Defer next Modal/route until SmartAlertsSheet finishes dismissing (iOS).
+    deferPresentation(() => {
+      switch (action) {
+        case 'DOSE':
+          openDoseLadder();
+          return;
+        case 'SHOT':
+          openShotLog();
+          return;
+        case 'WEIGHT':
+          openWeightSheet();
+          return;
+        case 'SYMPTOMS':
+          openSymptomsLog();
+          return;
+        case 'FOOD':
+          openFoodLog();
+          return;
+        case 'REFILL':
+          openRefill();
+          return;
+        case 'WEEKLY_PROGRESS':
+          openWeeklyProgress();
+          return;
+        case 'DOCTOR_REPORT':
+          openDoctorReport();
+          return;
+        case 'SETTINGS_EXPORT':
+          openExportDialog();
+      }
+    });
   };
 
   const openExportDialog = (): void => {
@@ -279,19 +206,27 @@ export function HomeScreen(): React.ReactElement {
         {
           text: 'CSV (spreadsheet)',
           onPress: () => {
-            Share.share({
-              title: 'Shotday data export.csv',
-              message: buildCsv(db),
-            }).catch(() => {});
+            deferPresentation(() => {
+              Share.share({
+                title: 'Shotday data export.csv',
+                message: buildCsv(db),
+              }).catch(() => {
+                Alert.alert('Export failed', 'Could not open the share sheet. Try again.');
+              });
+            });
           },
         },
         {
           text: 'JSON (full backup)',
           onPress: () => {
-            Share.share({
-              title: 'Shotday data export.json',
-              message: buildJson(db),
-            }).catch(() => {});
+            deferPresentation(() => {
+              Share.share({
+                title: 'Shotday data export.json',
+                message: buildJson(db),
+              }).catch(() => {
+                Alert.alert('Export failed', 'Could not open the share sheet. Try again.');
+              });
+            });
           },
         },
       ],
@@ -357,60 +292,28 @@ export function HomeScreen(): React.ReactElement {
   );
   const waterPct = waterProgress(waterToday.oz, targetWaterOz);
 
-  // Dose ladder mini
-  const upcomingRung = nextRung(db.profile.drug, db.profile.currentDoseMg);
-  const lastRungChange = db.doseHistory[db.doseHistory.length - 1];
-  const daysToBump = lastRungChange
-    ? daysUntilEligibleToBump(new Date(lastRungChange.startedAt), today)
-    : null;
+  // Apple-trial-only: Pro unlocks via subscription (incl. Apple intro).
+  // Free users get a single next-step card — no local Pro trial banners.
+  const nextStep = useMemo(() => buildHomeNextStep(db, today), [db, today]);
 
-  // Refill
-  const refill = useMemo(
-    () => refillStatus(db.refill, db.injections, today),
-    [db.refill, db.injections, today],
-  );
-
-  // Subscription / trial — the post-onboarding paywall presents ONCE
-  // immediately after initial setup to offer the 14-day Apple Free Trial.
-  // We persist `hasSeenOnboardingPaywall` so we NEVER auto-push the paywall
-  // on subsequent cold launches: that was hostile UX, hijacking the
-  // screen when the user just wants to log their shot, food, or symptoms.
-  // Pro extras remain accessible via the top banner and Settings row.
-  const entitlement = computeEntitlement(db.profile, today);
-  const trialDays = trialDaysRemaining(db.profile, today);
-  const showTrialBanner = shouldShowTrialBanner(db.profile, today);
+  const medName =
+    db.profile.drug === 'OTHER' && db.profile.customDrugName
+      ? db.profile.customDrugName
+      : prettyDrug(db.profile.drug);
+  const doseChip =
+    db.profile.currentDoseLabel?.trim() ||
+    (db.profile.currentDoseMg > 0 ? `${db.profile.currentDoseMg} mg` : 'Set dose');
+  const weightChip =
+    db.profile.weight > 0
+      ? `${db.profile.weight} ${db.profile.weightUnit === 'KG' ? 'kg' : 'lb'}`
+      : 'Add weight';
+  const showTroughShare =
+    troughDay.isTroughDay || troughDay.phase === 'SHOT_DAY' || troughDay.phase === 'PEAK';
 
   useEffect(() => {
-    if (
-      db.profile.onboardingComplete &&
-      !db.profile.proUntil &&
-      !db.profile.hasSeenOnboardingPaywall
-    ) {
-      const isExistingActiveUser = db.injections.length > 0;
-      updateDb((prev) => ({
-        ...prev,
-        profile: { ...prev.profile, hasSeenOnboardingPaywall: true },
-      }));
-      if (isExistingActiveUser) {
-        return;
-      }
-      const timer = setTimeout(() => {
-        navigation.navigate('Paywall');
-      }, 400);
-      return () => clearTimeout(timer);
-    }
-  }, [
-    db.profile.onboardingComplete,
-    db.profile.proUntil,
-    db.profile.hasSeenOnboardingPaywall,
-    db.injections.length,
-    navigation,
-    updateDb,
-  ]);
-
-
-  useEffect(() => {
+    if (!isFocused) return;
     if (reviewPromptShownThisSession || reviewPromptOpen) return;
+    if (weightSheetOpen || alertsOpen || shareCardOpen || troughShareOpen) return;
     if (!shouldShowSoftReviewPrompt(db, today)) return;
     const timer = setTimeout(() => {
       const nowIso = new Date().toISOString();
@@ -425,7 +328,18 @@ export function HomeScreen(): React.ReactElement {
       }));
     }, 900);
     return () => clearTimeout(timer);
-  }, [db, reviewPromptOpen, reviewPromptShownThisSession, today, updateDb]);
+  }, [
+    alertsOpen,
+    db,
+    isFocused,
+    reviewPromptOpen,
+    reviewPromptShownThisSession,
+    shareCardOpen,
+    today,
+    troughShareOpen,
+    updateDb,
+    weightSheetOpen,
+  ]);
 
   const closeReviewPrompt = (): void => {
     const nowIso = new Date().toISOString();
@@ -485,75 +399,77 @@ export function HomeScreen(): React.ReactElement {
                   backgroundColor: theme.colors.surface,
                   borderRadius: 999,
                   opacity: pressed ? 0.6 : 1,
-                  marginRight: 8,
+                  marginRight: hasProAccess ? 8 : 0,
                 },
               ]}
             >
               <Calendar size={18} color={theme.colors.text} strokeWidth={2} />
             </Pressable>
-            <Pressable
-              onPress={() => setShareCardOpen(true)}
-              hitSlop={12}
-              accessibilityRole="button"
-              accessibilityLabel="Share progress card"
-              accessibilityHint="Opens shareable milestone and progress card"
-              style={({ pressed }) => [
-                styles.headerIconButton,
-                {
-                  backgroundColor: theme.colors.surface,
-                  borderRadius: 999,
-                  opacity: pressed ? 0.6 : 1,
-                  marginRight: 8,
-                },
-              ]}
-            >
-              <Share2 size={18} color={theme.colors.primary} strokeWidth={2} />
-            </Pressable>
-            <Pressable
-              onPress={openAlerts}
-              hitSlop={12}
-              accessibilityRole="button"
-              accessibilityLabel={
-                unreadAlerts > 0
-                  ? `Open smart alerts. ${unreadAlerts} unread.`
-                  : 'Open smart alerts'
-              }
-              accessibilityHint="Shows reminders for missing data needed by Shotday"
-              style={({ pressed }) => [
-                styles.headerIconButton,
-                {
-                  backgroundColor: theme.colors.surface,
-                  borderRadius: 999,
-                  opacity: pressed ? 0.6 : 1,
-                },
-              ]}
-            >
-              <Bell size={18} color={theme.colors.text} strokeWidth={2} />
-              {unreadAlerts > 0 && (
-                <View
-                  style={[
-                    styles.alertBadge,
+            {hasProAccess ? (
+              <>
+                <Pressable
+                  onPress={() => setShareCardOpen(true)}
+                  hitSlop={12}
+                  accessibilityRole="button"
+                  accessibilityLabel="Share progress card"
+                  style={({ pressed }) => [
+                    styles.headerIconButton,
                     {
-                      backgroundColor: theme.colors.danger,
-                      borderColor: theme.colors.surface,
+                      backgroundColor: theme.colors.surface,
+                      borderRadius: 999,
+                      opacity: pressed ? 0.6 : 1,
+                      marginRight: 8,
                     },
                   ]}
                 >
-                  <Text style={styles.alertBadgeText}>
-                    {unreadAlerts > 9 ? '9+' : unreadAlerts}
-                  </Text>
-                </View>
-              )}
-            </Pressable>
+                  <Share2 size={18} color={theme.colors.primary} strokeWidth={2} />
+                </Pressable>
+                <Pressable
+                  onPress={openAlerts}
+                  hitSlop={12}
+                  accessibilityRole="button"
+                  accessibilityLabel={
+                    unreadAlerts > 0
+                      ? `Open smart alerts. ${unreadAlerts} unread.`
+                      : 'Open smart alerts'
+                  }
+                  style={({ pressed }) => [
+                    styles.headerIconButton,
+                    {
+                      backgroundColor: theme.colors.surface,
+                      borderRadius: 999,
+                      opacity: pressed ? 0.6 : 1,
+                    },
+                  ]}
+                >
+                  <Bell size={18} color={theme.colors.text} strokeWidth={2} />
+                  {unreadAlerts > 0 && (
+                    <View
+                      style={[
+                        styles.alertBadge,
+                        {
+                          backgroundColor: theme.colors.danger,
+                          borderColor: theme.colors.surface,
+                        },
+                      ]}
+                    >
+                      <Text style={styles.alertBadgeText}>
+                        {unreadAlerts > 9 ? '9+' : unreadAlerts}
+                      </Text>
+                    </View>
+                  )}
+                </Pressable>
+              </>
+            ) : null}
           </View>
         </View>
 
         {showWeightNudge && (
           <Pressable
-            onPress={() => navigation.navigate('Settings')}
+            onPress={openWeightSheet}
             accessibilityRole="button"
-            accessibilityLabel="Has your weight changed? Tap to update it in Settings."
-            accessibilityHint="Opens the Settings tab to update your weight and protein target"
+            accessibilityLabel="Has your weight changed? Tap to update it."
+            accessibilityHint="Opens a sheet to log your current weight"
           >
             {({ pressed }) => (
               <View
@@ -572,7 +488,7 @@ export function HomeScreen(): React.ReactElement {
                     QUICK CHECK
                   </Text>
                   <Text style={[theme.typography.caption, { color: theme.colors.text, marginTop: 2 }]}>
-                    Has your weight changed? It's been a while — your protein target depends on it.
+                    Has your weight changed? Protein target depends on it.
                   </Text>
                 </View>
                 <Text style={[theme.typography.bodyMedium, { color: theme.colors.primary }]}>
@@ -583,86 +499,10 @@ export function HomeScreen(): React.ReactElement {
           </Pressable>
         )}
 
-        {showTrialBanner && (
-          <Pressable
-            onPress={() => navigation.navigate('Paywall')}
-            accessibilityRole="button"
-            accessibilityLabel={
-              trialDays === 0
-                ? 'Trial ends today. Tap to subscribe.'
-                : `Trial ends in ${trialDays} day${trialDays === 1 ? '' : 's'}. Tap to subscribe.`
-            }
-            accessibilityHint="Opens the subscription screen"
-          >
-            {({ pressed }) => (
-              <View
-                style={[
-                  styles.banner,
-                  {
-                    backgroundColor: theme.colors.surface,
-                    borderRadius: theme.radii.md,
-                    borderColor: theme.colors.warning,
-                    opacity: pressed ? 0.9 : 1,
-                  },
-                ]}
-              >
-                <View style={{ flex: 1 }}>
-                  <Text style={[theme.typography.captionMedium, { color: theme.colors.warning }]}>
-                    {trialDays === 0
-                      ? 'TRIAL ENDS TODAY'
-                      : `TRIAL ENDS IN ${trialDays} DAY${trialDays === 1 ? '' : 'S'}`}
-                  </Text>
-                  <Text style={[theme.typography.caption, { color: theme.colors.textMuted, marginTop: 2 }]}>
-                    Logging stays free. Keep coach, doctor reports, milestones, and smart alerts.
-                  </Text>
-                </View>
-                <Text style={[theme.typography.bodyMedium, { color: theme.colors.primary }]}>
-                  Upgrade {'\u203a'}
-                </Text>
-              </View>
-            )}
-          </Pressable>
-        )}
-
-        {entitlement === 'EXPIRED' && (
-          <Pressable
-            onPress={() => navigation.navigate('Paywall')}
-            accessibilityRole="button"
-            accessibilityLabel="Trial ended. Tap to subscribe."
-            accessibilityHint="Opens the subscription screen"
-          >
-            {({ pressed }) => (
-              <View
-                style={[
-                  styles.banner,
-                  {
-                    backgroundColor: theme.colors.surface,
-                    borderRadius: theme.radii.md,
-                    borderColor: theme.colors.danger,
-                    opacity: pressed ? 0.9 : 1,
-                  },
-                ]}
-              >
-                <View style={{ flex: 1 }}>
-                  <Text style={[theme.typography.captionMedium, { color: theme.colors.danger }]}>
-                    TRIAL ENDED
-                  </Text>
-                  <Text style={[theme.typography.caption, { color: theme.colors.textMuted, marginTop: 2 }]}>
-                    Logging stays free. Subscribe for coach, doctor reports, milestones, and alerts.
-                  </Text>
-                </View>
-                <Text style={[theme.typography.bodyMedium, { color: theme.colors.primary }]}>
-                  Subscribe {'\u203a'}
-                </Text>
-              </View>
-            )}
-          </Pressable>
-        )}
-
-        {/* ─── Trough Day (free forever) ──────────────────────── */}
+        {/* ─── Cycle hero (free) ──────────────────────────────── */}
         <TroughDayRing
           state={troughDay}
-          onShare={() => setTroughShareOpen(true)}
+          onShare={showTroughShare ? () => setTroughShareOpen(true) : undefined}
           onPress={
             troughDay.phase === 'NO_DATA'
               ? openShotLog
@@ -674,210 +514,157 @@ export function HomeScreen(): React.ReactElement {
           }
         />
 
-        {/* ─── 1-Tap Quick Action Micro-Bar ───────────────────────── */}
-        <QuickLogMicroBar
-          onAddWaterOz={handleAddQuickWater}
-          onAddProteinGrams={handleAddQuickProtein}
-          onOpenSymptoms={openSymptomsLog}
-        />
-
-        {/* ─── Cycle-Aware Concierge & Ritual ─────────────────── */}
-        {hasProAccess ? (
-          <CycleConciergeCard concierge={cycleConcierge} onAction={onConciergeAction} />
-        ) : (
+        {/* ─── One clear next step (everyone) ────────────────── */}
+        {nextStep.action !== 'NONE' ? (
           <Card
             accent
             style={{ marginBottom: theme.spacing.md }}
-            onPress={() => navigation.navigate('Paywall')}
-            accessibilityLabel="Cycle-Aware GLP-1 Concierge is paused. Subscribe to unlock."
-            accessibilityHint="Opens the subscription screen"
+            onPress={() => {
+              if (nextStep.action === 'SHOT') openShotLog();
+              else if (nextStep.action === 'SYMPTOMS') openSymptomsLog();
+              else openFoodLog(nextStep.foodTab ?? 'PROTEIN');
+            }}
+            accessibilityLabel={`${nextStep.badge}. ${nextStep.headline}. ${nextStep.detail}`}
+            accessibilityHint={nextStep.cta}
           >
             <Text style={[theme.typography.captionMedium, { color: theme.colors.primary }]}>
-              GLP-1 CYCLE CONCIERGE
+              {nextStep.badge}
             </Text>
             <Text style={[theme.typography.heading, { color: theme.colors.text, marginTop: 4 }]}>
-              Your GLP-1 concierge is paused
+              {nextStep.headline}
             </Text>
             <Text style={[theme.typography.caption, { color: theme.colors.textMuted, marginTop: 6, lineHeight: 18 }]}>
-              Subscribe to unlock 7-day cycle guidance, Shot Day rituals, smart alerts, and titration milestones. Shot, food, and symptom logging stay free.
+              {nextStep.detail}
             </Text>
             <Text style={[theme.typography.bodyMedium, { color: theme.colors.primary, marginTop: 12 }]}>
-              Subscribe to unlock {'\u203a'}
+              {nextStep.cta}
             </Text>
           </Card>
-        )}
-
-        {/* ─── Active medication level & half-life ────────────── */}
-        {hasProAccess ? (
-        <Card
-          style={{ marginBottom: theme.spacing.md }}
-          onPress={openMedicationLevels}
-          accessibilityLabel={`Active medication level: ${activeLevel.currentActiveMg} mg. Phase: ${activeLevel.headline}. Tap to view live curve and titration simulator.`}
-          accessibilityHint="Opens the medication levels and half-life curve screen"
-        >
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-            <Text style={[theme.typography.captionMedium, { color: theme.colors.primary }]}>
-              ESTIMATED ACTIVE LEVEL
+        ) : db.injections.length > 0 ? (
+          <Card style={{ marginBottom: theme.spacing.md }}>
+            <Text style={[theme.typography.captionMedium, { color: theme.colors.success }]}>
+              {nextStep.badge}
             </Text>
-            <View
-              style={[
-                styles.phaseBadgeMini,
-                {
-                  backgroundColor:
-                    activeLevel.phase === 'PEAK_CONCENTRATION'
-                      ? theme.colors.primary + '20'
-                      : activeLevel.phase === 'TROUGH_FOOD_NOISE'
-                        ? theme.colors.warning + '20'
-                        : theme.colors.surfaceMuted,
-                  borderColor:
-                    activeLevel.phase === 'PEAK_CONCENTRATION'
-                      ? theme.colors.primary
-                      : activeLevel.phase === 'TROUGH_FOOD_NOISE'
-                        ? theme.colors.warning
-                        : theme.colors.border,
-                },
-              ]}
+            <Text style={[theme.typography.heading, { color: theme.colors.text, marginTop: 4 }]}>
+              {nextStep.headline}
+            </Text>
+            <Text style={[theme.typography.caption, { color: theme.colors.textMuted, marginTop: 6, lineHeight: 18 }]}>
+              {nextStep.detail}
+            </Text>
+          </Card>
+        ) : null}
+
+        {/* ─── Dose + weight (always 1 tap) ───────────────────── */}
+        <View style={styles.treatmentStrip}>
+          <Pressable
+            onPress={openDoseLadder}
+            accessibilityRole="button"
+            accessibilityLabel={`Current dose: ${medName} ${doseChip}. Opens dose screen.`}
+            style={({ pressed }) => [
+              styles.treatmentChip,
+              {
+                backgroundColor: theme.colors.surface,
+                borderColor: theme.colors.border,
+                borderRadius: theme.radii.md,
+                opacity: pressed ? 0.85 : 1,
+                marginRight: 8,
+              },
+            ]}
+          >
+            <Text style={[theme.typography.captionMedium, { color: theme.colors.textMuted }]}>
+              DOSE
+            </Text>
+            <Text
+              style={[theme.typography.bodyMedium, { color: theme.colors.text, marginTop: 2 }]}
+              numberOfLines={1}
             >
-              <Text
-                style={[
-                  theme.typography.captionMedium,
-                  {
-                    color:
-                      activeLevel.phase === 'PEAK_CONCENTRATION'
-                        ? theme.colors.primary
-                        : activeLevel.phase === 'TROUGH_FOOD_NOISE'
-                          ? theme.colors.warning
-                          : theme.colors.text,
-                    fontSize: 10,
-                  },
-                ]}
-              >
-                {activeLevel.phase === 'PEAK_CONCENTRATION'
-                  ? '⚡ Peak'
-                  : activeLevel.phase === 'TROUGH_FOOD_NOISE'
-                    ? '🍽️ Appetite window'
-                    : activeLevel.phase === 'NO_DATA'
-                      ? 'No shots'
-                      : '🔄 Steady state'}
-              </Text>
-            </View>
-          </View>
-
-          <Text style={[theme.typography.heading, { color: theme.colors.text, marginTop: 6 }]}>
-            {activeLevel.currentActiveMg > 0
-              ? `${activeLevel.currentActiveMg} mg active in body`
-              : 'Log shot to see active level'}
-          </Text>
-
-          <Text style={[theme.typography.caption, { color: theme.colors.textMuted, marginTop: 4, lineHeight: 18 }]}>
-            {activeLevel.insight}
-          </Text>
-
-          <Text style={[theme.typography.bodyMedium, { color: theme.colors.primary, marginTop: 10 }]}>
-            View live curve & titration ›
-          </Text>
-        </Card>
-        ) : (
-          <Card
-            accent
-            style={{ marginBottom: theme.spacing.md }}
-            onPress={() => navigation.navigate('Paywall')}
-            accessibilityLabel="Estimated active level is a Pro insight. Subscribe to unlock."
-            accessibilityHint="Opens the subscription screen"
+              {medName} · {doseChip}
+            </Text>
+          </Pressable>
+          <Pressable
+            onPress={openWeightSheet}
+            accessibilityRole="button"
+            accessibilityLabel={`Weight: ${weightChip}. Tap to update.`}
+            style={({ pressed }) => [
+              styles.treatmentChip,
+              {
+                backgroundColor: theme.colors.surface,
+                borderColor: theme.colors.border,
+                borderRadius: theme.radii.md,
+                opacity: pressed ? 0.85 : 1,
+              },
+            ]}
           >
-            <Text style={[theme.typography.captionMedium, { color: theme.colors.primary }]}>
-              ESTIMATED ACTIVE LEVEL
+            <Text style={[theme.typography.captionMedium, { color: theme.colors.textMuted }]}>
+              WEIGHT
             </Text>
-            <Text style={[theme.typography.heading, { color: theme.colors.text, marginTop: 4 }]}>
-              Medication curves are paused
+            <Text
+              style={[theme.typography.bodyMedium, { color: theme.colors.text, marginTop: 2 }]}
+              numberOfLines={1}
+            >
+              {weightChip}
             </Text>
-            <Text style={[theme.typography.caption, { color: theme.colors.textMuted, marginTop: 6, lineHeight: 18 }]}>
-              Subscribe for estimated GLP-1 levels, peak/trough timing, and titration. Shot logging stays free.
-            </Text>
-            <Text style={[theme.typography.bodyMedium, { color: theme.colors.primary, marginTop: 12 }]}>
-              Subscribe to unlock {'\u203a'}
-            </Text>
-          </Card>
-        )}
+          </Pressable>
+        </View>
 
-        {/* ─── Weekly progress insight ───────────────────────── */}
-        {hasProAccess ? (
-        <Card
-          style={{ marginBottom: theme.spacing.md }}
-          onPress={openWeeklyProgress}
-          accessibilityLabel={`Weekly progress. ${weeklyProgress.takeaway}`}
-          accessibilityHint="Opens the weekly progress screen"
-        >
-          <Text style={[theme.typography.captionMedium, { color: theme.colors.primary }]}>
-            WEEKLY PROGRESS
-          </Text>
-          <Text style={[theme.typography.heading, { color: theme.colors.text, marginTop: 4 }]}>
-            {weeklyProgress.takeaway}
-          </Text>
-          {weightMilestone.status === 'ACTIVE' && (
-            <View
-              style={[
-                styles.milestoneBadge,
-                {
-                  backgroundColor: theme.colors.surfaceMuted,
-                  borderColor: theme.colors.border,
-                  borderRadius: theme.radii.md,
-                  marginTop: 10,
-                },
-              ]}
+        {/* ─── Pro: active level + weekly (after first shot only) ─── */}
+        {hasProAccess && db.injections.length > 0 ? (
+          <>
+            <Card
+              style={{ marginBottom: theme.spacing.md }}
+              onPress={openMedicationLevels}
+              accessibilityLabel={`Active medication: ${activeLevel.currentActiveMg} mg. ${activeLevel.headline}.`}
+              accessibilityHint="Opens the active level curve"
             >
               <Text style={[theme.typography.captionMedium, { color: theme.colors.primary }]}>
-                WEIGHT MILESTONE
+                ACTIVE LEVEL
               </Text>
-              <Text style={[theme.typography.caption, { color: theme.colors.text, marginTop: 2 }]}>
-                Down {weightMilestone.totalLost} {weightMilestone.unit} since starting · {weightMilestone.detail}
+              <Text style={[theme.typography.heading, { color: theme.colors.text, marginTop: 4 }]}>
+                {activeLevel.currentActiveMg > 0
+                  ? `${activeLevel.currentActiveMg} mg estimated in body`
+                  : 'Log a shot to see your level'}
               </Text>
-            </View>
-          )}
-          <Text style={[theme.typography.bodyMedium, { color: theme.colors.primary, marginTop: 12 }]}>
-            View details {'\u203a'}
-          </Text>
-        </Card>
-        ) : (
-          <Card
-            accent
-            style={{ marginBottom: theme.spacing.md }}
-            onPress={() => navigation.navigate('Paywall')}
-            accessibilityLabel="Weekly milestones are a Pro insight. Subscribe to unlock."
-            accessibilityHint="Opens the subscription screen"
-          >
-            <Text style={[theme.typography.captionMedium, { color: theme.colors.primary }]}>
-              WEEKLY MILESTONES
-            </Text>
-            <Text style={[theme.typography.heading, { color: theme.colors.text, marginTop: 4 }]}>
-              Progress insights are paused
-            </Text>
-            <Text style={[theme.typography.caption, { color: theme.colors.textMuted, marginTop: 6, lineHeight: 18 }]}>
-              Subscribe for weekly score, 8-week rhythm, and weight milestones. Shot, food, and symptom logging stay free.
-            </Text>
-            <Text style={[theme.typography.bodyMedium, { color: theme.colors.primary, marginTop: 12 }]}>
-              Subscribe to unlock {'\u203a'}
-            </Text>
-          </Card>
-        )}
+              <Text style={[theme.typography.caption, { color: theme.colors.textMuted, marginTop: 4, lineHeight: 18 }]}>
+                {activeLevel.headline}
+              </Text>
+              <Text style={[theme.typography.bodyMedium, { color: theme.colors.primary, marginTop: 10 }]}>
+                View curve ›
+              </Text>
+            </Card>
 
-        {/* ─── Nutrition & Hydration Gauges ──────────────────── */}
+            <Card
+              style={{ marginBottom: theme.spacing.md }}
+              onPress={openWeeklyProgress}
+              accessibilityLabel={`Weekly progress. ${weeklyProgress.takeaway}`}
+              accessibilityHint="Opens the weekly progress screen"
+            >
+              <Text style={[theme.typography.captionMedium, { color: theme.colors.primary }]}>
+                WEEKLY PROGRESS
+              </Text>
+              <Text style={[theme.typography.heading, { color: theme.colors.text, marginTop: 4 }]}>
+                {weeklyProgress.takeaway}
+              </Text>
+              {weightMilestone.status === 'ACTIVE' && (
+                <Text style={[theme.typography.caption, { color: theme.colors.textMuted, marginTop: 6 }]}>
+                  Down {weightMilestone.totalLost} {weightMilestone.unit} since starting
+                </Text>
+              )}
+              <Text style={[theme.typography.bodyMedium, { color: theme.colors.primary, marginTop: 12 }]}>
+                View details ›
+              </Text>
+            </Card>
+          </>
+        ) : null}
+
+        {/* ─── Fuel gauges + 1-tap adds ───────────────────────── */}
         <Card
           style={{ marginBottom: theme.spacing.md }}
-          onPress={() => openFoodLog('PROTEIN')}
-          accessibilityLabel={`Daily fuel and hydration. Protein: ${Math.round(proteinTodayG)} of ${proteinTarget} grams. Water: ${isMetric ? waterToday.ml.toLocaleString() : waterToday.oz} of ${isMetric ? targetWaterMl.toLocaleString() : targetWaterOz} ${isMetric ? 'ml' : 'oz'}. Tap to log.`}
-          accessibilityHint="Opens daily nutrition and hydration logger"
+          accessibilityLabel={`Daily fuel. Protein: ${Math.round(proteinTodayG)} of ${proteinTarget} grams. Water: ${isMetric ? waterToday.ml.toLocaleString() : waterToday.oz} of ${isMetric ? targetWaterMl.toLocaleString() : targetWaterOz} ${isMetric ? 'ml' : 'oz'}.`}
         >
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-            <Text style={[theme.typography.captionMedium, { color: theme.colors.primary }]}>
-              DAILY FUEL & HYDRATION
-            </Text>
-            <Text style={[theme.typography.caption, { color: theme.colors.textMuted }]}>
-              Tap to log ›
-            </Text>
-          </View>
+          <Text style={[theme.typography.captionMedium, { color: theme.colors.primary, marginBottom: 12 }]}>
+            PROTEIN & WATER
+          </Text>
 
-          {/* Protein Row */}
           <Pressable
             onPress={() => {
               if (proteinTarget > 0) openFoodLog('PROTEIN');
@@ -893,7 +680,7 @@ export function HomeScreen(): React.ReactElement {
           >
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
               <Text style={[theme.typography.bodyMedium, { color: theme.colors.text }]}>
-                🥩 Protein
+                Protein
               </Text>
               {proteinTarget > 0 ? (
                 <Text style={[theme.typography.captionMedium, { color: theme.colors.text }]}>
@@ -918,12 +705,11 @@ export function HomeScreen(): React.ReactElement {
               </View>
             ) : (
               <Text style={[theme.typography.caption, { color: theme.colors.textMuted, marginTop: 2 }]}>
-                Add weight in Settings to calculate daily target.
+                Add weight to calculate your daily target.
               </Text>
             )}
           </Pressable>
 
-          {/* Water Row */}
           <Pressable
             onPress={() => openFoodLog('WATER')}
             accessibilityRole="button"
@@ -931,10 +717,11 @@ export function HomeScreen(): React.ReactElement {
           >
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
               <Text style={[theme.typography.bodyMedium, { color: theme.colors.text }]}>
-                💧 Water
+                Water
               </Text>
               <Text style={[theme.typography.captionMedium, { color: theme.colors.text }]}>
-                {isMetric ? waterToday.ml.toLocaleString() : waterToday.oz} / {isMetric ? targetWaterMl.toLocaleString() : targetWaterOz} {isMetric ? 'ml' : 'oz'}
+                {isMetric ? waterToday.ml.toLocaleString() : waterToday.oz} / {isMetric ? targetWaterMl.toLocaleString() : targetWaterOz}{' '}
+                {isMetric ? 'ml' : 'oz'}
               </Text>
             </View>
             <View style={[styles.gaugeBar, { backgroundColor: theme.colors.surfaceMuted, marginTop: 6 }]}>
@@ -948,45 +735,43 @@ export function HomeScreen(): React.ReactElement {
               />
             </View>
           </Pressable>
+
+          <View style={{ marginTop: 14 }}>
+            <QuickLogMicroBar
+              onAddWaterOz={handleAddQuickWater}
+              onAddProteinGrams={handleAddQuickProtein}
+              onOpenSymptoms={openSymptomsLog}
+              isMetric={isMetric}
+              showSymptoms={false}
+            />
+          </View>
         </Card>
 
-        {/* ─── History & charts shortcut ───────────────────────── */}
-        <Pressable
-          onPress={() => navigation.navigate('History')}
-          accessibilityRole="button"
-          accessibilityLabel="View history and progress charts"
-          accessibilityHint="Opens the calendar, timeline, and charts screen"
-        >
-          {({ pressed }) => (
-            <View
-              style={[
-                styles.banner,
-                {
-                  backgroundColor: theme.colors.surface,
-                  borderRadius: theme.radii.md,
-                  borderColor: theme.colors.border,
-                  opacity: pressed ? 0.9 : 1,
-                  marginTop: theme.spacing.sm,
-                  marginBottom: theme.spacing.xl,
-                },
-              ]}
-            >
-              <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                <Text style={[theme.typography.bodyMedium, { color: theme.colors.text, fontWeight: '600' }]}>
-                  View history, calendar & charts
-                </Text>
-                <Text style={[theme.typography.bodyMedium, { color: theme.colors.primary, fontWeight: '600' }]}>
-                  ›
-                </Text>
-              </View>
-            </View>
-          )}
-        </Pressable>
+        {/* ─── Optional Pro — after core logging, never first ─── */}
+        {!hasProAccess && db.injections.length > 0 ? (
+          <Card
+            style={{ marginBottom: theme.spacing.md }}
+            onPress={() => navigation.navigate('Paywall')}
+            accessibilityLabel="Optional Shotday Pro. 14-day free trial via Apple when you subscribe."
+          >
+            <Text style={[theme.typography.captionMedium, { color: theme.colors.primary }]}>
+              OPTIONAL · PRO
+            </Text>
+            <Text style={[theme.typography.heading, { color: theme.colors.text, marginTop: 4 }]}>
+              Want active level & weekly insights?
+            </Text>
+            <Text style={[theme.typography.caption, { color: theme.colors.textMuted, marginTop: 6, lineHeight: 18 }]}>
+              14-day free trial via Apple when you subscribe. Logging stays free.
+            </Text>
+            <Text style={[theme.typography.bodyMedium, { color: theme.colors.primary, marginTop: 12 }]}>
+              Start free trial ›
+            </Text>
+          </Card>
+        ) : null}
 
-        {/* ─── Educational & Clinical Disclaimer ────────────────── */}
         <View style={styles.disclaimerBox}>
           <Text style={[theme.typography.caption, { color: theme.colors.textMuted, textAlign: 'center', fontSize: 10, lineHeight: 15 }]}>
-            ⚕️ For educational and habit-tracking reference only. Shotday does not provide medical advice, diagnosis, or treatment. Always follow your prescribing clinician's instructions.
+            For educational and habit-tracking reference only. Not medical advice — follow your clinician.
           </Text>
         </View>
       </ScrollView>
@@ -1051,107 +836,21 @@ function greeting(now: Date): string {
   return 'Good evening';
 }
 
-function CoachChip({
-  action,
-  onPress,
-}: {
-  action: CoachAction;
-  onPress: () => void;
-}): React.ReactElement {
-  const theme = useTheme();
-  const Icon = ACTION_ICONS[action.icon];
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={action.label}
-      style={({ pressed }) => [
-        styles.coachChip,
-        {
-          backgroundColor: theme.colors.surfaceMuted,
-          borderColor: theme.colors.border,
-          borderRadius: theme.radii.full,
-          opacity: pressed ? 0.7 : 1,
-        },
-      ]}
-    >
-      <Icon size={14} color={theme.colors.primary} strokeWidth={2.2} />
-      <Text style={[theme.typography.captionMedium, { color: theme.colors.text }]}>
-        {action.label}
-      </Text>
-    </Pressable>
-  );
-}
-
-function MedicationRow({
-  title,
-  detail,
-  tone = 'default',
-  onPress,
-  accessibilityLabel,
-}: {
-  title: string;
-  detail: string;
-  tone?: 'default' | 'warning' | 'danger';
-  onPress: () => void;
-  accessibilityLabel: string;
-}): React.ReactElement {
-  const theme = useTheme();
-  const detailColor =
-    tone === 'danger'
-      ? theme.colors.danger
-      : tone === 'warning'
-        ? theme.colors.warning
-        : theme.colors.textMuted;
-
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel}
-      style={({ pressed }) => [styles.medicationRow, { opacity: pressed ? 0.72 : 1 }]}
-    >
-      <View style={{ flex: 1 }}>
-        <Text style={[theme.typography.bodyMedium, { color: theme.colors.text }]}>
-          {title}
-        </Text>
-        <Text style={[theme.typography.caption, { color: detailColor, marginTop: 3, lineHeight: 18 }]}>
-          {detail}
-        </Text>
-      </View>
-      <Text style={[theme.typography.bodyMedium, { color: theme.colors.primary }]}>
-        {'\u203a'}
-      </Text>
-    </Pressable>
-  );
-}
-
-function ProgressLine({ label, value }: { label: string; value: string }): React.ReactElement {
-  const theme = useTheme();
-  return (
-    <View style={styles.progressLine}>
-      <Text style={[theme.typography.captionMedium, { color: theme.colors.textMuted }]}>
-        {label}
-      </Text>
-      <Text style={[theme.typography.caption, { color: theme.colors.text, flex: 1, textAlign: 'right' }]}>
-        {value}
-      </Text>
-    </View>
-  );
-}
-
-function CoachChecklistLine({ label, complete }: { label: string; complete: boolean }): React.ReactElement {
-  const theme = useTheme();
-  return (
-    <View style={styles.coachChecklistLine}>
-      <Text style={[theme.typography.captionMedium, { color: complete ? theme.colors.success : theme.colors.textMuted }]}>
-        {complete ? '✓' : '○'}
-      </Text>
-      <Text style={[theme.typography.caption, { color: complete ? theme.colors.text : theme.colors.textMuted, flex: 1 }]}>
-        {label}
-      </Text>
-    </View>
-  );
+function prettyDrug(d: string): string {
+  switch (d) {
+    case 'OZEMPIC':
+      return 'Ozempic';
+    case 'WEGOVY':
+      return 'Wegovy';
+    case 'MOUNJARO':
+      return 'Mounjaro';
+    case 'ZEPBOUND':
+      return 'Zepbound';
+    case 'OTHER':
+      return 'Medication';
+    default:
+      return d;
+  }
 }
 
 const styles = StyleSheet.create({
@@ -1199,82 +898,20 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     marginBottom: 12,
   },
-  gaugeRow: { flexDirection: 'row', alignItems: 'flex-end', marginVertical: 8 },
+  treatmentStrip: {
+    flexDirection: 'row',
+    marginBottom: 14,
+  },
+  treatmentChip: {
+    flex: 1,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
   gaugeBar: {
     height: 8,
     borderRadius: 4,
     overflow: 'hidden',
-  },
-  topCardRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  topCardText: {
-    flex: 1,
-    paddingRight: 12,
-  },
-  topCardRing: {
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  coachActions: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-    marginTop: 12,
-  },
-  coachChecklist: {
-    marginTop: 12,
-    gap: 6,
-  },
-  coachChecklistLine: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  coachChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    borderWidth: 1,
-    paddingHorizontal: 11,
-    paddingVertical: 7,
-  },
-  medicationRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    paddingVertical: 12,
-  },
-  medicationDivider: {
-    height: StyleSheet.hairlineWidth,
-  },
-  progressLine: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
-    marginTop: 6,
-  },
-  weeklyActions: {
-    flexDirection: 'row',
-    gap: 10,
-    marginTop: 14,
-  },
-  weeklyActionButton: {
-    flex: 1,
-  },
-  milestoneBadge: {
-    borderWidth: 1,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    marginTop: 12,
-  },
-  phaseBadgeMini: {
-    borderWidth: 1,
-    borderRadius: 999,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
   },
   disclaimerBox: {
     paddingHorizontal: 16,

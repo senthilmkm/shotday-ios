@@ -105,7 +105,7 @@ export function MedicationLevelScreen(): React.ReactElement {
             Medication Levels
           </Text>
           <Text style={[theme.typography.caption, { color: theme.colors.textMuted, marginTop: 2 }]}>
-            Pharmacokinetic model & active half-life estimation
+            Estimated medication still active from your logged shots
           </Text>
         </View>
 

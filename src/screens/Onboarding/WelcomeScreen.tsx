@@ -24,7 +24,7 @@ export function WelcomeScreen({ navigation }: Props): React.ReactElement {
       Icon: HeartPulse,
       iconColor: '#EC4899',
       title: '20-second symptom check-ins',
-      body: 'Quickly log how you feel on the days medication peaks in your system.',
+      body: 'Quickly log how you feel after your shot — free forever.',
     },
     {
       Icon: Utensils,
@@ -35,13 +35,13 @@ export function WelcomeScreen({ navigation }: Props): React.ReactElement {
     {
       Icon: Bell,
       iconColor: '#F59E0B',
-      title: 'Cycle & refill smart alerts',
-      body: 'Get timely reminders for your shot day and pharmacy refill windows.',
+      title: 'Shot-day reminders',
+      body: 'Optional local reminders for shot day and refill windows — on this iPhone only.',
     },
   ];
 
   return (
-    <ScreenContainer>
+    <ScreenContainer scroll>
       <View style={styles.flex}>
         <View style={styles.hero}>
           <View style={[styles.brandPill, { backgroundColor: theme.colors.primary + '18', borderColor: theme.colors.primary + '40' }]}>
@@ -60,7 +60,7 @@ export function WelcomeScreen({ navigation }: Props): React.ReactElement {
               { color: theme.colors.textMuted, marginTop: theme.spacing.xs, lineHeight: 22 },
             ]}
           >
-            Track your injections, active medication levels, and milestones with zero guesswork.
+            Log shots, symptoms, protein, dose, and refills on this iPhone. Simple weekly tracking — private by design.
           </Text>
         </View>
 
@@ -125,7 +125,7 @@ export function WelcomeScreen({ navigation }: Props): React.ReactElement {
               },
             ]}
           >
-            Shot, food, and symptom logging stay free. A 14-day Pro trial covers coach, alerts, milestones, and reports.
+            Logging stays free forever. Optional Pro is available later with a 14-day Apple trial.
           </Text>
 
           <Text

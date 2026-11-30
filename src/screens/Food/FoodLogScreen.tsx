@@ -1,6 +1,7 @@
 import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
+import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import type { RouteProp } from '@react-navigation/native';
-import { useRoute } from '@react-navigation/native';
+import { useNavigation, useRoute } from '@react-navigation/native';
 import * as Haptics from 'expo-haptics';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
@@ -16,6 +17,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { AddWeightSheet } from '../../components/AddWeightSheet';
 import { Button } from '../../components/Button';
 import {
   buildCustomEntry,
@@ -44,15 +46,19 @@ import type { MainTabsParamList } from '../../navigation/MainTabs';
 import type { FoodEntry, WaterEntry } from '../../types/domain';
 
 type FoodLogRouteProp = RouteProp<MainTabsParamList, 'Food'>;
+type FoodNav = BottomTabNavigationProp<MainTabsParamList, 'Food'>;
 
 export function FoodLogScreen(): React.ReactElement {
   const theme = useTheme();
   const route = useRoute<FoodLogRouteProp>();
+  const navigation = useNavigation<FoodNav>();
   const tabBarHeight = useBottomTabBarHeight();
   const { db, updateDb } = useShotdayDb();
   const now = new Date();
 
   const [activeTab, setActiveTab] = useState<'PROTEIN' | 'WATER'>('PROTEIN');
+  const [justLogged, setJustLogged] = useState<'PROTEIN' | 'WATER' | null>(null);
+  const [weightSheetOpen, setWeightSheetOpen] = useState(false);
 
   useEffect(() => {
     if (route.params?.initialTab) {
@@ -108,6 +114,7 @@ export function FoodLogScreen(): React.ReactElement {
     const entry = buildPresetEntry(preset, new Date());
     updateDb((prev) => ({ ...prev, foods: [entry, ...prev.foods] }));
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    setJustLogged('PROTEIN');
   };
 
   const onSaveCustomProtein = (): void => {
@@ -123,6 +130,7 @@ export function FoodLogScreen(): React.ReactElement {
       setCustomProteinOpen(false);
       setCustomProteinName('');
       setCustomProteinGrams('');
+      setJustLogged('PROTEIN');
     } catch {
       Alert.alert('Invalid', 'Enter a positive protein gram count.');
     }
@@ -151,6 +159,7 @@ export function FoodLogScreen(): React.ReactElement {
       waterEntries: [entry, ...(prev.waterEntries ?? [])],
     }));
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    setJustLogged('WATER');
   };
 
   const onSaveCustomWater = (): void => {
@@ -176,10 +185,20 @@ export function FoodLogScreen(): React.ReactElement {
       setCustomWaterOpen(false);
       setCustomWaterAmount('');
       setCustomWaterLabel('');
+      setJustLogged('WATER');
     } catch {
       Alert.alert('Invalid', 'Enter a positive water amount.');
     }
   };
+
+  const nextAfterLog =
+    justLogged === 'PROTEIN' && todayWaterEntries.length === 0
+      ? { label: 'Saved protein · Next: log water ›', go: () => { setActiveTab('WATER'); setJustLogged(null); } }
+      : justLogged === 'WATER' && todayFoodEntries.length === 0
+        ? { label: 'Saved water · Next: log protein ›', go: () => { setActiveTab('PROTEIN'); setJustLogged(null); } }
+        : justLogged
+          ? { label: 'Fuel logged · Back to Home ›', go: () => { setJustLogged(null); navigation.navigate('Home'); } }
+          : null;
 
   const removeWaterEntry = (entry: WaterEntry): void => {
     const displayAmount = isMetric ? `${ozToMl(entry.amountOz)} ml` : `${entry.amountOz} oz`;
@@ -201,11 +220,15 @@ export function FoodLogScreen(): React.ReactElement {
 
   return (
     <SafeAreaView style={[styles.flex, { backgroundColor: theme.colors.bg }]} edges={['top', 'bottom']}>
-      <ScrollView contentContainerStyle={{ padding: theme.spacing.lg, paddingBottom: tabBarHeight + theme.spacing.lg }}>
+      <ScrollView
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        contentContainerStyle={{ padding: theme.spacing.lg, paddingBottom: tabBarHeight + theme.spacing.lg }}
+      >
         {/* ─── Screen Title Header ────────────────────── */}
         <Text style={[theme.typography.title, { color: theme.colors.text }]}>Daily Fuel</Text>
         <Text style={[theme.typography.caption, { color: theme.colors.textMuted, marginTop: 4, marginBottom: 16 }]}>
-          Track daily protein & hydration to support GLP-1 wellness.
+          Protein and water — the two daily habits that matter most.
         </Text>
 
         {/* ─── Segmented Switcher (Comfortable Position) ── */}
@@ -269,6 +292,27 @@ export function FoodLogScreen(): React.ReactElement {
           </Pressable>
         </View>
 
+        {nextAfterLog ? (
+          <Pressable
+            onPress={nextAfterLog.go}
+            accessibilityRole="button"
+            accessibilityLabel={nextAfterLog.label}
+            style={({ pressed }) => [
+              styles.nextBanner,
+              {
+                backgroundColor: theme.colors.primary + '14',
+                borderColor: theme.colors.primary + '40',
+                borderRadius: theme.radii.md,
+                opacity: pressed ? 0.85 : 1,
+              },
+            ]}
+          >
+            <Text style={[theme.typography.bodyMedium, { color: theme.colors.primary }]}>
+              {nextAfterLog.label}
+            </Text>
+          </Pressable>
+        ) : null}
+
         {activeTab === 'PROTEIN' ? (
           <>
             {/* ─── Protein Section ───────────────────────────── */}
@@ -308,13 +352,17 @@ export function FoodLogScreen(): React.ReactElement {
                 )}
               </>
             ) : (
-              <View
-                style={[
+              <Pressable
+                onPress={() => setWeightSheetOpen(true)}
+                accessibilityRole="button"
+                accessibilityLabel="Add weight to set protein target"
+                style={({ pressed }) => [
                   {
                     backgroundColor: theme.colors.surfaceMuted,
                     borderRadius: theme.radii.md,
                     padding: 14,
                     marginTop: 12,
+                    opacity: pressed ? 0.85 : 1,
                   },
                 ]}
               >
@@ -322,10 +370,12 @@ export function FoodLogScreen(): React.ReactElement {
                   No protein target yet
                 </Text>
                 <Text style={[theme.typography.caption, { color: theme.colors.textMuted, marginTop: 4, lineHeight: 18 }]}>
-                  Add your weight in Settings to compute a daily target. You can still log entries below
-                  — they'll start counting once a target is set.
+                  Tap to add your weight — then you get a daily protein goal. You can still log below.
                 </Text>
-              </View>
+                <Text style={[theme.typography.bodyMedium, { color: theme.colors.primary, marginTop: 8 }]}>
+                  Add weight ›
+                </Text>
+              </Pressable>
             )}
 
             {/* ─── Protein Preset Grid ──────────────────────── */}
@@ -414,14 +464,16 @@ export function FoodLogScreen(): React.ReactElement {
                 </Pressable>
               ))
             )}
-            <Text
-              style={[
-                theme.typography.caption,
-                { color: theme.colors.textMuted, marginTop: 12, textAlign: 'center' },
-              ]}
-            >
-              Long-press an entry to remove it.
-            </Text>
+            {todayFoodEntries.length > 0 ? (
+              <Text
+                style={[
+                  theme.typography.caption,
+                  { color: theme.colors.textMuted, marginTop: 12, textAlign: 'center' },
+                ]}
+              >
+                Long-press an entry to remove it.
+              </Text>
+            ) : null}
           </>
         ) : (
           <>
@@ -557,17 +609,49 @@ export function FoodLogScreen(): React.ReactElement {
                 );
               })
             )}
-            <Text
-              style={[
-                theme.typography.caption,
-                { color: theme.colors.textMuted, marginTop: 12, textAlign: 'center' },
-              ]}
-            >
-              Long-press an entry to remove it.
-            </Text>
+            {todayWaterEntries.length > 0 ? (
+              <Text
+                style={[
+                  theme.typography.caption,
+                  { color: theme.colors.textMuted, marginTop: 12, textAlign: 'center' },
+                ]}
+              >
+                Long-press an entry to remove it.
+              </Text>
+            ) : null}
           </>
         )}
       </ScrollView>
+
+      <AddWeightSheet
+        visible={weightSheetOpen}
+        initialWeight={db.profile.weight}
+        initialUnit={db.profile.weightUnit}
+        onClose={() => setWeightSheetOpen(false)}
+        onSave={(weight, unit, note) => {
+          const nowIso = new Date().toISOString();
+          updateDb((prev) => ({
+            ...prev,
+            profile: {
+              ...prev.profile,
+              weight,
+              weightUnit: unit,
+              weightUpdatedAt: nowIso,
+            },
+            weightEntries: [
+              ...prev.weightEntries,
+              {
+                id: `weight-${Date.now()}`,
+                loggedAt: nowIso,
+                weight,
+                unit,
+                note: note ?? 'Fuel setup',
+              },
+            ],
+          }));
+          setWeightSheetOpen(false);
+        }}
+      />
 
       {/* ─── Custom Protein Modal ─────────────────────── */}
       <Modal
@@ -576,16 +660,16 @@ export function FoodLogScreen(): React.ReactElement {
         visible={customProteinOpen}
         onRequestClose={() => setCustomProteinOpen(false)}
       >
-        <Pressable
-          style={styles.modalBackdrop}
-          onPress={() => setCustomProteinOpen(false)}
-          accessibilityRole="button"
-          accessibilityLabel="Dismiss custom entry sheet"
-        />
         <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-          style={styles.modalAnchor}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          style={styles.modalRoot}
         >
+          <Pressable
+            style={styles.modalBackdrop}
+            onPress={() => setCustomProteinOpen(false)}
+            accessibilityRole="button"
+            accessibilityLabel="Dismiss custom entry sheet"
+          />
           <View
             style={[
               styles.modalCard,
@@ -653,16 +737,16 @@ export function FoodLogScreen(): React.ReactElement {
         visible={customWaterOpen}
         onRequestClose={() => setCustomWaterOpen(false)}
       >
-        <Pressable
-          style={styles.modalBackdrop}
-          onPress={() => setCustomWaterOpen(false)}
-          accessibilityRole="button"
-          accessibilityLabel="Dismiss custom water entry sheet"
-        />
         <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-          style={styles.modalAnchor}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          style={styles.modalRoot}
         >
+          <Pressable
+            style={styles.modalBackdrop}
+            onPress={() => setCustomWaterOpen(false)}
+            accessibilityRole="button"
+            accessibilityLabel="Dismiss custom water entry sheet"
+          />
           <View
             style={[
               styles.modalCard,
@@ -859,12 +943,19 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     marginBottom: 8,
   },
-  modalBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.4)',
+  nextBanner: {
+    marginTop: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderWidth: 1,
   },
-  modalAnchor: {
+  modalRoot: {
+    flex: 1,
     justifyContent: 'flex-end',
+  },
+  modalBackdrop: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(0,0,0,0.4)',
   },
   modalCard: {
     padding: 24,
