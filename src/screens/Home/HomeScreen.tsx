@@ -348,7 +348,13 @@ export function HomeScreen(): React.ReactElement {
     setComfortToast(msg);
     const timer = setTimeout(() => setComfortToast(null), 2200);
     return () => clearTimeout(timer);
-  }, [isFocused, db.injections.length, db.sideEffects.length, db.foods.length, db.waterEntries.length]);
+  }, [
+    isFocused,
+    db.injections.length,
+    db.sideEffects.length,
+    db.foods.length,
+    (db.waterEntries ?? []).length,
+  ]);
 
   // One-time soft Apple-trial invite after first shot only.
   // Marks seen when shown so it never nags. Never blocks logging.

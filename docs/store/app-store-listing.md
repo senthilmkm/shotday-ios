@@ -88,18 +88,18 @@ Terms: https://www.spinwheelgo.com/shotday/terms.html
 
 ---
 
-## What's New (4000) — v1.0.0 launch text
+## What's New (4000) — v1.0.3
 
 ```
-First release. Five focused features for your weekly GLP-1 routine:
+Shotday 1.0.3 — calmer weekly rhythm, same free logging.
 
-• Body-diagram injection logging with auto site rotation
-• 20-second post-shot side-effect log
-• Protein-first food log with one-tap presets
-• Dose escalation ladder with eligibility tracking
-• Refill alarm based on doses logged
+• Clearer next step after your first shot, with an optional 14-day Apple Pro trial
+• First-week guidance and a quiet weekly wrap before shot day
+• Soft shot-day reminder opt-in (local notifications only)
+• Friendlier empty states, dose ladder wording, and Restore purchases in Settings
+• Logging shots, food, and symptoms stays free forever
 
-Built private-by-design — no account, no cloud, no analytics. The log is free; a 14-day Pro trial covers coach, reports, and alerts. Thanks for being an early user. If you spot anything broken, email senthil930@gmail.com.
+Private by design — no account, no cloud, no ads. Questions: senthil930@gmail.com
 ```
 
 ---
