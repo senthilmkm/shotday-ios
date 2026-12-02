@@ -186,6 +186,25 @@ export function PaywallScreen(): React.ReactElement {
           {description}
         </Text>
 
+        {!isPro && (
+          <Pressable
+            onPress={() => navigation.goBack()}
+            accessibilityRole="button"
+            accessibilityLabel="Continue free. Logging stays available."
+            hitSlop={8}
+            style={({ pressed }) => [{ marginTop: 12, opacity: pressed ? 0.55 : 1 }]}
+          >
+            <Text
+              style={[
+                theme.typography.captionMedium,
+                { color: theme.colors.primary, textAlign: 'left' },
+              ]}
+            >
+              Continue free — logging stays available
+            </Text>
+          </Pressable>
+        )}
+
         {ent !== 'PRO' && (
           <View
             style={[

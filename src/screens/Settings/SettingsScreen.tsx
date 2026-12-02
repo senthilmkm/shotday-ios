@@ -38,6 +38,7 @@ import { computeEntitlement } from '../../domain/entitlement';
 import { buildCsv, buildJson } from '../../domain/export';
 import { proteinTargetGrams } from '../../domain/protein';
 import { isInQuietHours } from '../../notifications/schedule';
+import { restorePurchases } from '../../iap/iap';
 import { deferPresentation } from '../../utils/deferPresentation';
 import { useProAccess } from '../../hooks/useProAccess';
 import { useShotdayDb } from '../../hooks/useShotdayDb';
@@ -338,6 +339,56 @@ export function SettingsScreen(): React.ReactElement {
             <Text style={[theme.typography.bodyMedium, { color: theme.colors.primary }]}>
               {ent === 'PRO' ? 'Manage' : 'Subscribe \u203a'}
             </Text>
+          </Pressable>
+          <Pressable
+            onPress={() => {
+              restorePurchases()
+                .then((result) => {
+                  if (result.success && result.proUntil) {
+                    updateDb((prev) => ({
+                      ...prev,
+                      profile: { ...prev.profile, proUntil: result.proUntil },
+                    }));
+                    Alert.alert('Restored', 'Your subscription has been restored.');
+                    return;
+                  }
+                  if (result.error === 'unavailable') {
+                    Alert.alert(
+                      'Unavailable here',
+                      'Restore requires a native App Store build.',
+                    );
+                    return;
+                  }
+                  Alert.alert(
+                    'No active subscription',
+                    'We didn’t find an active subscription on this Apple ID.',
+                  );
+                })
+                .catch(() => {
+                  Alert.alert('Restore failed', 'Try again in a moment.');
+                });
+            }}
+            accessibilityRole="button"
+            accessibilityLabel="Restore purchases"
+            accessibilityHint="Looks up an existing Shotday Pro subscription on this Apple ID"
+            style={({ pressed }) => [
+              styles.row,
+              {
+                backgroundColor: theme.colors.surface,
+                borderRadius: theme.radii.md,
+                marginTop: 8,
+                opacity: pressed ? 0.85 : 1,
+              },
+            ]}
+          >
+            <View style={{ flex: 1 }}>
+              <Text style={[theme.typography.bodyMedium, { color: theme.colors.text }]}>
+                Restore purchases
+              </Text>
+              <Text style={[theme.typography.caption, { color: theme.colors.textMuted, marginTop: 2 }]}>
+                Reinstall or new phone? Restore Pro here.
+              </Text>
+            </View>
           </Pressable>
           <Text
             style={[

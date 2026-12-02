@@ -305,6 +305,17 @@ export interface UserProfile {
    */
   hasSeenOnboardingPaywall?: boolean;
   /**
+   * One-time soft Pro trial sheet after the first logged shot.
+   * Once true, never show again (Start trial or Not now).
+   */
+  hasSeenFirstShotTrialPrompt?: boolean;
+  /** Dismissed the first-week calm strip on Home. */
+  hasDismissedFirstWeekCalm?: boolean;
+  /** One-time “logging stays free” tip after the first-shot trial path. */
+  hasSeenFreeForeverTip?: boolean;
+  /** One-time soft shot-reminder confirmation sheet. */
+  hasSeenShotReminderPrompt?: boolean;
+  /**
    * Monotonically increasing counter of total lifetime injections logged on this device.
    * Unlike db.injections.length, this counter is never decremented when an entry is deleted,
    * preventing free-tier limit evasion by deleting historical records.
@@ -355,6 +366,10 @@ export const DEFAULT_PROFILE: UserProfile = {
   proUntil: null,
   devProOverride: false,
   hasSeenOnboardingPaywall: false,
+  hasSeenFirstShotTrialPrompt: false,
+  hasDismissedFirstWeekCalm: false,
+  hasSeenFreeForeverTip: false,
+  hasSeenShotReminderPrompt: false,
   lifetimeInjectionsCount: 0,
 };
 

@@ -1,8 +1,9 @@
-import { Lock } from 'lucide-react-native';
+import { Sparkles } from 'lucide-react-native';
 import React, { useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useProAccess } from '../../hooks/useProAccess';
 import { useTheme } from '../../theme/ThemeProvider';
+import type { Theme } from '../../theme/theme';
 import { TimelineRow } from './TimelineRow';
 import {
   buildTimeline,
@@ -23,6 +24,48 @@ interface DateGroup {
   label: string;
   date: Date;
   entries: TimelineEntry[];
+}
+
+/** Free-tier only. Pro / Apple-trial users never see this (hasProAccess). */
+function FreeProExtrasBanner({
+  theme,
+  onPress,
+  style,
+}: {
+  theme: Theme;
+  onPress: () => void;
+  style?: object;
+}): React.ReactElement {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel="Optional Shotday Pro extras. Logging stays free. Tap to view subscription."
+      style={({ pressed }) => [
+        styles.proBanner,
+        {
+          backgroundColor: theme.colors.surface,
+          borderColor: theme.colors.border,
+          borderRadius: theme.radii.md,
+          opacity: pressed ? 0.9 : 1,
+        },
+        style,
+      ]}
+    >
+      <Sparkles size={16} color={theme.colors.primary} style={{ marginRight: 8 }} />
+      <View style={{ flex: 1 }}>
+        <Text style={[theme.typography.captionMedium, { color: theme.colors.primary }]}>
+          OPTIONAL PRO
+        </Text>
+        <Text style={[theme.typography.caption, { color: theme.colors.textMuted, marginTop: 2 }]}>
+          Levels, alerts & reports — logging stays free.
+        </Text>
+      </View>
+      <Text style={[theme.typography.captionMedium, { color: theme.colors.primary, marginLeft: 6 }]}>
+        Pro ›
+      </Text>
+    </Pressable>
+  );
 }
 
 /**
@@ -55,34 +98,7 @@ export function HistoryList({ db, onDeleteEntry }: HistoryListProps): React.Reac
     return (
       <View style={[styles.empty, { marginTop: theme.spacing['2xl'] }]}>
         {!hasProAccess && (
-          <Pressable
-            onPress={openPaywall}
-            accessibilityRole="button"
-            accessibilityLabel="Shotday Pro features locked. Tap to view subscription."
-            style={({ pressed }) => [
-              styles.proBanner,
-              {
-                backgroundColor: theme.colors.surface,
-                borderColor: theme.colors.border,
-                borderRadius: theme.radii.md,
-                marginBottom: 16,
-                opacity: pressed ? 0.9 : 1,
-              },
-            ]}
-          >
-            <Lock size={16} color={theme.colors.primary} style={{ marginRight: 8 }} />
-            <View style={{ flex: 1 }}>
-              <Text style={[theme.typography.captionMedium, { color: theme.colors.primary }]}>
-                SHOTDAY PRO
-              </Text>
-              <Text style={[theme.typography.caption, { color: theme.colors.textMuted, marginTop: 2 }]}>
-                Unlock live medication curves, smart alerts & doctor reports.
-              </Text>
-            </View>
-            <Text style={[theme.typography.captionMedium, { color: theme.colors.primary, marginLeft: 6 }]}>
-              Pro ›
-            </Text>
-          </Pressable>
+          <FreeProExtrasBanner theme={theme} onPress={openPaywall} style={{ marginBottom: 16 }} />
         )}
         <Text style={[theme.typography.heading, { color: theme.colors.text }]}>Nothing logged yet</Text>
         <Text
@@ -104,34 +120,7 @@ export function HistoryList({ db, onDeleteEntry }: HistoryListProps): React.Reac
   return (
     <View>
       {!hasProAccess && (
-        <Pressable
-          onPress={openPaywall}
-          accessibilityRole="button"
-          accessibilityLabel="Shotday Pro features locked. Tap to view subscription."
-          style={({ pressed }) => [
-            styles.proBanner,
-            {
-              backgroundColor: theme.colors.surface,
-              borderColor: theme.colors.border,
-              borderRadius: theme.radii.md,
-              marginTop: 12,
-              opacity: pressed ? 0.9 : 1,
-            },
-          ]}
-        >
-          <Lock size={16} color={theme.colors.primary} style={{ marginRight: 8 }} />
-          <View style={{ flex: 1 }}>
-            <Text style={[theme.typography.captionMedium, { color: theme.colors.primary }]}>
-              SHOTDAY PRO
-            </Text>
-            <Text style={[theme.typography.caption, { color: theme.colors.textMuted, marginTop: 2 }]}>
-              Unlock live medication curves, doctor reports & smart alerts.
-            </Text>
-          </View>
-          <Text style={[theme.typography.captionMedium, { color: theme.colors.primary, marginLeft: 6 }]}>
-            Pro ›
-          </Text>
-        </Pressable>
+        <FreeProExtrasBanner theme={theme} onPress={openPaywall} style={{ marginTop: 12 }} />
       )}
 
       {groups.map((group) => (

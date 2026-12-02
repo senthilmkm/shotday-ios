@@ -4,24 +4,33 @@ import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Bell, Calendar, Share2 } from 'lucide-react-native';
+import * as Haptics from 'expo-haptics';
+import * as Notifications from 'expo-notifications';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Alert, AppState, Linking, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AddWeightSheet } from '../../components/AddWeightSheet';
 import { Card } from '../../components/Card';
+import { FirstShotTrialSheet } from '../../components/FirstShotTrialSheet';
 import { ShareableProgressCard } from '../../components/ShareableProgressCard';
+import { ShotReminderSheet } from '../../components/ShotReminderSheet';
 import { SoftReviewPromptSheet } from '../../components/SoftReviewPromptSheet';
 import { SmartAlertsSheet } from '../../components/SmartAlertsSheet';
 import { TroughDayRing } from '../../components/TroughDayRing';
 import { TroughDayShareCard } from '../../components/TroughDayShareCard';
 import { QuickLogMicroBar } from '../../components/QuickLogMicroBar';
 import { buildCsv, buildJson } from '../../domain/export';
+import { shouldShowFirstShotTrialPrompt } from '../../domain/firstShotTrialPrompt';
 import { totalProteinForDay } from '../../domain/food';
+import {
+  buildHomeComfortInsight,
+  shouldShowShotReminderPrompt,
+} from '../../domain/homeComfort';
 import { buildHomeNextStep } from '../../domain/homeNextStep';
 import { summarizeActiveLevel } from '../../domain/medicationLevel';
 import { buildTroughDayState } from '../../domain/troughDay';
 import { proteinProgress, proteinTargetGrams } from '../../domain/protein';
-import type { FoodEntry, WaterEntry } from '../../types/domain';
+import type { DayOfWeek, FoodEntry, WaterEntry } from '../../types/domain';
 import {
   APP_STORE_REVIEW_URL,
   APP_STORE_REVIEW_WEB_URL,
@@ -46,7 +55,18 @@ import { useShotdayDb } from '../../hooks/useShotdayDb';
 import { useTheme } from '../../theme/ThemeProvider';
 import type { AppStackParamList } from '../../navigation/AppNavigator';
 import type { MainTabsParamList } from '../../navigation/MainTabs';
+import { consumeComfortToast } from '../../utils/comfortToast';
 import { deferPresentation } from '../../utils/deferPresentation';
+
+const SHOT_DAY_FULL: Record<DayOfWeek, string> = {
+  SUNDAY: 'Sunday',
+  MONDAY: 'Monday',
+  TUESDAY: 'Tuesday',
+  WEDNESDAY: 'Wednesday',
+  THURSDAY: 'Thursday',
+  FRIDAY: 'Friday',
+  SATURDAY: 'Saturday',
+};
 
 /**
  * Home is hosted inside `MainTabs`, which itself is hosted inside the
@@ -74,6 +94,11 @@ export function HomeScreen(): React.ReactElement {
   const [troughShareOpen, setTroughShareOpen] = useState(false);
   const [reviewPromptOpen, setReviewPromptOpen] = useState(false);
   const [reviewPromptShownThisSession, setReviewPromptShownThisSession] = useState(false);
+  const [firstShotTrialOpen, setFirstShotTrialOpen] = useState(false);
+  const [firstShotTrialHandledThisSession, setFirstShotTrialHandledThisSession] = useState(false);
+  const [shotReminderOpen, setShotReminderOpen] = useState(false);
+  const [shotReminderHandledThisSession, setShotReminderHandledThisSession] = useState(false);
+  const [comfortToast, setComfortToast] = useState<string | null>(null);
 
   const [today, setToday] = useState(() => new Date());
   const { hasProAccess, requireProAccess } = useProAccess(today);
@@ -295,6 +320,11 @@ export function HomeScreen(): React.ReactElement {
   // Apple-trial-only: Pro unlocks via subscription (incl. Apple intro).
   // Free users get a single next-step card — no local Pro trial banners.
   const nextStep = useMemo(() => buildHomeNextStep(db, today), [db, today]);
+  // At most one comfort insight under next-step (never stacks).
+  const comfortInsight = useMemo(
+    () => buildHomeComfortInsight(db, today, hasProAccess),
+    [db, today, hasProAccess],
+  );
 
   const medName =
     db.profile.drug === 'OTHER' && db.profile.customDrugName
@@ -310,8 +340,102 @@ export function HomeScreen(): React.ReactElement {
   const showTroughShare =
     troughDay.isTroughDay || troughDay.phase === 'SHOT_DAY' || troughDay.phase === 'PEAK';
 
+  // Post-log micro-reassurance from Shot / Symptoms / Food.
   useEffect(() => {
     if (!isFocused) return;
+    const msg = consumeComfortToast();
+    if (!msg) return;
+    setComfortToast(msg);
+    const timer = setTimeout(() => setComfortToast(null), 2200);
+    return () => clearTimeout(timer);
+  }, [isFocused, db.injections.length, db.sideEffects.length, db.foods.length, db.waterEntries.length]);
+
+  // One-time soft Apple-trial invite after first shot only.
+  // Marks seen when shown so it never nags. Never blocks logging.
+  useEffect(() => {
+    if (!isFocused) return;
+    if (firstShotTrialHandledThisSession || firstShotTrialOpen) return;
+    if (
+      weightSheetOpen ||
+      alertsOpen ||
+      shareCardOpen ||
+      troughShareOpen ||
+      reviewPromptOpen ||
+      shotReminderOpen
+    ) {
+      return;
+    }
+    if (!shouldShowFirstShotTrialPrompt(db, hasProAccess)) return;
+
+    const timer = setTimeout(() => {
+      setFirstShotTrialHandledThisSession(true);
+      setFirstShotTrialOpen(true);
+      updateDb((prev) => ({
+        ...prev,
+        profile: {
+          ...prev.profile,
+          hasSeenFirstShotTrialPrompt: true,
+        },
+      }));
+    }, 1400);
+    return () => clearTimeout(timer);
+  }, [
+    alertsOpen,
+    db,
+    firstShotTrialHandledThisSession,
+    firstShotTrialOpen,
+    hasProAccess,
+    isFocused,
+    reviewPromptOpen,
+    shareCardOpen,
+    shotReminderOpen,
+    troughShareOpen,
+    updateDb,
+    weightSheetOpen,
+  ]);
+
+  // One-time soft shot-reminder check — after trial sheet is resolved.
+  useEffect(() => {
+    if (!isFocused) return;
+    if (shotReminderHandledThisSession || shotReminderOpen) return;
+    if (firstShotTrialOpen) return;
+    // Don't compete with an eligible (not-yet-shown) first-shot trial.
+    if (shouldShowFirstShotTrialPrompt(db, hasProAccess)) return;
+    if (weightSheetOpen || alertsOpen || shareCardOpen || troughShareOpen || reviewPromptOpen) {
+      return;
+    }
+    if (!shouldShowShotReminderPrompt(db, hasProAccess)) return;
+
+    const timer = setTimeout(() => {
+      setShotReminderHandledThisSession(true);
+      setShotReminderOpen(true);
+      updateDb((prev) => ({
+        ...prev,
+        profile: {
+          ...prev.profile,
+          hasSeenShotReminderPrompt: true,
+        },
+      }));
+    }, 1600);
+    return () => clearTimeout(timer);
+  }, [
+    alertsOpen,
+    db,
+    firstShotTrialOpen,
+    hasProAccess,
+    isFocused,
+    reviewPromptOpen,
+    shareCardOpen,
+    shotReminderHandledThisSession,
+    shotReminderOpen,
+    troughShareOpen,
+    updateDb,
+    weightSheetOpen,
+  ]);
+
+  useEffect(() => {
+    if (!isFocused) return;
+    if (firstShotTrialOpen || shotReminderOpen) return;
     if (reviewPromptShownThisSession || reviewPromptOpen) return;
     if (weightSheetOpen || alertsOpen || shareCardOpen || troughShareOpen) return;
     if (!shouldShowSoftReviewPrompt(db, today)) return;
@@ -331,15 +455,76 @@ export function HomeScreen(): React.ReactElement {
   }, [
     alertsOpen,
     db,
+    firstShotTrialOpen,
     isFocused,
     reviewPromptOpen,
     reviewPromptShownThisSession,
     shareCardOpen,
+    shotReminderOpen,
     today,
     troughShareOpen,
     updateDb,
     weightSheetOpen,
   ]);
+
+  const dismissFirstShotTrial = (): void => {
+    setFirstShotTrialOpen(false);
+  };
+
+  const startFirstShotTrial = (): void => {
+    setFirstShotTrialOpen(false);
+    // Wait for sheet dismiss before presenting Paywall modal (iOS).
+    deferPresentation(() => {
+      navigation.navigate('Paywall');
+    });
+  };
+
+  const dismissShotReminder = (): void => {
+    setShotReminderOpen(false);
+  };
+
+  const confirmShotReminder = async (): Promise<void> => {
+    setShotReminderOpen(false);
+    const status = await Notifications.getPermissionsAsync().catch(() => null);
+    if (!status || status.status !== 'granted') {
+      const req = await Notifications.requestPermissionsAsync().catch(() => null);
+      if (!req || req.status !== 'granted') {
+        Alert.alert(
+          'Notifications are off in iOS Settings',
+          'To get reminders, allow notifications for Shotday in the iOS Settings app.',
+          [
+            { text: 'Not now', style: 'cancel' },
+            { text: 'Open Settings', onPress: () => Linking.openSettings().catch(() => {}) },
+          ],
+        );
+        return;
+      }
+    }
+    updateDb((prev) => ({
+      ...prev,
+      profile: { ...prev.profile, notificationsEnabled: true },
+    }));
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+    setComfortToast('Shot-day reminder ready');
+    setTimeout(() => setComfortToast(null), 2200);
+  };
+
+  const dismissComfortInsight = (): void => {
+    if (!comfortInsight) return;
+    if (comfortInsight.kind === 'FIRST_WEEK') {
+      updateDb((prev) => ({
+        ...prev,
+        profile: { ...prev.profile, hasDismissedFirstWeekCalm: true },
+      }));
+      return;
+    }
+    if (comfortInsight.kind === 'FREE_FOREVER') {
+      updateDb((prev) => ({
+        ...prev,
+        profile: { ...prev.profile, hasSeenFreeForeverTip: true },
+      }));
+    }
+  };
 
   const closeReviewPrompt = (): void => {
     const nowIso = new Date().toISOString();
@@ -381,6 +566,22 @@ export function HomeScreen(): React.ReactElement {
 
   return (
     <SafeAreaView style={[styles.flex, { backgroundColor: theme.colors.bg }]} edges={['top']}>
+      {comfortToast ? (
+        <View
+          pointerEvents="none"
+          style={[
+            styles.comfortToast,
+            {
+              backgroundColor: theme.colors.primary,
+              borderRadius: theme.radii.full,
+            },
+          ]}
+        >
+          <Text style={[theme.typography.captionMedium, { color: '#FFFFFF', fontSize: 12 }]}>
+            {comfortToast}
+          </Text>
+        </View>
+      ) : null}
       <ScrollView contentContainerStyle={{ padding: theme.spacing.lg, paddingBottom: tabBarHeight + theme.spacing.lg }}>
         <View style={styles.headerRow}>
           <Text style={[theme.typography.title, { color: theme.colors.text }]}>
@@ -551,6 +752,43 @@ export function HomeScreen(): React.ReactElement {
             <Text style={[theme.typography.caption, { color: theme.colors.textMuted, marginTop: 6, lineHeight: 18 }]}>
               {nextStep.detail}
             </Text>
+          </Card>
+        ) : null}
+
+        {/* ─── One calm comfort insight (never stacks) ───────── */}
+        {comfortInsight ? (
+          <Card style={{ marginBottom: theme.spacing.md }}>
+            <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
+              <View style={{ flex: 1 }}>
+                <Text style={[theme.typography.captionMedium, { color: theme.colors.textMuted }]}>
+                  {comfortInsight.badge}
+                </Text>
+                <Text style={[theme.typography.bodyMedium, { color: theme.colors.text, marginTop: 4 }]}>
+                  {comfortInsight.headline}
+                </Text>
+                <Text
+                  style={[
+                    theme.typography.caption,
+                    { color: theme.colors.textMuted, marginTop: 6, lineHeight: 18 },
+                  ]}
+                >
+                  {comfortInsight.detail}
+                </Text>
+              </View>
+              {comfortInsight.dismissible ? (
+                <Pressable
+                  onPress={dismissComfortInsight}
+                  hitSlop={10}
+                  accessibilityRole="button"
+                  accessibilityLabel="Dismiss tip"
+                  style={({ pressed }) => [{ marginLeft: 8, opacity: pressed ? 0.5 : 1 }]}
+                >
+                  <Text style={[theme.typography.captionMedium, { color: theme.colors.textMuted }]}>
+                    Got it
+                  </Text>
+                </Pressable>
+              ) : null}
+            </View>
           </Card>
         ) : null}
 
@@ -825,6 +1063,20 @@ export function HomeScreen(): React.ReactElement {
         onLater={closeReviewPrompt}
         onReview={openReview}
       />
+      <FirstShotTrialSheet
+        visible={firstShotTrialOpen}
+        onNotNow={dismissFirstShotTrial}
+        onStartTrial={startFirstShotTrial}
+      />
+      <ShotReminderSheet
+        visible={shotReminderOpen}
+        shotDayLabel={SHOT_DAY_FULL[db.profile.shotDay] ?? 'shot day'}
+        notificationsEnabled={db.profile.notificationsEnabled}
+        onNotNow={dismissShotReminder}
+        onConfirm={() => {
+          confirmShotReminder().catch(() => {});
+        }}
+      />
     </SafeAreaView>
   );
 }
@@ -855,6 +1107,15 @@ function prettyDrug(d: string): string {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  comfortToast: {
+    position: 'absolute',
+    top: 8,
+    alignSelf: 'center',
+    zIndex: 20,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    maxWidth: '90%',
+  },
   headerRow: {
     flexDirection: 'row',
     alignItems: 'center',

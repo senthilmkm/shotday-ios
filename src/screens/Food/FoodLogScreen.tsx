@@ -44,6 +44,7 @@ import { useShotdayDb } from '../../hooks/useShotdayDb';
 import { useTheme } from '../../theme/ThemeProvider';
 import type { MainTabsParamList } from '../../navigation/MainTabs';
 import type { FoodEntry, WaterEntry } from '../../types/domain';
+import { queueComfortToast } from '../../utils/comfortToast';
 
 type FoodLogRouteProp = RouteProp<MainTabsParamList, 'Food'>;
 type FoodNav = BottomTabNavigationProp<MainTabsParamList, 'Food'>;
@@ -193,11 +194,30 @@ export function FoodLogScreen(): React.ReactElement {
 
   const nextAfterLog =
     justLogged === 'PROTEIN' && todayWaterEntries.length === 0
-      ? { label: 'Saved protein · Next: log water ›', go: () => { setActiveTab('WATER'); setJustLogged(null); } }
+      ? {
+          label: 'Protein logged — you’re on track. Next: water ›',
+          go: () => {
+            setActiveTab('WATER');
+            setJustLogged(null);
+          },
+        }
       : justLogged === 'WATER' && todayFoodEntries.length === 0
-        ? { label: 'Saved water · Next: log protein ›', go: () => { setActiveTab('PROTEIN'); setJustLogged(null); } }
+        ? {
+            label: 'Water logged — nice. Next: protein ›',
+            go: () => {
+              setActiveTab('PROTEIN');
+              setJustLogged(null);
+            },
+          }
         : justLogged
-          ? { label: 'Fuel logged · Back to Home ›', go: () => { setJustLogged(null); navigation.navigate('Home'); } }
+          ? {
+              label: 'Fuel logged — back to Home ›',
+              go: () => {
+                setJustLogged(null);
+                queueComfortToast('Fuel logged — you’re on track for today');
+                navigation.navigate('Home');
+              },
+            }
           : null;
 
   const removeWaterEntry = (entry: WaterEntry): void => {
@@ -430,7 +450,7 @@ export function FoodLogScreen(): React.ReactElement {
                   { color: theme.colors.textMuted, fontStyle: 'italic', paddingVertical: 8 },
                 ]}
               >
-                Nothing logged yet. Tap a tile above.
+                Nothing yet today — tap a protein tile above (same next step as Home).
               </Text>
             ) : (
               todayFoodEntries.map((e) => (
@@ -571,7 +591,7 @@ export function FoodLogScreen(): React.ReactElement {
                   { color: theme.colors.textMuted, fontStyle: 'italic', paddingVertical: 8 },
                 ]}
               >
-                No water logged yet today. Tap a container above.
+                No water yet — tap a container above when you’re ready.
               </Text>
             ) : (
               todayWaterEntries.map((e) => {

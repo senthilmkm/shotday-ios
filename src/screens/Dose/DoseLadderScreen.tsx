@@ -210,7 +210,7 @@ export function DoseLadderScreen(): React.ReactElement {
               : currentMg <= 0
                 ? 'PICK A STARTING DOSE'
                 : eligible
-                  ? 'READY TO CHANGE'
+                  ? 'WHEN YOU’RE READY'
                   : `${daysToBump} DAYS ON THIS DOSE`}
           </Text>
           <Text style={[theme.typography.body, { color: theme.colors.text, marginTop: 4 }]}>
@@ -220,9 +220,9 @@ export function DoseLadderScreen(): React.ReactElement {
                 ? 'Tap a dose below. You can change it anytime.'
                 : eligible
                   ? upcoming
-                    ? `Tap ${upcoming.label} (or any other) when your clinician says to change.`
-                    : 'You\u2019re at the top of the ladder. Tap a lower dose to step back.'
-                  : `Tap any dose to change. Clinicians often wait ${STANDARD_ESCALATION_INTERVAL_DAYS} days between increases.`}
+                    ? `If ready, tap ${upcoming.label} (or any other) when your clinician agrees — no rush.`
+                    : 'You\u2019re at the top of the ladder. Tap a lower dose to step back if your clinician agrees.'
+                  : `Tap any dose to change. Clinicians often wait ${STANDARD_ESCALATION_INTERVAL_DAYS} days between increases — stay where you are until then if that feels right.`}
           </Text>
         </View>
 
@@ -243,7 +243,7 @@ export function DoseLadderScreen(): React.ReactElement {
                     isCurrent
                       ? `${rung.label}, current dose`
                       : isNextStep
-                        ? `${rung.label}, next step`
+                        ? `${rung.label}, next step if ready`
                         : isPast
                           ? `${rung.label}, previous dose`
                           : `${rung.label}`
@@ -286,7 +286,7 @@ export function DoseLadderScreen(): React.ReactElement {
                     )}
                     {isNextStep && !isCurrent && (
                       <Text style={[theme.typography.captionMedium, { color: theme.colors.primary }]}>
-                        Next →
+                        If ready
                       </Text>
                     )}
                   </View>

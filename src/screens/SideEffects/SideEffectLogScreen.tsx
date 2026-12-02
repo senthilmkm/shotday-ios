@@ -27,6 +27,7 @@ import {
 } from '../../types/domain';
 import type { AppStackParamList } from '../../navigation/AppNavigator';
 import type { MainTabsParamList } from '../../navigation/MainTabs';
+import { queueComfortToast } from '../../utils/comfortToast';
 
 
 const METRIC_LABELS: Record<SideEffectMetric, string> = {
@@ -141,6 +142,7 @@ export function SideEffectLogScreen(): React.ReactElement {
     updateDb((prev) => ({ ...prev, sideEffects: [entry, ...prev.sideEffects] }));
     resetForm();
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+    queueComfortToast('Symptoms logged — you’re on track');
     // Go straight to Home — next-step card shows what to do next (no blocking alert).
     navigation.navigate('Home');
   };
@@ -176,6 +178,7 @@ export function SideEffectLogScreen(): React.ReactElement {
     updateDb((prev) => ({ ...prev, sideEffects: [entry, ...prev.sideEffects] }));
     resetForm();
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+    queueComfortToast('Feeling great logged — nice');
     navigation.navigate('Home');
   };
 
@@ -185,10 +188,10 @@ export function SideEffectLogScreen(): React.ReactElement {
   // a follow-up rather than a tracked post-shot check-in. Phrase it
   // honestly so the user knows what's being saved.
   const subtitle = inWindow
-    ? `Day ${day} after your ${last?.doseMg ?? '?'} mg shot`
+    ? `Day ${day} after your ${last?.doseMg ?? '?'} mg shot — a 20-second check-in is enough.`
     : last
       ? 'More than a week since your last shot — saving as a follow-up.'
-      : 'No shot logged yet — you can still check in, or log a shot first on the Shot tab.';
+      : 'No shot yet — you can still check in, or log your first shot on the Shot tab.';
 
   return (
     <SafeAreaView style={[styles.flex, { backgroundColor: theme.colors.bg }]} edges={['top']}>
