@@ -270,7 +270,7 @@ export function SettingsScreen(): React.ReactElement {
     setDrugSheetOpen(false);
     if (stranded) {
       // Defer the alert so the modal close animation doesn't fight with it.
-      setTimeout(() => {
+      deferPresentation(() => {
         Alert.alert(
           'Pick your new starting dose',
           `${prettyDrug(draftDrug)} uses different rung values. Past entries are kept, but pick your new dose so future shots are logged correctly.`,
@@ -284,7 +284,7 @@ export function SettingsScreen(): React.ReactElement {
             },
           ],
         );
-      }, 350);
+      });
     }
   };
 

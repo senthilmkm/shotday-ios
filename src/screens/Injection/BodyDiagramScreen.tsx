@@ -20,6 +20,7 @@ import type { MainTabsParamList } from '../../navigation/MainTabs';
 import { useTheme } from '../../theme/ThemeProvider';
 import type { Injection, InjectionZone } from '../../types/domain';
 import { queueComfortToast } from '../../utils/comfortToast';
+import { deferPresentation } from '../../utils/deferPresentation';
 import { BodyDiagramSvg } from './BodyDiagramSvg';
 
 type Nav = CompositeNavigationProp<
@@ -469,17 +470,19 @@ export function BodyDiagramScreen({ onLogged }: BodyDiagramScreenProps): React.R
           setCelebrationData(null);
           onLogged?.();
           queueComfortToast('Shot logged — you’re on track');
-          // Always send user to Home — next-step card shows what to do next.
-          navigation.navigate('Home');
+          // Wait for celebration dismiss before tab switch (iOS modal race).
+          deferPresentation(() => {
+            navigation.navigate('Home');
+          });
         }}
         onShareMilestone={
           hasProAccess
             ? () => {
                 setCelebrationData(null);
-                // Wait for celebration modal dismiss before opening share sheet (iOS).
-                setTimeout(() => {
+                // Wait for celebration dismiss before opening share sheet (iOS).
+                deferPresentation(() => {
                   setShareCardOpen(true);
-                }, 350);
+                });
               }
             : undefined
         }
@@ -491,7 +494,9 @@ export function BodyDiagramScreen({ onLogged }: BodyDiagramScreenProps): React.R
         onClose={() => {
           setShareCardOpen(false);
           onLogged?.();
-          navigation.navigate('Home');
+          deferPresentation(() => {
+            navigation.navigate('Home');
+          });
         }}
       />
     </SafeAreaView>

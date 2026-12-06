@@ -74,6 +74,7 @@ import { useShotdayDb } from '../../hooks/useShotdayDb';
 import { useTheme } from '../../theme/ThemeProvider';
 import type { MainTabsParamList } from '../../navigation/MainTabs';
 import type { FoodEntry, WaterEntry } from '../../types/domain';
+import { deferPresentation } from '../../utils/deferPresentation';
 import { parseLocaleNumber } from '../../utils/parseLocaleNumber';
 import { openSystemSettings } from '../../utils/openExternalUrl';
 import { queueComfortToast } from '../../utils/comfortToast';
@@ -114,6 +115,8 @@ export function FoodLogScreen(): React.ReactElement {
   const [reviewFat, setReviewFat] = useState('');
   const [reviewFiber, setReviewFiber] = useState('');
   const analyzeAbortRef = useRef<AbortController | null>(null);
+  /** Cancel handle for deferred consent → ActionSheet / analyzing → review handoffs. */
+  const cancelDeferredPresentationRef = useRef<(() => void) | null>(null);
 
   const stackNav = useNavigation<NativeStackNavigationProp<AppStackParamList>>();
 
@@ -135,6 +138,13 @@ export function FoodLogScreen(): React.ReactElement {
     return () => setFoodSnapFlowActive(false);
   }, [consentOpen, chooserOpen, picking, analyzing, reviewOpen]);
 
+  useEffect(() => {
+    return () => {
+      cancelDeferredPresentationRef.current?.();
+      cancelDeferredPresentationRef.current = null;
+    };
+  }, []);
+
   const todayKcal = useMemo(() => caloriesForDay(db.foods, now), [db.foods, now]);
   const todayHasKcal = useMemo(() => dayHasLoggedCalories(db.foods, now), [db.foods, now]);
   const calorieGoal = db.profile.dailyCalorieGoalKcal ?? null;
@@ -149,12 +159,30 @@ export function FoodLogScreen(): React.ReactElement {
   const hasAnyWeekKcal = weekSeries.some((p) => p.hasKcal);
 
   const openFoodSnap = (): void => {
-    if (analyzing || picking || reviewOpen || savingSnap) return;
+    if (
+      analyzing ||
+      picking ||
+      reviewOpen ||
+      savingSnap ||
+      consentOpen ||
+      chooserOpen ||
+      cancelDeferredPresentationRef.current
+    ) {
+      return;
+    }
     if (db.profile.hasConsentedAiMealAnalysis !== true) {
       setConsentOpen(true);
       return;
     }
     showSnapChooser();
+  };
+
+  const scheduleAfterModal = (fn: () => void): void => {
+    cancelDeferredPresentationRef.current?.();
+    cancelDeferredPresentationRef.current = deferPresentation(() => {
+      cancelDeferredPresentationRef.current = null;
+      fn();
+    });
   };
 
   const showPermissionHelp = (kind: 'camera' | 'library'): void => {
@@ -261,6 +289,8 @@ export function FoodLogScreen(): React.ReactElement {
   const cancelAnalyze = (): void => {
     analyzeAbortRef.current?.abort();
     analyzeAbortRef.current = null;
+    cancelDeferredPresentationRef.current?.();
+    cancelDeferredPresentationRef.current = null;
     setAnalyzing(false);
     setPendingSnapUri(null);
   };
@@ -303,28 +333,37 @@ export function FoodLogScreen(): React.ReactElement {
         ) {
           return;
         }
+        // Close Analyzing first (finally), then alert — Modal+Alert same tick drops on iOS.
         if (result.code === 'QUOTA_EXCEEDED' || result.upgrade) {
-          Alert.alert('Free Food Snap used', result.message, [
-            { text: 'Not now', style: 'cancel' },
-            {
-              text: 'See Pro',
-              onPress: () => stackNav.navigate('Paywall'),
-            },
-          ]);
+          scheduleAfterModal(() => {
+            Alert.alert('Free Food Snap used', result.message, [
+              { text: 'Not now', style: 'cancel' },
+              {
+                text: 'See Pro',
+                onPress: () => stackNav.navigate('Paywall'),
+              },
+            ]);
+          });
           return;
         }
         if (result.code === 'ABUSE_LIMIT') {
-          Alert.alert('Daily limit reached', result.message);
+          scheduleAfterModal(() => {
+            Alert.alert('Daily limit reached', result.message);
+          });
           return;
         }
         if (result.code === 'DEVICE_CHECK_FAILED') {
-          Alert.alert(
-            'Couldn’t verify this iPhone',
-            'Food Snap needs a real iPhone (not Simulator). Try again on your phone, or log protein by hand.',
-          );
+          scheduleAfterModal(() => {
+            Alert.alert(
+              'Couldn’t verify this iPhone',
+              'Food Snap needs a real iPhone (not Simulator). Try again on your phone, or log protein by hand.',
+            );
+          });
           return;
         }
-        Alert.alert('Couldn’t estimate', friendlySnapError(result.message));
+        scheduleAfterModal(() => {
+          Alert.alert('Couldn’t estimate', friendlySnapError(result.message));
+        });
         return;
       }
       const fields = reviewFieldsFromSnap(result.data);
@@ -337,7 +376,10 @@ export function FoodLogScreen(): React.ReactElement {
       setReviewCarbs(fields.carbs);
       setReviewFat(fields.fat);
       setReviewFiber(fields.fiber);
-      setReviewOpen(true);
+      // Wait for Analyzing fade to finish before opening Review pageSheet.
+      scheduleAfterModal(() => {
+        setReviewOpen(true);
+      });
     } finally {
       if (analyzeAbortRef.current === abort) {
         analyzeAbortRef.current = null;
@@ -1227,7 +1269,9 @@ export function FoodLogScreen(): React.ReactElement {
             profile: { ...prev.profile, hasConsentedAiMealAnalysis: true },
           }));
           setConsentOpen(false);
-          showSnapChooser();
+          scheduleAfterModal(() => {
+            showSnapChooser();
+          });
         }}
       />
 

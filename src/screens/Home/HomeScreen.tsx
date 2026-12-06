@@ -548,30 +548,35 @@ export function HomeScreen(): React.ReactElement {
     setShotReminderOpen(false);
   };
 
-  const confirmShotReminder = async (): Promise<void> => {
+  const confirmShotReminder = (): void => {
     setShotReminderOpen(false);
-    const status = await Notifications.getPermissionsAsync().catch(() => null);
-    if (!status || status.status !== 'granted') {
-      const req = await Notifications.requestPermissionsAsync().catch(() => null);
-      if (!req || req.status !== 'granted') {
-        Alert.alert(
-          'Notifications are off in iOS Settings',
-          'To get reminders, allow notifications for Shotday in the iOS Settings app.',
-          [
-            { text: 'Not now', style: 'cancel' },
-            { text: 'Open Settings', onPress: () => openSystemSettings() },
-          ],
-        );
-        return;
-      }
-    }
-    updateDb((prev) => ({
-      ...prev,
-      profile: { ...prev.profile, notificationsEnabled: true },
-    }));
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-    setComfortToast('Shot-day reminder ready');
-    setTimeout(() => setComfortToast(null), 2200);
+    // Wait for sheet dismiss before system permission UI / Alert (iOS).
+    deferPresentation(() => {
+      void (async () => {
+        const status = await Notifications.getPermissionsAsync().catch(() => null);
+        if (!status || status.status !== 'granted') {
+          const req = await Notifications.requestPermissionsAsync().catch(() => null);
+          if (!req || req.status !== 'granted') {
+            Alert.alert(
+              'Notifications are off in iOS Settings',
+              'To get reminders, allow notifications for Shotday in the iOS Settings app.',
+              [
+                { text: 'Not now', style: 'cancel' },
+                { text: 'Open Settings', onPress: () => openSystemSettings() },
+              ],
+            );
+            return;
+          }
+        }
+        updateDb((prev) => ({
+          ...prev,
+          profile: { ...prev.profile, notificationsEnabled: true },
+        }));
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+        setComfortToast('Shot-day reminder ready');
+        setTimeout(() => setComfortToast(null), 2200);
+      })();
+    });
   };
 
   const dismissComfortInsight = (): void => {
@@ -622,13 +627,15 @@ export function HomeScreen(): React.ReactElement {
         reviewedAt: nowIso,
       },
     }));
-    Linking.openURL(APP_STORE_REVIEW_URL).catch(() => {
-      openExternalUrl(APP_STORE_REVIEW_WEB_URL, {
-        label: 'App Store review',
-        fallbackHint: 'Open the App Store, find Shotday, then tap Write a Review.',
-      });
-    })
-      .catch(() => {});
+    // Wait for soft-prompt dismiss before leaving the app (iOS modal race).
+    deferPresentation(() => {
+      Linking.openURL(APP_STORE_REVIEW_URL).catch(() => {
+        openExternalUrl(APP_STORE_REVIEW_WEB_URL, {
+          label: 'App Store review',
+          fallbackHint: 'Open the App Store, find Shotday, then tap Write a Review.',
+        });
+      }).catch(() => {});
+    });
   };
 
   // Weight re-ask nudge — protein target drifts as users on GLP-1 lose
@@ -1210,9 +1217,7 @@ export function HomeScreen(): React.ReactElement {
         shotDayLabel={SHOT_DAY_FULL[db.profile.shotDay] ?? 'shot day'}
         notificationsEnabled={db.profile.notificationsEnabled}
         onNotNow={dismissShotReminder}
-        onConfirm={() => {
-          confirmShotReminder().catch(() => {});
-        }}
+        onConfirm={confirmShotReminder}
       />
     </SafeAreaView>
   );
