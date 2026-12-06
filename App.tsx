@@ -56,15 +56,16 @@ function Root(): React.ReactElement {
 }
 
 function ThemedRoot(): React.ReactElement {
-  const { db } = useShotdayDb();
+  const { db, resetDb } = useShotdayDb();
   return (
     <ThemeProvider preference={db.profile.themePreference}>
       {/* ErrorBoundary lives INSIDE ThemeProvider so its fallback UI
           can use theme tokens (`useTheme()`). It still wraps every
           screen render, so any uncaught render error in onboarding,
           home, or modals lands on the friendly recovery screen
-          instead of a blank app. */}
-      <ErrorBoundary>
+          instead of a blank app. Must use resetDb (not storage-only
+          clear) so in-memory state cannot re-persist wiped data. */}
+      <ErrorBoundary onResetAllData={resetDb}>
         <Root />
         <KeyboardDoneBar />
       </ErrorBoundary>

@@ -1,4 +1,4 @@
-import { useNavigation } from '@react-navigation/native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { CompositeNavigationProp } from '@react-navigation/native';
 import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
 import { useBottomSafePad } from '../../hooks/useBottomSafePad';
@@ -8,7 +8,8 @@ import * as Application from 'expo-application';
 import Constants from 'expo-constants';
 import * as Haptics from 'expo-haptics';
 import * as Notifications from 'expo-notifications';
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
+import { FoodSnapAIConsentModal } from '../../components/FoodSnapAIConsentModal';
 import {
   Alert,
   Keyboard,
@@ -154,6 +155,7 @@ export function SettingsScreen(): React.ReactElement {
   })();
 
   const [editingHour, setEditingHour] = useState<HourField | null>(null);
+  const [aiConsentOpen, setAiConsentOpen] = useState(false);
   const [drugSheetOpen, setDrugSheetOpen] = useState(false);
   const [draftDrug, setDraftDrug] = useState<DrugFamily>(profile.drug);
   const [draftCustomDrug, setDraftCustomDrug] = useState<string>(profile.customDrugName ?? '');
@@ -303,6 +305,43 @@ export function SettingsScreen(): React.ReactElement {
       profile: { ...prev.profile, notificationsEnabled: next },
     }));
     Haptics.selectionAsync().catch(() => {});
+  };
+
+  // If the user revoked Shotday notifications in iOS Settings, don't leave
+  // the in-app switch looking "on" while the OS will no-op schedules.
+  useFocusEffect(
+    useCallback(() => {
+      let cancelled = false;
+      void (async () => {
+        if (!profile.notificationsEnabled) return;
+        const status = await Notifications.getPermissionsAsync().catch(() => null);
+        if (cancelled) return;
+        if (status?.status === 'granted') return;
+        updateDb((prev) => {
+          if (!prev.profile.notificationsEnabled) return prev;
+          return {
+            ...prev,
+            profile: { ...prev.profile, notificationsEnabled: false },
+          };
+        });
+      })();
+      return () => {
+        cancelled = true;
+      };
+    }, [profile.notificationsEnabled, updateDb]),
+  );
+
+  const onToggleAiMealAnalysis = (next: boolean): void => {
+    if (!next) {
+      updateDb((prev) => ({
+        ...prev,
+        profile: { ...prev.profile, hasConsentedAiMealAnalysis: false },
+      }));
+      Haptics.selectionAsync().catch(() => {});
+      return;
+    }
+    // Turning ON must show the same disclosure as first Food Snap use.
+    setAiConsentOpen(true);
   };
 
   const onExport = (): void => {
@@ -824,12 +863,7 @@ export function SettingsScreen(): React.ReactElement {
             </View>
             <Switch
               value={profile.hasConsentedAiMealAnalysis === true}
-              onValueChange={(next) =>
-                updateDb((prev) => ({
-                  ...prev,
-                  profile: { ...prev.profile, hasConsentedAiMealAnalysis: next },
-                }))
-              }
+              onValueChange={onToggleAiMealAnalysis}
               trackColor={{ false: theme.colors.border, true: theme.colors.primary }}
               accessibilityLabel="AI meal analysis"
             />
@@ -1367,6 +1401,21 @@ export function SettingsScreen(): React.ReactElement {
           </View>
         </KeyboardAvoidingView>
       </Modal>
+
+      <FoodSnapAIConsentModal
+        visible={aiConsentOpen}
+        onAllow={() => {
+          setAiConsentOpen(false);
+          updateDb((prev) => ({
+            ...prev,
+            profile: { ...prev.profile, hasConsentedAiMealAnalysis: true },
+          }));
+          Haptics.selectionAsync().catch(() => {});
+        }}
+        onDecline={() => {
+          setAiConsentOpen(false);
+        }}
+      />
     </SafeAreaView>
   );
 }

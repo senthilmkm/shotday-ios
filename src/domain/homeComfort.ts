@@ -125,7 +125,7 @@ export function buildWeeklyWrapStats(db: ShotdayDb, now: Date): {
 
 export function shouldShowShotReminderPrompt(
   db: ShotdayDb,
-  hasProAccess: boolean,
+  _hasProAccess?: boolean,
 ): boolean {
   if (!db.profile.onboardingComplete) return false;
   if (db.profile.hasSeenShotReminderPrompt) return false;
@@ -134,14 +134,10 @@ export function shouldShowShotReminderPrompt(
     db.injections.length,
   );
   if (lifetime < 1) return false;
-  // Wait until first-shot trial is resolved so sheets never compete.
-  if (
-    lifetime === 1 &&
-    !db.profile.hasSeenFirstShotTrialPrompt &&
-    !hasProAccess
-  ) {
-    return false;
-  }
+  // Sheet competition with first-shot trial is handled in HomeScreen
+  // (waits while the trial sheet is eligible/open). Do not gate on
+  // hasSeenFirstShotTrialPrompt — onboarding Paywall skippers never
+  // set that flag in older builds and would miss this prompt forever.
   return true;
 }
 
@@ -184,8 +180,10 @@ export function buildHomeComfortInsight(
 
   if (
     !hasProAccess &&
-    db.profile.hasSeenFirstShotTrialPrompt &&
-    !db.profile.hasSeenFreeForeverTip
+    !db.profile.hasSeenFreeForeverTip &&
+    // After first-shot Pro invite is resolved, or if they already saw
+    // end-of-onboarding Paywall (legacy installs that skipped the invite).
+    (db.profile.hasSeenFirstShotTrialPrompt || db.profile.hasSeenOnboardingPaywall)
   ) {
     return {
       kind: 'FREE_FOREVER',

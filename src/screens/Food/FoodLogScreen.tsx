@@ -221,7 +221,10 @@ export function FoodLogScreen(): React.ReactElement {
         setPendingSnapUri(asset.uri);
         await runAnalyze(prepared.base64, asset.uri);
       } catch {
-        Alert.alert('Couldn’t open camera', 'Try again or log protein by hand.');
+        Alert.alert(
+          fromCamera ? 'Couldn’t open camera' : 'Couldn’t open photo library',
+          'Try again or log protein by hand.',
+        );
       } finally {
         setPicking(false);
       }

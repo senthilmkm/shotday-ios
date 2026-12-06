@@ -1,15 +1,7 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import React from 'react';
 import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { clearDb, type KeyValueStore } from '../storage/storage';
 import { useTheme } from '../theme/ThemeProvider';
 import { Button } from './Button';
-
-const asyncStorageStore: KeyValueStore = {
-  getItem: (k) => AsyncStorage.getItem(k),
-  setItem: (k, v) => AsyncStorage.setItem(k, v),
-  removeItem: (k) => AsyncStorage.removeItem(k),
-};
 
 interface ErrorBoundaryState {
   hasError: boolean;
@@ -18,6 +10,12 @@ interface ErrorBoundaryState {
 
 interface ErrorBoundaryProps {
   children: React.ReactNode;
+  /**
+   * Must clear AsyncStorage AND in-memory DB (ShotdayDbProvider.resetDb).
+   * Clearing storage alone leaves the provider holding old state that can
+   * re-persist on the next updateDb.
+   */
+  onResetAllData: () => Promise<void>;
 }
 
 /**
@@ -56,7 +54,7 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
           onPress: () => {
             void (async () => {
               try {
-                await clearDb(asyncStorageStore);
+                await this.props.onResetAllData();
               } catch {
                 // Even if the wipe failed, still reset the boundary so the user can try again.
               }

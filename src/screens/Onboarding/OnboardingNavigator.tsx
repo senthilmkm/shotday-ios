@@ -49,8 +49,9 @@ export function OnboardingNavigator(): React.ReactElement {
           options={{
             // Card (not modal): Root can swap to AppNavigator cleanly when
             // Skip sets onboardingComplete. Modal + tree unmount often ate taps.
+            // Match App stack: swipe-back can steal Pro footer taps.
             animation: 'slide_from_right',
-            gestureEnabled: true,
+            gestureEnabled: false,
           }}
         />
       </Stack.Navigator>

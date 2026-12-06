@@ -194,12 +194,14 @@ describe('buildHomeComfortInsight priority', () => {
 });
 
 describe('shouldShowShotReminderPrompt', () => {
-  it('waits for first-shot trial on lifetime === 1 free users', () => {
+  it('shows after first shot even if trial invite was never marked seen', () => {
+    // HomeScreen waits while the trial sheet is eligible; this gate must
+    // not permanently block Paywall-skip / legacy installs.
     const db = dbWith({
       injections: [inj('1', '2026-06-01T12:00:00.000Z')],
       profile: { lifetimeInjectionsCount: 1, hasSeenFirstShotTrialPrompt: false },
     });
-    expect(shouldShowShotReminderPrompt(db, false)).toBe(false);
+    expect(shouldShowShotReminderPrompt(db, false)).toBe(true);
   });
 
   it('shows after trial flag is set', () => {
@@ -220,5 +222,23 @@ describe('shouldShowShotReminderPrompt', () => {
       },
     });
     expect(shouldShowShotReminderPrompt(db, false)).toBe(false);
+  });
+});
+
+describe('free-forever tip gate', () => {
+  const wed = new Date(2026, 5, 10, 12, 0, 0);
+
+  it('can show after onboarding Paywall alone (legacy free path)', () => {
+    const db = dbWith({
+      injections: [inj('1', new Date(2026, 5, 1, 10, 0, 0).toISOString())],
+      profile: {
+        hasSeenFirstShotTrialPrompt: false,
+        hasSeenOnboardingPaywall: true,
+        hasSeenFreeForeverTip: false,
+        hasDismissedFirstWeekCalm: true,
+        hasSeenFoodSnapHomeTip: true,
+      },
+    });
+    expect(buildHomeComfortInsight(db, wed, false)?.kind).toBe('FREE_FOREVER');
   });
 });

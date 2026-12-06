@@ -1,5 +1,5 @@
 import * as Haptics from 'expo-haptics';
-import { Award, Check, Copy, Flame, MessageSquare, Scale, Share2, Sparkles, Syringe, X } from 'lucide-react-native';
+import { Award, Check, Flame, MessageSquare, Scale, Share2, Sparkles, Syringe, X } from 'lucide-react-native';
 import React, { useState } from 'react';
 import {
   Modal,
@@ -375,7 +375,7 @@ export function ShareableProgressCard({
             />
 
             <Button
-              label={copiedReddit ? '✓ Shared Reddit Format' : '📋 Share Reddit Format (r/Zepbound)'}
+              label={copiedReddit ? '✓ Shared' : '📋 Share Reddit Format (r/Zepbound)'}
               variant="secondary"
               fullWidth
               size="lg"
