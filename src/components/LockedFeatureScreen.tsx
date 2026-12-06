@@ -1,6 +1,7 @@
 import { X } from 'lucide-react-native';
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { PRO_PRICE_SUMMARY } from '../iap/pricing';
 import { useTheme } from '../theme/ThemeProvider';
@@ -22,6 +23,7 @@ export function LockedFeatureScreen({
   const theme = useTheme();
 
   return (
+    <GestureHandlerRootView style={styles.flex}>
     <SafeAreaView style={[styles.flex, { backgroundColor: theme.colors.bg }]} edges={['top', 'bottom']}>
       {onClose ? (
         <View style={[styles.headerRow, { paddingHorizontal: theme.spacing.lg, paddingTop: theme.spacing.sm }]}>
@@ -82,6 +84,7 @@ export function LockedFeatureScreen({
         </Text>
       </View>
     </SafeAreaView>
+    </GestureHandlerRootView>
   );
 }
 

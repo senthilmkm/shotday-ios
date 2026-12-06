@@ -4,13 +4,13 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ActivityIndicator,
   Alert,
-  Linking,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button } from '../../components/Button';
 import { CircleBackButton } from '../../components/CircleBackButton';
@@ -40,6 +40,8 @@ import {
   savingsLabelForProducts,
 } from '../../iap/pricing';
 import { useTheme } from '../../theme/ThemeProvider';
+import { openExternalUrl } from '../../utils/openExternalUrl';
+import { safeGoBack } from '../../utils/safeGoBack';
 
 type PaywallParams = {
   /** End-of-onboarding entry — Skip finishes setup and opens Home. */
@@ -93,9 +95,7 @@ export function PaywallScreen(): React.ReactElement {
       completeOnboarding();
       return;
     }
-    if (navigation.canGoBack()) {
-      navigation.goBack();
-    }
+    safeGoBack(navigation);
   }, [completeOnboarding, db.profile.onboardingComplete, navigation]);
 
   const loadProducts = async (): Promise<void> => {
@@ -171,7 +171,7 @@ export function PaywallScreen(): React.ReactElement {
         {
           text: 'OK',
           onPress: () => {
-            if (!finishing && navigation.canGoBack()) navigation.goBack();
+            if (!finishing) safeGoBack(navigation);
           },
         },
       ]);
@@ -200,7 +200,7 @@ export function PaywallScreen(): React.ReactElement {
         {
           text: 'OK',
           onPress: () => {
-            if (!finishing && navigation.canGoBack()) navigation.goBack();
+            if (!finishing) safeGoBack(navigation);
           },
         },
       ]);
@@ -262,6 +262,8 @@ export function PaywallScreen(): React.ReactElement {
     : 'Not now — keep logging for free';
 
   return (
+    // Native-stack modals need a local GH root or Pressables (back/Done) often go dead.
+    <GestureHandlerRootView style={styles.flex}>
     <SafeAreaView style={[styles.flex, { backgroundColor: theme.colors.bg }]} edges={['top', 'bottom']}>
       <View style={[styles.topBar, { paddingHorizontal: theme.spacing.lg }]}>
         <CircleBackButton
@@ -278,28 +280,80 @@ export function PaywallScreen(): React.ReactElement {
         </Text>
       </View>
 
-      <ScrollView
-        style={styles.flex}
-        contentContainerStyle={{
-          padding: theme.spacing.lg,
-          paddingTop: 4,
-          paddingBottom: theme.spacing.lg,
-        }}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-      >
-        <Text style={[theme.typography.title, { color: theme.colors.text }]}>{headline}</Text>
-        <Text
+      {isPro ? (
+        <View
           style={[
-            theme.typography.body,
-            { color: theme.colors.textMuted, marginTop: 6, lineHeight: 22 },
+            styles.flex,
+            {
+              paddingHorizontal: theme.spacing.lg,
+              paddingTop: 4,
+              justifyContent: 'space-between',
+            },
           ]}
         >
-          {description}
-        </Text>
+          <View>
+            <Text style={[theme.typography.title, { color: theme.colors.text }]}>{headline}</Text>
+            <Text
+              style={[
+                theme.typography.body,
+                { color: theme.colors.textMuted, marginTop: 6, lineHeight: 22 },
+              ]}
+            >
+              {description}
+            </Text>
+          </View>
 
-        {ent !== 'PRO' ? (
-          <>
+          <View
+            style={[
+              styles.footer,
+              {
+                backgroundColor: theme.colors.bg,
+                borderTopColor: theme.colors.border,
+                paddingTop: theme.spacing.md,
+                paddingBottom: theme.spacing.md,
+                gap: 8,
+              },
+            ]}
+          >
+            <Button
+              label="Manage subscription"
+              variant="secondary"
+              fullWidth
+              size="lg"
+              haptic={false}
+              onPress={() =>
+                openExternalUrl(MANAGE_SUBSCRIPTIONS_URL, {
+                  label: 'Subscriptions',
+                  fallbackHint:
+                    'Open iOS Settings → your name → Subscriptions to manage Shotday Pro.',
+                })
+              }
+            />
+            <Button label="Done" variant="ghost" fullWidth size="lg" haptic={false} onPress={dismiss} />
+          </View>
+        </View>
+      ) : (
+        <>
+          <ScrollView
+            style={styles.flex}
+            contentContainerStyle={{
+              padding: theme.spacing.lg,
+              paddingTop: 4,
+              paddingBottom: theme.spacing.lg,
+            }}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+          >
+            <Text style={[theme.typography.title, { color: theme.colors.text }]}>{headline}</Text>
+            <Text
+              style={[
+                theme.typography.body,
+                { color: theme.colors.textMuted, marginTop: 6, lineHeight: 22 },
+              ]}
+            >
+              {description}
+            </Text>
+
             <Text
               style={[
                 theme.typography.captionMedium,
@@ -384,7 +438,12 @@ export function PaywallScreen(): React.ReactElement {
                       {p.introLabel ? ` · ${p.introLabel}` : ''}
                     </Text>
                   </View>
-                  <Text style={[theme.typography.bodyMedium, { color: theme.colors.primary, fontWeight: '700' }]}>
+                  <Text
+                    style={[
+                      theme.typography.bodyMedium,
+                      { color: theme.colors.primary, fontWeight: '700' },
+                    ]}
+                  >
                     {p.priceString}
                   </Text>
                 </Pressable>
@@ -435,7 +494,7 @@ export function PaywallScreen(): React.ReactElement {
 
             <View style={styles.linkRow}>
               <Pressable
-                onPress={() => Linking.openURL(TERMS_URL).catch(() => {})}
+                onPress={() => openExternalUrl(TERMS_URL, { label: 'Terms of Use' })}
                 accessibilityRole="link"
                 accessibilityLabel="Open Terms of Use"
                 hitSlop={8}
@@ -454,7 +513,7 @@ export function PaywallScreen(): React.ReactElement {
                 ·
               </Text>
               <Pressable
-                onPress={() => Linking.openURL(PRIVACY_URL).catch(() => {})}
+                onPress={() => openExternalUrl(PRIVACY_URL, { label: 'Privacy Policy' })}
                 accessibilityRole="link"
                 accessibilityLabel="Open Privacy Policy"
                 hitSlop={8}
@@ -494,40 +553,21 @@ export function PaywallScreen(): React.ReactElement {
             >
               {NOT_MEDICAL_ADVICE_SHORT}
             </Text>
-          </>
-        ) : (
-          <Pressable
-            onPress={() => Linking.openURL(MANAGE_SUBSCRIPTIONS_URL).catch(() => {})}
-            style={({ pressed }) => [{ marginTop: 20, opacity: pressed ? 0.5 : 1 }]}
-          >
-            <Text
-              style={[
-                theme.typography.captionMedium,
-                { color: theme.colors.primary, textAlign: 'center' },
-              ]}
-            >
-              Manage subscription
-            </Text>
-          </Pressable>
-        )}
-      </ScrollView>
+          </ScrollView>
 
-      <View
-        style={[
-          styles.footer,
-          {
-            backgroundColor: theme.colors.bg,
-            borderTopColor: theme.colors.border,
-            paddingHorizontal: theme.spacing.lg,
-            paddingTop: theme.spacing.md,
-            paddingBottom: theme.spacing.md,
-            gap: 8,
-          },
-        ]}
-        pointerEvents="box-none"
-      >
-        {ent !== 'PRO' ? (
-          <>
+          <View
+            style={[
+              styles.footer,
+              {
+                backgroundColor: theme.colors.bg,
+                borderTopColor: theme.colors.border,
+                paddingHorizontal: theme.spacing.lg,
+                paddingTop: theme.spacing.md,
+                paddingBottom: theme.spacing.md,
+                gap: 8,
+              },
+            ]}
+          >
             <Button
               label={purchaseLabel}
               fullWidth
@@ -536,7 +576,7 @@ export function PaywallScreen(): React.ReactElement {
               disabled={!selectedId || purchasing || loading}
               onPress={onPurchase}
             />
-            {hasIntroTrial && !isPro ? (
+            {hasIntroTrial ? (
               <Text
                 style={[
                   theme.typography.captionMedium,
@@ -550,18 +590,19 @@ export function PaywallScreen(): React.ReactElement {
                 {NOTHING_DUE_TODAY}
               </Text>
             ) : null}
-          </>
-        ) : null}
-        <Button
-          label={isPro ? 'Done' : skipLabel}
-          variant={isPro ? 'ghost' : 'secondary'}
-          fullWidth
-          size="lg"
-          haptic={false}
-          onPress={dismiss}
-        />
-      </View>
+            <Button
+              label={skipLabel}
+              variant="secondary"
+              fullWidth
+              size="lg"
+              haptic={false}
+              onPress={dismiss}
+            />
+          </View>
+        </>
+      )}
     </SafeAreaView>
+    </GestureHandlerRootView>
   );
 }
 
@@ -590,11 +631,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingTop: 4,
     paddingBottom: 4,
+    zIndex: 10,
+    elevation: 10,
   },
   footer: {
     borderTopWidth: StyleSheet.hairlineWidth,
-    zIndex: 2,
-    elevation: 4,
+    zIndex: 10,
+    elevation: 10,
   },
   planCard: {
     flexDirection: 'row',

@@ -13,7 +13,6 @@ import {
   Image,
   Keyboard,
   KeyboardAvoidingView,
-  Linking,
   Modal,
   Platform,
   Pressable,
@@ -23,6 +22,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AddWeightSheet } from '../../components/AddWeightSheet';
 import { Button } from '../../components/Button';
@@ -75,6 +75,7 @@ import { useTheme } from '../../theme/ThemeProvider';
 import type { MainTabsParamList } from '../../navigation/MainTabs';
 import type { FoodEntry, WaterEntry } from '../../types/domain';
 import { parseLocaleNumber } from '../../utils/parseLocaleNumber';
+import { openSystemSettings } from '../../utils/openExternalUrl';
 import { queueComfortToast } from '../../utils/comfortToast';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { AppStackParamList } from '../../navigation/AppNavigator';
@@ -164,7 +165,7 @@ export function FoodLogScreen(): React.ReactElement {
         : 'Turn on photo access in iPhone Settings to choose a meal photo — or use the camera.',
       [
         { text: 'Not now', style: 'cancel' },
-        { text: 'Open Settings', onPress: () => Linking.openSettings().catch(() => {}) },
+        { text: 'Open Settings', onPress: () => openSystemSettings() },
       ],
     );
   };
@@ -1239,6 +1240,7 @@ export function FoodLogScreen(): React.ReactElement {
         presentationStyle="pageSheet"
         onRequestClose={discardSnapReview}
       >
+        <GestureHandlerRootView style={styles.flex}>
         <SafeAreaView style={[styles.flex, { backgroundColor: theme.colors.bg }]} edges={['top', 'bottom']}>
           <KeyboardAvoidingView
             style={styles.flex}
@@ -1421,6 +1423,7 @@ export function FoodLogScreen(): React.ReactElement {
           </View>
           </KeyboardAvoidingView>
         </SafeAreaView>
+        </GestureHandlerRootView>
       </Modal>
 
       {/* ─── Custom Protein Modal ─────────────────────── */}

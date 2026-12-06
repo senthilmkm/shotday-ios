@@ -62,6 +62,7 @@ import type { AppStackParamList } from '../../navigation/AppNavigator';
 import type { MainTabsParamList } from '../../navigation/MainTabs';
 import { consumeComfortToast } from '../../utils/comfortToast';
 import { deferPresentation } from '../../utils/deferPresentation';
+import { openExternalUrl, openSystemSettings } from '../../utils/openExternalUrl';
 
 const SHOT_DAY_FULL: Record<DayOfWeek, string> = {
   SUNDAY: 'Sunday',
@@ -546,7 +547,7 @@ export function HomeScreen(): React.ReactElement {
           'To get reminders, allow notifications for Shotday in the iOS Settings app.',
           [
             { text: 'Not now', style: 'cancel' },
-            { text: 'Open Settings', onPress: () => Linking.openSettings().catch(() => {}) },
+            { text: 'Open Settings', onPress: () => openSystemSettings() },
           ],
         );
         return;
@@ -609,8 +610,12 @@ export function HomeScreen(): React.ReactElement {
         reviewedAt: nowIso,
       },
     }));
-    Linking.openURL(APP_STORE_REVIEW_URL)
-      .catch(() => Linking.openURL(APP_STORE_REVIEW_WEB_URL))
+    Linking.openURL(APP_STORE_REVIEW_URL).catch(() => {
+      openExternalUrl(APP_STORE_REVIEW_WEB_URL, {
+        label: 'App Store review',
+        fallbackHint: 'Open the App Store, find Shotday, then tap Write a Review.',
+      });
+    })
       .catch(() => {});
   };
 

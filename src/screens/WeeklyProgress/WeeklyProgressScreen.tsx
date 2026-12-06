@@ -3,6 +3,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { X } from 'lucide-react-native';
 import React, { useEffect, useMemo, useState } from 'react';
 import { AppState, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AddWeightSheet } from '../../components/AddWeightSheet';
 import { Button } from '../../components/Button';
@@ -13,6 +14,7 @@ import { buildWeeklyRewardSummary } from '../../domain/weeklyReward';
 import { useShotdayDb } from '../../hooks/useShotdayDb';
 import { useTheme } from '../../theme/ThemeProvider';
 import type { AppStackParamList } from '../../navigation/AppNavigator';
+import { safeGoBack } from '../../utils/safeGoBack';
 
 type Nav = NativeStackNavigationProp<AppStackParamList, 'WeeklyProgress'>;
 
@@ -50,6 +52,7 @@ export function WeeklyProgressScreen(): React.ReactElement {
   }, [updateDb]);
 
   return (
+    <GestureHandlerRootView style={styles.flex}>
     <SafeAreaView style={[styles.flex, { backgroundColor: theme.colors.bg }]} edges={['top', 'bottom']}>
       <View style={[styles.headerRow, { paddingHorizontal: theme.spacing.lg, paddingTop: theme.spacing.sm }]}>
         <View style={{ flex: 1 }}>
@@ -61,7 +64,7 @@ export function WeeklyProgressScreen(): React.ReactElement {
           </Text>
         </View>
         <Pressable
-          onPress={() => navigation.goBack()}
+          onPress={() => safeGoBack(navigation)}
           hitSlop={12}
           accessibilityRole="button"
           accessibilityLabel="Close weekly progress"
@@ -235,6 +238,7 @@ export function WeeklyProgressScreen(): React.ReactElement {
         }}
       />
     </SafeAreaView>
+    </GestureHandlerRootView>
   );
 }
 

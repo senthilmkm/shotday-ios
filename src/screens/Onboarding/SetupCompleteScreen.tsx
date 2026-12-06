@@ -25,7 +25,9 @@ export function SetupCompleteScreen({ navigation }: Props): React.ReactElement {
   return (
     <SafeAreaView style={[styles.flex, { backgroundColor: theme.colors.bg }]} edges={['top', 'bottom']}>
       <View style={[styles.top, { paddingHorizontal: theme.spacing.lg }]}>
-        <CircleBackButton onPress={() => navigation.goBack()} />
+        <CircleBackButton onPress={() => {
+          if (navigation.canGoBack()) navigation.goBack();
+        }} />
       </View>
 
       <View style={[styles.content, { paddingHorizontal: theme.spacing.lg }]}>

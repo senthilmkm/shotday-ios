@@ -27,7 +27,7 @@ export function CircleBackButton({
   return (
     <Pressable
       onPress={onPress}
-      hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+      hitSlop={{ top: 16, bottom: 16, left: 16, right: 16 }}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       style={({ pressed }) => [

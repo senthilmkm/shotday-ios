@@ -10,6 +10,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { ShotdayDb } from '../types/domain';
 import { summarizeActiveLevel } from '../domain/medicationLevel';
@@ -66,6 +67,11 @@ export function ShareableProgressCard({
     return NSV_OPTIONS.filter((opt) => selectedNsvs.includes(opt.id)).map((opt) => opt.label);
   };
 
+  const exactWeightText =
+    !hideAbsoluteWeight && milestone.currentWeight != null
+      ? `Current weight: ${milestone.currentWeight} ${milestone.unit}`
+      : null;
+
   const buildShareBody = (format: 'SOCIAL' | 'REDDIT') => {
     const lossText = milestone.status === 'ACTIVE' && milestone.totalLost !== null
       ? `Down ${milestone.totalLost} ${milestone.unit}`
@@ -86,6 +92,7 @@ export function ShareableProgressCard({
         `- **Consistency:** ${hits}/8 recent weekly shots (${totalShots} total shots logged)`,
         `- **Active Medication Level:** ~${activeLevel.currentActiveMg} mg active`,
       ];
+      if (exactWeightText) lines.push(`- **${exactWeightText}**`);
       if (nsvText) lines.push(`- **Non-Scale Victories:** ${nsvLabels.join(' | ')}`);
       lines.push('', `*Tracked privately with Shotday (on-device GLP-1 companion)*`);
       return lines.join('\n');
@@ -93,6 +100,7 @@ export function ShareableProgressCard({
 
     return [
       `🎯 ${lossText}${objectComparison} on ${drugName} (${db.profile.currentDoseLabel || 'Active dose'})`,
+      exactWeightText ? `⚖️ ${exactWeightText}` : null,
       `💉 ${totalShots} total shots logged · ${hits}/8 recent weekly consistency`,
       nsvText,
       `📊 Current estimated active level: ${activeLevel.currentActiveMg} mg`,
@@ -139,6 +147,7 @@ export function ShareableProgressCard({
       presentationStyle="pageSheet"
       onRequestClose={onClose}
     >
+      <GestureHandlerRootView style={styles.flex}>
       <SafeAreaView style={[styles.flex, { backgroundColor: theme.colors.bg }]}>
         <View style={[styles.headerRow, { paddingHorizontal: theme.spacing.lg, paddingTop: theme.spacing.sm }]}>
           <Text style={[theme.typography.heading, { color: theme.colors.text, flex: 1 }]}>
@@ -225,6 +234,11 @@ export function ShareableProgressCard({
                   ? `-${milestone.totalLost} ${milestone.unit}`
                   : 'Active Journey'}
               </Text>
+              {!hideAbsoluteWeight && milestone.currentWeight != null ? (
+                <Text style={[theme.typography.captionMedium, { color: theme.colors.text, marginTop: 6 }]}>
+                  Now {milestone.currentWeight} {milestone.unit}
+                </Text>
+              ) : null}
               <Text style={[theme.typography.caption, { color: theme.colors.primary, marginTop: 4 }]}>
                 {drugName} · {db.profile.currentDoseLabel || 'Dosing steady'}
               </Text>
@@ -361,7 +375,7 @@ export function ShareableProgressCard({
             />
 
             <Button
-              label={copiedReddit ? '✓ Copied Reddit Format!' : '📋 Share Reddit Format (r/Zepbound)'}
+              label={copiedReddit ? '✓ Shared Reddit Format' : '📋 Share Reddit Format (r/Zepbound)'}
               variant="secondary"
               fullWidth
               size="lg"
@@ -375,6 +389,7 @@ export function ShareableProgressCard({
           </Text>
         </ScrollView>
       </SafeAreaView>
+      </GestureHandlerRootView>
     </Modal>
   );
 }

@@ -5,12 +5,14 @@ import * as Haptics from 'expo-haptics';
 import { Calendar as CalendarIcon, ChartLine, List as ListIcon, X } from 'lucide-react-native';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { DateTimePickerSheet } from '../../components/DateTimePickerSheet';
 import { useShotdayDb } from '../../hooks/useShotdayDb';
 import type { AppStackParamList } from '../../navigation/AppNavigator';
 import { useTheme } from '../../theme/ThemeProvider';
 import { deferPresentation } from '../../utils/deferPresentation';
+import { safeGoBack } from '../../utils/safeGoBack';
 import { HistoryCalendar } from './HistoryCalendar';
 import { HistoryCharts } from './HistoryCharts';
 import { HistoryList } from './HistoryList';
@@ -131,11 +133,12 @@ export function HistoryScreen(): React.ReactElement {
   );
 
   return (
+    <GestureHandlerRootView style={styles.flex}>
     <SafeAreaView style={[styles.flex, { backgroundColor: theme.colors.bg }]} edges={['top', 'bottom']}>
       <View style={[styles.headerRow, { paddingHorizontal: theme.spacing.lg, paddingTop: theme.spacing.sm }]}>
         <Text style={[theme.typography.title, { color: theme.colors.text, flex: 1 }]}>History</Text>
         <Pressable
-          onPress={() => navigation.goBack()}
+          onPress={() => safeGoBack(navigation)}
           hitSlop={12}
           accessibilityRole="button"
           accessibilityLabel="Close history"
@@ -224,6 +227,7 @@ export function HistoryScreen(): React.ReactElement {
         }}
       />
     </SafeAreaView>
+    </GestureHandlerRootView>
   );
 }
 

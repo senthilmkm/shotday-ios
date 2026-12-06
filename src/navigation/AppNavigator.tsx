@@ -12,6 +12,7 @@ import { MedicationLevelScreen } from '../screens/MedicationLevel/MedicationLeve
 import { PaywallScreen } from '../screens/Paywall/PaywallScreen';
 import { RefillScreen } from '../screens/Refill/RefillScreen';
 import { WeeklyProgressScreen } from '../screens/WeeklyProgress/WeeklyProgressScreen';
+import { safeGoBack } from '../utils/safeGoBack';
 import { MainTabs, type MainTabsParamList } from './MainTabs';
 
 /**
@@ -48,7 +49,7 @@ function ProtectedMedicationLevelScreen(): React.ReactElement {
     <ProtectedFeature
       title="Unlock estimated medication levels"
       body="Pro unlocks GLP-1 level curves, peak/trough timing, and titration tools."
-      onClose={() => navigation.goBack()}
+      onClose={() => safeGoBack(navigation)}
     >
       <MedicationLevelScreen />
     </ProtectedFeature>
@@ -61,7 +62,7 @@ function ProtectedDoctorReportScreen(): React.ReactElement {
     <ProtectedFeature
       title="Unlock doctor-ready reports"
       body="Pro unlocks a shareable GLP-1 summary for appointments."
-      onClose={() => navigation.goBack()}
+      onClose={() => safeGoBack(navigation)}
     >
       <DoctorReportScreen />
     </ProtectedFeature>
@@ -74,7 +75,7 @@ function ProtectedWeeklyProgressScreen(): React.ReactElement {
     <ProtectedFeature
       title="Unlock weekly milestones"
       body="Pro unlocks progress score, weight milestones, and weekly rhythm."
-      onClose={() => navigation.goBack()}
+      onClose={() => safeGoBack(navigation)}
     >
       <WeeklyProgressScreen />
     </ProtectedFeature>
@@ -104,7 +105,8 @@ export function AppNavigator(): React.ReactElement {
           presentation: 'modal',
           headerShown: false,
           animation: 'slide_from_bottom',
-          gestureEnabled: true,
+          // Explicit Close controls; swipe-dismiss can eat Pressable taps.
+          gestureEnabled: false,
         }}
       />
       <Stack.Screen
@@ -114,6 +116,7 @@ export function AppNavigator(): React.ReactElement {
           presentation: 'modal',
           headerShown: false,
           animation: 'slide_from_bottom',
+          gestureEnabled: false,
         }}
       />
       <Stack.Screen
@@ -123,6 +126,7 @@ export function AppNavigator(): React.ReactElement {
           presentation: 'modal',
           headerShown: false,
           animation: 'slide_from_bottom',
+          gestureEnabled: false,
         }}
       />
       <Stack.Screen
@@ -132,7 +136,7 @@ export function AppNavigator(): React.ReactElement {
           presentation: 'modal',
           headerShown: false,
           animation: 'slide_from_bottom',
-          gestureEnabled: true,
+          gestureEnabled: false,
         }}
       />
       <Stack.Screen
@@ -142,17 +146,18 @@ export function AppNavigator(): React.ReactElement {
           presentation: 'modal',
           headerShown: false,
           animation: 'slide_from_bottom',
-          gestureEnabled: true,
+          gestureEnabled: false,
         }}
       />
       <Stack.Screen
         name="Paywall"
         component={PaywallScreen}
         options={{
-          presentation: 'modal',
+          // Card (not modal): native-stack modal + swipe gesture often ate
+          // Pressable taps on back / Done / Manage for Pro users.
           headerShown: false,
           animation: 'slide_from_bottom',
-          gestureEnabled: true,
+          gestureEnabled: false,
         }}
       />
       <Stack.Screen
@@ -162,7 +167,7 @@ export function AppNavigator(): React.ReactElement {
           presentation: 'modal',
           headerShown: false,
           animation: 'slide_from_bottom',
-          gestureEnabled: true,
+          gestureEnabled: false,
         }}
       />
     </Stack.Navigator>

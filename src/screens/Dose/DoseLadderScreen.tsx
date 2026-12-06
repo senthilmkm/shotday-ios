@@ -16,6 +16,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button } from '../../components/Button';
 import { padKeyboardProps } from '../../components/KeyboardDoneBar';
@@ -35,6 +36,7 @@ import { useTheme } from '../../theme/ThemeProvider';
 import type { DoseRung } from '../../types/domain';
 import type { AppStackParamList } from '../../navigation/AppNavigator';
 import { parseLocaleNumber } from '../../utils/parseLocaleNumber';
+import { safeGoBack } from '../../utils/safeGoBack';
 
 type Nav = NativeStackNavigationProp<AppStackParamList>;
 
@@ -149,6 +151,7 @@ export function DoseLadderScreen(): React.ReactElement {
   };
 
   return (
+    <GestureHandlerRootView style={styles.flex}>
     <SafeAreaView style={[styles.flex, { backgroundColor: theme.colors.bg }]} edges={['top', 'bottom']}>
       <View style={[styles.headerRow, { paddingHorizontal: theme.spacing.lg, paddingTop: theme.spacing.sm }]}>
         <View style={{ flex: 1 }}>
@@ -161,7 +164,7 @@ export function DoseLadderScreen(): React.ReactElement {
           </Text>
         </View>
         <Pressable
-          onPress={() => navigation.goBack()}
+          onPress={() => safeGoBack(navigation)}
           hitSlop={12}
           accessibilityRole="button"
           accessibilityLabel="Close dose ladder"
@@ -475,6 +478,7 @@ export function DoseLadderScreen(): React.ReactElement {
         </KeyboardAvoidingView>
       </Modal>
     </SafeAreaView>
+    </GestureHandlerRootView>
   );
 }
 

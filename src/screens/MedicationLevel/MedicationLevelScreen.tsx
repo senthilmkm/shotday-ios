@@ -20,6 +20,7 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Card } from '../../components/Card';
 import { MedicationLevelChart } from '../../components/MedicationLevelChart';
@@ -34,6 +35,7 @@ import { convertWeight } from '../../domain/weight';
 import { useShotdayDb } from '../../hooks/useShotdayDb';
 import type { AppStackParamList } from '../../navigation/AppNavigator';
 import { useTheme } from '../../theme/ThemeProvider';
+import { safeGoBack } from '../../utils/safeGoBack';
 
 type Nav = NativeStackNavigationProp<AppStackParamList>;
 
@@ -102,6 +104,7 @@ export function MedicationLevelScreen(): React.ReactElement {
   );
 
   return (
+    <GestureHandlerRootView style={styles.flex}>
     <SafeAreaView style={[styles.flex, { backgroundColor: theme.colors.bg }]} edges={['top', 'bottom']}>
       {/* Header */}
       <View style={[styles.headerRow, { paddingHorizontal: theme.spacing.lg, paddingTop: theme.spacing.sm }]}>
@@ -133,7 +136,7 @@ export function MedicationLevelScreen(): React.ReactElement {
         </Pressable>
 
         <Pressable
-          onPress={() => navigation.goBack()}
+          onPress={() => safeGoBack(navigation)}
           hitSlop={12}
           accessibilityRole="button"
           accessibilityLabel="Close medication levels"
@@ -486,6 +489,7 @@ export function MedicationLevelScreen(): React.ReactElement {
         onClose={() => setShareOpen(false)}
       />
     </SafeAreaView>
+    </GestureHandlerRootView>
   );
 }
 

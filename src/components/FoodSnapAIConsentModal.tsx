@@ -1,7 +1,6 @@
 import { PRIVACY_URL } from '../copy/subscription';
 import React from 'react';
 import {
-  Linking,
   Modal,
   Pressable,
   ScrollView,
@@ -10,6 +9,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { openExternalUrl } from '../utils/openExternalUrl';
 import { Button } from './Button';
 import { useTheme } from '../theme/ThemeProvider';
 
@@ -114,7 +114,7 @@ export function FoodSnapAIConsentModal({
           </View>
 
           <Pressable
-            onPress={() => Linking.openURL(PRIVACY_URL).catch(() => {})}
+            onPress={() => openExternalUrl(PRIVACY_URL, { label: 'Privacy Policy' })}
             accessibilityRole="link"
             accessibilityLabel="Read Shotday Privacy Policy"
             hitSlop={8}

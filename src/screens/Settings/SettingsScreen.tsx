@@ -13,7 +13,6 @@ import {
   Alert,
   Keyboard,
   KeyboardAvoidingView,
-  Linking,
   Modal,
   Platform,
   Pressable,
@@ -49,6 +48,7 @@ import { restorePurchases } from '../../iap/iap';
 import { PRO_PRICE_SUMMARY } from '../../iap/pricing';
 import { cancelAllShotdayNotifications } from '../../notifications/scheduler';
 import { deferPresentation } from '../../utils/deferPresentation';
+import { openExternalUrl, openSystemSettings } from '../../utils/openExternalUrl';
 import { parseLocaleNumber } from '../../utils/parseLocaleNumber';
 import { useProAccess } from '../../hooks/useProAccess';
 import { useShotdayDb } from '../../hooks/useShotdayDb';
@@ -291,7 +291,7 @@ export function SettingsScreen(): React.ReactElement {
             'To get reminders you need to allow notifications for Shotday in the iOS Settings app.',
             [
               { text: 'Cancel', style: 'cancel' },
-              { text: 'Open Settings', onPress: () => Linking.openSettings().catch(() => {}) },
+              { text: 'Open Settings', onPress: () => openSystemSettings() },
             ],
           );
           return;
@@ -777,7 +777,7 @@ export function SettingsScreen(): React.ReactElement {
             />
           </View>
           <Pressable
-            onPress={() => Linking.openSettings().catch(() => {})}
+            onPress={() => openSystemSettings()}
             accessibilityRole="button"
             accessibilityLabel="Open iOS Settings"
             accessibilityHint="Opens the iOS Settings app to manage notification permissions"
@@ -835,7 +835,7 @@ export function SettingsScreen(): React.ReactElement {
             />
           </View>
           <Pressable
-            onPress={() => Linking.openURL(PRIVACY_URL).catch(() => {})}
+            onPress={() => openExternalUrl(PRIVACY_URL, { label: 'Privacy Policy' })}
             accessibilityRole="link"
             accessibilityLabel="Open Privacy Policy"
             style={({ pressed }) => [
@@ -1023,7 +1023,7 @@ export function SettingsScreen(): React.ReactElement {
 
           <View style={styles.legalRow}>
             <Pressable
-              onPress={() => Linking.openURL(PRIVACY_URL).catch(() => {})}
+              onPress={() => openExternalUrl(PRIVACY_URL, { label: 'Privacy Policy' })}
               accessibilityRole="link"
               accessibilityLabel="Open Privacy Policy in your browser"
               hitSlop={8}
@@ -1042,7 +1042,7 @@ export function SettingsScreen(): React.ReactElement {
               ·
             </Text>
             <Pressable
-              onPress={() => Linking.openURL(TERMS_URL).catch(() => {})}
+              onPress={() => openExternalUrl(TERMS_URL, { label: 'Terms of Use' })}
               accessibilityRole="link"
               accessibilityLabel="Open Terms of Use in your browser"
               hitSlop={8}
