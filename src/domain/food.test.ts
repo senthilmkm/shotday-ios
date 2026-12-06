@@ -62,6 +62,12 @@ describe('buildCustomEntry', () => {
     const entry = buildCustomEntry('Smoothie', 25, new Date(2026, 5, 1));
     expect(entry.preset).toBe(false);
   });
+
+  it('stores optional fiber grams on custom entries', () => {
+    const entry = buildCustomEntry('Beans', 15, new Date(2026, 5, 1), { fiberGrams: 8.4 });
+    expect(entry.fiberGrams).toBe(8);
+    expect(entry.source).toBe('CUSTOM');
+  });
 });
 
 describe('totalProteinForDay', () => {

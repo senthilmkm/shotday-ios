@@ -712,12 +712,12 @@
 </head>
 <body>
   <header class="doc">
-    <div class="badge">Design preview · shipped calorie tracking</div>
-    <h1>Food Snap + calorie tracking — all screens</h1>
+    <div class="badge">Design preview · shipped calorie + fiber tracking</div>
+    <h1>Food Snap + calorie &amp; fiber tracking — all screens</h1>
     <p>
-      Static UI for Shotday surfaces touched by Food Snap <strong>and</strong> shipped calorie tracking
-      (Fuel, Settings goal, History charts, doctor PDF).
-      <strong>Protein stays #1</strong>; calories are a secondary logged total + optional soft goal + 7-day bars.
+      Static UI for Shotday surfaces touched by Food Snap <strong>and</strong> shipped calorie/fiber tracking
+      (Fuel optional guides, Settings goals, History charts, doctor PDF/exports).
+      <strong>Protein stays #1</strong>; calories and fiber are secondary logged totals + optional soft goals.
       Not a MyFitnessPal clone — no shame budgets, no Home calorie hero.
       Spec: <code>docs/design/food-snap.md</code>. Theme teal <code>#0E9F8E</code>.
     </p>
@@ -756,7 +756,7 @@
                 </div>
                 <div class="snap-btn">📷 Snap</div>
               </div>
-              <p class="detail" style="margin:-6px 0 10px;">Protein first. Calories stay in view when you log them.</p>
+              <p class="detail" style="margin:-6px 0 10px;">Protein first. Calories and fiber stay in view when you log them.</p>
               <p class="today-line">Today · 1,420 kcal · 98 g protein</p>
 
               <div class="seg">
@@ -1090,7 +1090,7 @@
           <h4>Impact</h4>
           <ul>
             <li>New modal / stack screen after analysis.</li>
-            <li>Editable kcal + P/C/F (fiber optional).</li>
+            <li>Editable kcal + P/C/F + fiber.</li>
             <li>Save writes extended local <code>FoodEntry</code>.</li>
             <li>Comfort toast on return to Fuel/Home.</li>
           </ul>
@@ -1171,7 +1171,7 @@
                   <div>
                     <div class="eyebrow">New</div>
                     <div class="headline">Food Snap</div>
-                    <p class="detail">Estimate calories from a meal photo on Fuel. Protein stays first.</p>
+                    <p class="detail">Estimate calories and macros (incl. fiber) from a meal photo on Fuel. Protein stays first.</p>
                     <div class="cta">Try on Fuel ›</div>
                   </div>
                   <div style="font-size:12px; font-weight:700; color:var(--text-muted); white-space:nowrap;">Got it</div>

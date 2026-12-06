@@ -32,7 +32,7 @@
 | Marketing copy | §6c where/how to say Food Snap (ASC, web, in-app) |
 | History | Timeline Snap rows + optional day kcal |
 | Weekly wrap | Avg kcal on shot-day eve comfort slot |
-| Settings | Privacy / calorie guide (Phase B/C) |
+| Settings | Privacy / calorie + fiber guides (Phase B/C) |
 
 ---
 
@@ -279,7 +279,7 @@ When the user has any kcal logged today (or always once Snap exists):
 | Screenshot caption | `Estimate · edit · save` |
 | Disclaimer (near Snap / store) | `Estimates only — not medical or dietary advice.` |
 
-**Macros to name in marketing (v1):** calories, protein, carbs, fat (fiber optional in store copy; shown on Review).
+**Macros to name in marketing (v1):** calories, protein, carbs, fat, and fiber (Review, Fuel guides, Settings goal, History charts, exports, doctor report).
 
 ### 6c.3 How **not** to say it — banned / avoid
 
@@ -1636,7 +1636,7 @@ Phase C: doctor report optional calorie summary — Pro-gated if desired.
 | U2 | `FoodSnapAIConsentModal` (Gemini disclosure) | A | Done | Plain language |
 | U3 | Analyzing overlay + Review screen/modal (edit + save) | A | Done | Modal review |
 | U4 | Quota sheet → Paywall / start trial | A | Done | Alert → Paywall |
-| U5 | Fuel today strip (kcal · protein · water) | A | Done | Header today line on Fuel |
+| U5 | Fuel today strip (protein · kcal · fiber when logged) | A | Done | Header today line on Fuel |
 | U6 | History SNAP rows + optional day kcal | A | Done | List + calendar day totals + SNAP chip |
 | U7 | Nav: `Food` `openSnap` param; optional `FoodSnapReview` route | A | Done | `openSnap` wired Home → Fuel |
 | U8 | Modal mutex vs FirstShotTrial / reminders | A | Done | `foodSnapFlowSession` gates Home sheets |

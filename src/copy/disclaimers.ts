@@ -23,7 +23,7 @@ export const NOT_MEDICAL_ADVICE_LONG =
  * shared file still carries clear “not medical advice” language offline.
  */
 export const DATA_EXPORT_DISCLAIMER =
-  'DISCLAIMER: Shotday is a personal tracking tool, not a medical device and not medical advice, diagnosis, or treatment. Data is logged on your device for your own records. Always consult your prescribing physician before starting, stopping, or changing medication or diet. In an emergency, call your local emergency number. Estimates (including Food Snap calories and active medication level) are approximate and for educational/habit-tracking reference only.';
+  'DISCLAIMER: Shotday is a personal tracking tool, not a medical device and not medical advice, diagnosis, or treatment. Data is logged on your device for your own records. Always consult your prescribing physician before starting, stopping, or changing medication or diet. In an emergency, call your local emergency number. Estimates (including Food Snap nutrition values and active medication level) are approximate and for educational/habit-tracking reference only.';
 
 /** Tag that appears next to dose-change confirmations. */
 export const DOSE_CHANGE_DISCLAIMER =

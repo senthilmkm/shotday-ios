@@ -339,6 +339,11 @@ export interface UserProfile {
    */
   dailyCalorieGoalKcal?: number | null;
   /**
+   * Optional daily fiber guide (user-entered only — never auto algorithm).
+   * `null` / omitted = off. Soft progress on Fuel from Snap + manual fiber logs.
+   */
+  dailyFiberGoalG?: number | null;
+  /**
    * Monotonically increasing counter of total lifetime injections logged on this device.
    * Unlike db.injections.length, this counter is never decremented when an entry is deleted,
    * preventing free-tier limit evasion by deleting historical records.
@@ -397,6 +402,7 @@ export const DEFAULT_PROFILE: UserProfile = {
   hasSeenFoodSnapHomeTip: false,
   snapUserId: null,
   dailyCalorieGoalKcal: null,
+  dailyFiberGoalG: null,
   lifetimeInjectionsCount: 0,
 };
 

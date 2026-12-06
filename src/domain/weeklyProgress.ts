@@ -1,5 +1,6 @@
 import { calendarDaysBetween, dateOnly, DAY_OF_WEEK_INDEX } from './dateMath';
 import { totalProteinForDay } from './food';
+import { dayHasLoggedFiber, fiberForDay } from './foodFiber';
 import { proteinTargetGrams } from './protein';
 import { peakMetric } from './sideEffects';
 import { weightSeries } from './weight';
@@ -7,6 +8,7 @@ import type { DayOfWeek, Injection, ShotdayDb, WeightUnit } from '../types/domai
 
 export type ShotProgressStatus = 'ON_TIME' | 'LATE' | 'NO_SHOT_YET' | 'NO_HISTORY';
 export type ProteinProgressStatus = 'READY' | 'NO_TARGET' | 'NO_LOGS' | 'NO_COMPLETED_DAYS';
+export type FiberProgressStatus = 'READY' | 'NO_GOAL' | 'NO_LOGS' | 'NO_COMPLETED_DAYS';
 export type TrendStatus = 'DOWN' | 'UP' | 'STEADY' | 'NEED_MORE' | 'NO_DATA';
 
 export interface WeeklyProgress {
@@ -27,6 +29,17 @@ export interface WeeklyProgress {
     days: number;
     previousHits: number;
     previousDays: number;
+  };
+  /** Soft optional fiber guide — only READY when a goal is set and days exist. */
+  fiber: {
+    status: FiberProgressStatus;
+    label: string;
+    detail: string;
+    hits: number;
+    days: number;
+    loggedDays: number;
+    avgG: number | null;
+    goalG: number | null;
   };
   symptoms: {
     status: TrendStatus;
@@ -71,6 +84,7 @@ export function summarizeWeeklyProgress(db: ShotdayDb, now: Date): WeeklyProgres
 
   const shot = summarizeShot(db.injections, currentWindow, now);
   const protein = summarizeProtein(db, currentWindow, previousWindow, now);
+  const fiber = summarizeFiber(db, currentWindow, now);
   const symptoms = summarizeSymptoms(db, currentWindow, previousWindow, now);
   const weight = summarizeWeight(db, currentWindow, now);
 
@@ -79,9 +93,10 @@ export function summarizeWeeklyProgress(db: ShotdayDb, now: Date): WeeklyProgres
     previousWindow,
     shot,
     protein,
+    fiber,
     symptoms,
     weight,
-    takeaway: buildTakeaway(shot, protein, symptoms, weight),
+    takeaway: buildTakeaway(shot, protein, fiber, symptoms, weight),
   };
 }
 
@@ -209,6 +224,102 @@ function summarizeProtein(
     days: current.days,
     previousHits: previous.hits,
     previousDays: previous.days,
+  };
+}
+
+function summarizeFiber(
+  db: ShotdayDb,
+  currentWindow: ProgressWindow,
+  now: Date,
+): WeeklyProgress['fiber'] {
+  const goalRaw = db.profile.dailyFiberGoalG;
+  const goalG = goalRaw != null && goalRaw > 0 ? goalRaw : null;
+
+  const today = dateOnly(now).getTime();
+  let days = 0;
+  let hits = 0;
+  let loggedDays = 0;
+  let fiberSum = 0;
+
+  for (const day of daysInWindow(currentWindow)) {
+    const dayMs = day.getTime();
+    if (dayMs >= today) continue;
+    days++;
+    if (!dayHasLoggedFiber(db.foods, day)) continue;
+    loggedDays++;
+    const grams = fiberForDay(db.foods, day);
+    fiberSum += grams;
+    if (goalG != null && grams >= goalG) hits++;
+  }
+
+  const avgG = loggedDays > 0 ? fiberSum / loggedDays : null;
+
+  if (goalG == null) {
+    if (loggedDays === 0) {
+      return {
+        status: 'NO_GOAL',
+        label: 'Optional fiber guide in Settings',
+        detail: 'Log fiber from Food Snap or by hand — empty days stay blank.',
+        hits: 0,
+        days,
+        loggedDays: 0,
+        avgG: null,
+        goalG: null,
+      };
+    }
+    return {
+      status: 'NO_GOAL',
+      label: `Fiber logged ${loggedDays} day${loggedDays === 1 ? '' : 's'} this cycle`,
+      detail:
+        avgG != null
+          ? `Avg ~${Math.round(avgG)} g on logged days. Set an optional guide in Settings.`
+          : 'Set an optional guide in Settings if you want a soft target.',
+      hits: 0,
+      days,
+      loggedDays,
+      avgG,
+      goalG: null,
+    };
+  }
+
+  if (days === 0) {
+    return {
+      status: 'NO_COMPLETED_DAYS',
+      label: 'Fiber week starts today',
+      detail: `Soft guide ${Math.round(goalG)} g/day.`,
+      hits: 0,
+      days: 0,
+      loggedDays: 0,
+      avgG: null,
+      goalG,
+    };
+  }
+
+  if (loggedDays === 0) {
+    return {
+      status: 'NO_LOGS',
+      label: "Log fiber to see this cycle's guide",
+      detail: `Soft guide ${Math.round(goalG)} g/day — empty days stay blank.`,
+      hits: 0,
+      days,
+      loggedDays: 0,
+      avgG: null,
+      goalG,
+    };
+  }
+
+  return {
+    status: 'READY',
+    label: `Fiber guide hit ${hits} of ${loggedDays} logged day${loggedDays === 1 ? '' : 's'}`,
+    detail:
+      avgG != null
+        ? `Avg ~${Math.round(avgG)} g · guide ${Math.round(goalG)} g.`
+        : `Soft guide ${Math.round(goalG)} g/day.`,
+    hits,
+    days,
+    loggedDays,
+    avgG,
+    goalG,
   };
 }
 
@@ -389,6 +500,7 @@ function daysInWindow(window: ProgressWindow): Date[] {
 function buildTakeaway(
   shot: WeeklyProgress['shot'],
   protein: WeeklyProgress['protein'],
+  fiber: WeeklyProgress['fiber'],
   symptoms: WeeklyProgress['symptoms'],
   weight: WeeklyProgress['weight'],
 ): string {
@@ -397,6 +509,7 @@ function buildTakeaway(
   }
   if (
     protein.status !== 'READY' &&
+    fiber.status !== 'READY' &&
     (symptoms.status === 'NO_DATA' || symptoms.status === 'NEED_MORE') &&
     (weight.status === 'NO_DATA' || weight.status === 'NEED_MORE')
   ) {
@@ -404,6 +517,9 @@ function buildTakeaway(
   }
   if (symptoms.status === 'DOWN' && protein.status === 'READY') {
     return 'Good trend: symptoms are easing while your protein routine is visible.';
+  }
+  if (fiber.status === 'READY' && fiber.hits > 0 && protein.status === 'READY') {
+    return 'Protein and fiber guides are both showing up this cycle — soft targets, not a test.';
   }
   if (symptoms.status === 'UP') {
     return 'Symptoms are trending up. Consider adding notes and sharing a doctor report.';

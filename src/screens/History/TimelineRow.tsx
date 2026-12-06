@@ -52,9 +52,13 @@ export function TimelineRow({ entry, isLast, onLongPress }: TimelineRowProps): R
     title = foodTimelineTitle(entry.data);
     detail = isSnapFood(entry.data)
       ? 'Food Snap estimate'
-      : entry.data.preset
-        ? 'Protein log'
-        : 'Custom protein log';
+      : entry.data.proteinGrams === 0 &&
+          entry.data.fiberGrams != null &&
+          Number.isFinite(entry.data.fiberGrams)
+        ? 'Fiber log'
+        : entry.data.preset
+          ? 'Protein log'
+          : 'Custom food log';
   } else if (entry.kind === 'dose-change') {
     icon = <Pill size={18} color={theme.colors.primary} strokeWidth={2} />;
     title = `Moved to ${entry.data.label}`;

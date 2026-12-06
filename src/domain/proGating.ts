@@ -41,7 +41,7 @@ export type ProOnlyFeature = (typeof PRO_ONLY_FEATURES)[number];
 export const FREE_FOREVER_SUMMARY = [
   'Your shot-week ring on Home',
   'Log shots, food, and how you feel',
-  'One free Food Snap calorie estimate',
+  'One free Food Snap meal estimate',
   'Dose steps, refill countdown, and weight',
   'History, export, and reminders on this iPhone',
 ] as const;
@@ -50,8 +50,8 @@ export const FREE_FOREVER_SUMMARY = [
 export const PRO_PAYWALL_BULLETS = [
   'Weekly dose curve and day-by-day tips',
   'Smarter reminders (shot, check-in, refill)',
-  'Doctor-ready PDF report (shots, protein, calories)',
-  'Unlimited Food Snap calorie estimates',
+  'Doctor-ready PDF (shots, protein, calories, fiber)',
+  'Unlimited Food Snap meal estimates',
   'Weekly Progress, weight milestones, and medication curves',
 ] as const;
 
@@ -75,11 +75,11 @@ export const PRO_PAYWALL_BENEFITS = [
   },
   {
     title: 'A PDF report ready for your doctor visit',
-    body: 'Shots, symptoms, weight, protein, calories (on days you logged them), and refills in one summary you can share.',
+    body: 'Shots, symptoms, weight, protein, calories and fiber (on days you logged them), and refills in one summary you can share.',
   },
   {
     title: 'Unlimited Food Snap estimates',
-    body: 'Snap a meal photo for calorie and protein estimates. Edit before you save. Logging food by hand stays free. Protein stays first on Fuel.',
+    body: 'Snap a meal photo for calorie and macro estimates (including fiber). Edit before you save. Logging food by hand stays free. Protein stays first on Fuel.',
   },
 ] as const;
 

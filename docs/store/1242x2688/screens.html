@@ -346,20 +346,30 @@
         </div>
       </div>
 
-      <!-- Protein & water — linear bars match HomeScreen -->
+      <!-- Today's guides — matches HomeScreen dailyFuelStatus -->
       <div class="card">
-        <div class="captionM primary" style="margin-bottom:4px;">PROTEIN &amp; WATER</div>
-        <div class="caption muted" style="margin-bottom:12px;line-height:18px;">Today · 750 calories · 78g protein</div>
+        <div class="captionM primary" style="margin-bottom:4px;">TODAY'S GUIDES</div>
+        <div class="caption muted" style="margin-bottom:12px;line-height:18px;">2 of 4 guides on track — open Fuel for what’s left.</div>
         <div class="row between" style="margin-bottom:2px;">
-          <div class="bodyM">Protein</div>
-          <div class="captionM">78 / 125 g</div>
+          <div class="bodyM">Protein <span class="captionM" style="color:var(--success);margin-left:6px;">On track</span></div>
+          <div class="captionM">125 / 125 g</div>
         </div>
-        <div class="bar" style="margin-top:6px;"><i style="width:62%"></i></div>
+        <div class="bar" style="margin-top:6px;"><i style="width:100%;background:var(--success);"></i></div>
         <div class="row between" style="margin-top:14px;margin-bottom:2px;">
-          <div class="bodyM">Water</div>
-          <div class="captionM">40 / 89 oz</div>
+          <div class="bodyM">Water <span class="captionM" style="color:var(--success);margin-left:6px;">On track</span></div>
+          <div class="captionM">89 / 89 oz</div>
         </div>
-        <div class="bar" style="margin-top:6px;"><i style="width:45%"></i></div>
+        <div class="bar" style="margin-top:6px;"><i style="width:100%;background:var(--success);"></i></div>
+        <div class="row between" style="margin-top:14px;margin-bottom:2px;">
+          <div class="bodyM">Calories <span class="caption muted" style="margin-left:6px;">Still open</span></div>
+          <div class="captionM">750 / 1,800</div>
+        </div>
+        <div class="bar" style="margin-top:6px;"><i style="width:42%"></i></div>
+        <div class="row between" style="margin-top:14px;margin-bottom:2px;">
+          <div class="bodyM">Fiber <span class="caption muted" style="margin-left:6px;">Still open</span></div>
+          <div class="captionM">12 / 25 g</div>
+        </div>
+        <div class="bar" style="margin-top:6px;"><i style="width:48%"></i></div>
         <div class="row" style="gap:0;margin-top:14px;border:1px solid var(--border);border-radius:16px;overflow:hidden;">
           <div class="row grow" style="justify-content:center;gap:5px;padding:10px 8px;">
             <svg class="i" width="14" height="14" style="color:#06B6D4"><use href="#i-droplet"/></svg>
@@ -430,11 +440,11 @@
     <div class="row between" style="margin-top:2px;align-items:flex-start;">
       <div class="grow">
         <div class="title">Daily Fuel</div>
-        <div class="caption muted" style="margin-top:2px;">Protein first. Calories stay in view when you log them.</div>
+        <div class="caption muted" style="margin-top:2px;">Protein first. Calories and fiber stay in view when you log them.</div>
       </div>
       <div class="snap-pill" style="margin-top:4px;height:40px;border-radius:20px;padding:0 14px;"><svg class="i" width="16" height="16"><use href="#i-camera"/></svg>Snap</div>
     </div>
-    <div class="captionM muted" style="margin-top:10px;margin-bottom:12px;">Today · 750 calories · 78 g protein</div>
+    <div class="captionM muted" style="margin-top:10px;margin-bottom:12px;">78 g protein · 750 kcal · 12 g fiber</div>
 
     <div class="segment">
       <div class="on">🥩 Protein</div><div>💧 Water</div>
@@ -447,15 +457,20 @@
     <div class="bar" style="margin-top:8px;"><i style="width:62%"></i></div>
 
     <div class="kcal-card">
-      <div class="row between" style="align-items:flex-start;">
-        <div>
-          <div class="captionM primary">CALORIES LOGGED</div>
-          <div class="heading" style="margin-top:4px;">750 <span class="caption muted">calories</span></div>
-        </div>
-        <div class="caption muted" style="text-align:right;line-height:16px;">Goal 1,800 ›<br/>1,050 left vs meals logged</div>
+      <div class="captionM primary">OPTIONAL GUIDES</div>
+      <div class="caption muted" style="margin-top:4px;margin-bottom:12px;line-height:16px;">Soft targets from Settings. Empty days stay blank — not zero.</div>
+      <div class="row between" style="margin-bottom:2px;">
+        <div class="bodyM">Calories</div>
+        <div class="captionM">750 / 1,800</div>
       </div>
-      <div class="bar" style="margin-top:10px;"><i style="width:42%"></i></div>
-      <div class="caption muted" style="margin-top:8px;line-height:16px;">From Food Snap meals (edit calories before you save). Protein still comes first.</div>
+      <div class="bar" style="margin-top:6px;"><i style="width:42%"></i></div>
+      <div style="height:1px;background:var(--border);margin:14px 0;"></div>
+      <div class="row between" style="margin-bottom:2px;">
+        <div class="bodyM">Fiber</div>
+        <div class="captionM">12 / 25 g</div>
+      </div>
+      <div class="bar" style="margin-top:6px;"><i style="width:48%"></i></div>
+      <div class="btn secondary" style="margin-top:14px;height:40px;">Log fiber</div>
     </div>
 
     <div class="kcal-card" style="margin-top:10px;padding:12px;">
@@ -473,7 +488,7 @@
         <div class="col"><div class="b on" style="height:42%"></div><div class="d on">S</div></div>
       </div>
       <div class="caption muted" style="margin-top:6px;font-size:11px;line-height:15px;">Blank days mean no calories logged yet — not a zero-calorie day.</div>
-      <div class="captionM primary" style="margin-top:6px;">See 14-day calorie chart ›</div>
+      <div class="captionM primary" style="margin-top:6px;">See 14-day calorie &amp; fiber charts ›</div>
     </div>
 
     <div class="captionM muted" style="margin-top:14px;margin-bottom:8px;">QUICK ADD PROTEIN</div>
@@ -725,6 +740,20 @@
         Faded bars mean no calories logged that day — not a zero-calorie day. Protein still comes first on Fuel.
       </div>
     </div>
+
+    <div class="card" style="margin-top:10px;">
+      <div class="captionM muted">FIBER — LAST 14 DAYS</div>
+      <div class="caption muted" style="margin-top:4px;line-height:16px;">Avg ~18 g on 7 logged days. Soft guide 25 g.</div>
+      <div class="chart-bars" style="height:56px;" aria-hidden="true">
+        <i class="empty"></i><i style="height:60%"></i><i style="height:80%"></i><i class="empty"></i>
+        <i style="height:48%"></i><i style="height:92%"></i><i class="empty"></i><i style="height:70%"></i>
+        <i style="height:55%"></i><i class="empty"></i><i style="height:88%"></i><i style="height:64%"></i>
+        <i class="empty"></i><i class="on" style="height:48%"></i>
+      </div>
+      <div class="caption muted" style="margin-top:6px;text-align:center;line-height:15px;font-size:11px;">
+        Faded bars mean no fiber logged that day — not a zero-fiber day.
+      </div>
+    </div>
   </div>
 </div>
 
@@ -739,16 +768,16 @@
     </div>
 
     <div class="title" style="margin-top:6px;">Unlock Shotday Pro</div>
-    <div class="caption muted" style="margin-top:4px;line-height:18px;">Logging stays free. Pro adds weekly tips, a doctor PDF, calorie trends, and unlimited Food Snap — 7-day free trial via Apple.</div>
+    <div class="caption muted" style="margin-top:4px;line-height:18px;">Logging stays free. Pro adds weekly tips, a doctor PDF, calorie &amp; fiber trends, and unlimited Food Snap — 7-day free trial via Apple.</div>
 
     <div class="captionM muted" style="margin-top:10px;margin-bottom:2px;">STILL FREE</div>
-    <div class="caption muted" style="line-height:16px;font-size:12px;">Your shot-week ring on Home · Log shots, food, and how you feel · One free Food Snap calorie estimate · Dose steps, refill countdown, and weight · History, export, and reminders on this iPhone</div>
+    <div class="caption muted" style="line-height:16px;font-size:12px;">Your shot-week ring on Home · Log shots, food, and how you feel · One free Food Snap meal estimate · Dose steps, refill countdown, and weight · History, export, and reminders on this iPhone</div>
 
     <div style="margin-top:6px;">
       <div class="caption" style="margin-top:3px;line-height:16px;">· Weekly dose curve and day-by-day tips</div>
       <div class="caption" style="margin-top:3px;line-height:16px;">· Smarter reminders (shot, check-in, refill)</div>
-      <div class="caption" style="margin-top:3px;line-height:16px;">· Doctor-ready PDF report (shots, protein, calories)</div>
-      <div class="caption" style="margin-top:3px;line-height:16px;">· Unlimited Food Snap calorie estimates</div>
+      <div class="caption" style="margin-top:3px;line-height:16px;">· Doctor-ready PDF (shots, protein, calories, fiber)</div>
+      <div class="caption" style="margin-top:3px;line-height:16px;">· Unlimited Food Snap meal estimates</div>
       <div class="caption" style="margin-top:3px;line-height:16px;">· Weekly Progress, weight milestones, and medication curves</div>
     </div>
 
@@ -819,12 +848,23 @@
       </div>
     </div>
 
+    <div class="section">Fiber</div>
+    <div class="group">
+      <div class="list-row">
+        <div class="grow">
+          <div class="bodyM">Daily fiber goal</div>
+          <div class="caption muted" style="margin-top:2px;line-height:17px;">Optional guide on Fuel. Log fiber from Food Snap or enter grams by hand. Not medical advice.</div>
+        </div>
+        <div class="bodyM primary" style="white-space:nowrap;">25 g ›</div>
+      </div>
+    </div>
+
     <div class="section">Food Snap</div>
     <div class="group">
       <div class="list-row" style="align-items:flex-start;">
         <div class="grow">
           <div class="bodyM">AI meal analysis</div>
-          <div class="caption muted" style="margin-top:2px;line-height:17px;">Lets Food Snap send a meal photo you choose to Google Gemini for calorie estimates. Turn off anytime; meals you already saved stay on this phone.</div>
+          <div class="caption muted" style="margin-top:2px;line-height:17px;">Lets Food Snap send a meal photo you choose to Google Gemini for calorie and macro estimates (including fiber). Turn off anytime; meals you already saved stay on this phone.</div>
         </div>
         <div class="switch" style="margin-top:2px;"></div>
       </div>

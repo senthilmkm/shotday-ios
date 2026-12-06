@@ -39,17 +39,29 @@ export function buildPresetEntry(preset: FoodPreset, now: Date): FoodEntry {
 }
 
 /** Builds a FoodEntry from custom user input. */
-export function buildCustomEntry(name: string, proteinGrams: number, now: Date): FoodEntry {
+export function buildCustomEntry(
+  name: string,
+  proteinGrams: number,
+  now: Date,
+  opts?: { fiberGrams?: number | null },
+): FoodEntry {
   if (!Number.isFinite(proteinGrams) || proteinGrams <= 0) {
     throw new Error(`Invalid protein grams: ${proteinGrams}`);
   }
   const trimmed = name.trim() || 'Custom';
+  const fiberRaw = opts?.fiberGrams;
+  const fiberGrams =
+    fiberRaw != null && Number.isFinite(fiberRaw) && fiberRaw >= 0
+      ? Math.round(fiberRaw)
+      : null;
   return {
     id: `food-${now.getTime()}-custom`,
     loggedAt: now.toISOString(),
     name: trimmed,
     proteinGrams: Math.round(proteinGrams),
     preset: false,
+    source: 'CUSTOM',
+    ...(fiberGrams != null ? { fiberGrams } : {}),
   };
 }
 

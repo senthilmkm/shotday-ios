@@ -5,7 +5,7 @@ import { useProAccess } from '../../hooks/useProAccess';
 import { PRO_PRICE_SUMMARY } from '../../iap/pricing';
 import { useTheme } from '../../theme/ThemeProvider';
 import type { Theme } from '../../theme/theme';
-import { dayGroupCalories } from './foodTimelineCopy';
+import { dayGroupFuelLabel } from './foodTimelineCopy';
 import { TimelineRow } from './TimelineRow';
 import {
   buildTimeline,
@@ -126,7 +126,7 @@ export function HistoryList({ db, onDeleteEntry }: HistoryListProps): React.Reac
       )}
 
       {groups.map((group) => {
-        const dayKcal = dayGroupCalories(group.entries);
+        const dayFuel = dayGroupFuelLabel(group.entries);
         return (
           <View key={group.key} style={{ marginTop: theme.spacing.xl }}>
             <Text
@@ -135,13 +135,13 @@ export function HistoryList({ db, onDeleteEntry }: HistoryListProps): React.Reac
                 {
                   color: theme.colors.textMuted,
                   letterSpacing: 0.5,
-                  marginBottom: dayKcal != null ? 4 : theme.spacing.md,
+                  marginBottom: dayFuel != null ? 4 : theme.spacing.md,
                 },
               ]}
             >
               {group.label.toUpperCase()}
             </Text>
-            {dayKcal != null ? (
+            {dayFuel != null ? (
               <Text
                 style={[
                   theme.typography.caption,
@@ -151,7 +151,7 @@ export function HistoryList({ db, onDeleteEntry }: HistoryListProps): React.Reac
                   },
                 ]}
               >
-                {Math.round(dayKcal).toLocaleString()} kcal logged
+                {dayFuel}
               </Text>
             ) : null}
 

@@ -40,6 +40,8 @@ export function dataExportBaseName(now: Date = new Date()): string {
  * CSV/JSON remain available for spreadsheet / backup use.
  */
 export function buildDataExportHtml(db: ShotdayDb, now: Date = new Date()): string {
+  const calorieGoal = db.profile.dailyCalorieGoalKcal;
+  const fiberGoal = db.profile.dailyFiberGoalG;
   const profileRows = [
     `Medication: ${displayDrug(db)}`,
     `Current dose: ${db.profile.currentDoseLabel || (db.profile.currentDoseMg > 0 ? `${db.profile.currentDoseMg} mg` : 'Not set')}`,
@@ -47,6 +49,12 @@ export function buildDataExportHtml(db: ShotdayDb, now: Date = new Date()): stri
     `Weight: ${
       db.profile.weight > 0 ? `${db.profile.weight} ${db.profile.weightUnit.toLowerCase()}` : 'Not set'
     }`,
+    ...(calorieGoal != null && calorieGoal > 0
+      ? [`Daily calorie guide: ${Math.round(calorieGoal)} kcal (optional)`]
+      : []),
+    ...(fiberGoal != null && fiberGoal > 0
+      ? [`Daily fiber guide: ${Math.round(fiberGoal)} g (optional)`]
+      : []),
   ];
 
   const injections = [...db.injections]
@@ -72,8 +80,18 @@ export function buildDataExportHtml(db: ShotdayDb, now: Date = new Date()): stri
     .sort((a, b) => new Date(b.loggedAt).getTime() - new Date(a.loggedAt).getTime())
     .slice(0, 200)
     .map((f) => {
-      const kcal = f.calories != null ? ` · ${Math.round(f.calories)} kcal` : '';
-      return `${fmt(f.loggedAt)} · ${f.name} · ${f.proteinGrams} g protein${kcal}`;
+      const parts = [`${fmt(f.loggedAt)} · ${f.name}`];
+      if (f.proteinGrams > 0) parts.push(`${f.proteinGrams} g protein`);
+      if (f.calories != null && Number.isFinite(f.calories)) {
+        parts.push(`${Math.round(f.calories)} kcal`);
+      }
+      if (f.fiberGrams != null && Number.isFinite(f.fiberGrams)) {
+        parts.push(`${Math.round(f.fiberGrams)} g fiber`);
+      }
+      if (parts.length === 2 && f.proteinGrams === 0) {
+        parts.push(`${f.proteinGrams} g protein`);
+      }
+      return parts.join(' · ');
     });
 
   const water = [...(db.waterEntries ?? [])]
@@ -142,7 +160,7 @@ export function buildDataExportHtml(db: ShotdayDb, now: Date = new Date()): stri
   <section class="block">${section('Injections (newest first)', injections)}</section>
   <section class="block">${section('Symptom check-ins', symptoms)}</section>
   <section class="block">${section('Weight', weights)}</section>
-  <section class="block">${section('Food / protein', foods)}</section>
+  <section class="block">${section('Food / protein / fiber', foods)}</section>
   <section class="block">${section('Water', water)}</section>
   <section class="block">${section('Dose history', doses)}</section>
   <section class="block">${section('Refill events', refills)}</section>

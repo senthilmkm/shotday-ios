@@ -42,6 +42,7 @@ import { computeEntitlement } from '../../domain/entitlement';
 import { buildCsv, buildJson } from '../../domain/export';
 import { buildDataExportHtml, dataExportBaseName } from '../../domain/exportPdf';
 import { parseDailyCalorieGoal } from '../../domain/foodCalories';
+import { parseDailyFiberGoal } from '../../domain/foodFiber';
 import { shareHtmlAsPdf } from '../../utils/sharePdf';
 import { shareTextFile } from '../../utils/shareTextFile';
 import { proteinTargetGrams } from '../../domain/protein';
@@ -173,6 +174,12 @@ export function SettingsScreen(): React.ReactElement {
   const [draftCalorieGoal, setDraftCalorieGoal] = useState(
     profile.dailyCalorieGoalKcal != null && profile.dailyCalorieGoalKcal > 0
       ? String(profile.dailyCalorieGoalKcal)
+      : '',
+  );
+  const [fiberGoalSheetOpen, setFiberGoalSheetOpen] = useState(false);
+  const [draftFiberGoal, setDraftFiberGoal] = useState(
+    profile.dailyFiberGoalG != null && profile.dailyFiberGoalG > 0
+      ? String(profile.dailyFiberGoalG)
       : '',
   );
 
@@ -718,6 +725,50 @@ export function SettingsScreen(): React.ReactElement {
           </Pressable>
         </Section>
 
+        {/* ─── Fiber (optional guide) ────────────────────── */}
+        <Section title="FIBER" theme={theme}>
+          <Pressable
+            onPress={() => {
+              setDraftFiberGoal(
+                profile.dailyFiberGoalG != null && profile.dailyFiberGoalG > 0
+                  ? String(profile.dailyFiberGoalG)
+                  : '',
+              );
+              setFiberGoalSheetOpen(true);
+            }}
+            accessibilityRole="button"
+            accessibilityLabel="Daily fiber goal"
+            accessibilityHint="Optional soft guide shown on Fuel. Never blocks logging."
+            style={({ pressed }) => [
+              styles.row,
+              {
+                backgroundColor: theme.colors.surface,
+                borderRadius: theme.radii.md,
+                opacity: pressed ? 0.85 : 1,
+              },
+            ]}
+          >
+            <View style={{ flex: 1 }}>
+              <Text style={[theme.typography.bodyMedium, { color: theme.colors.text }]}>
+                Daily fiber goal
+              </Text>
+              <Text
+                style={[
+                  theme.typography.caption,
+                  { color: theme.colors.textMuted, marginTop: 2, lineHeight: 18 },
+                ]}
+              >
+                Optional guide on Fuel. Log fiber from Food Snap or enter grams by hand. Not medical advice.
+              </Text>
+            </View>
+            <Text style={[theme.typography.bodyMedium, { color: theme.colors.primary }]}>
+              {profile.dailyFiberGoalG != null && profile.dailyFiberGoalG > 0
+                ? `${Math.round(profile.dailyFiberGoalG)} g ›`
+                : 'Off ›'}
+            </Text>
+          </Pressable>
+        </Section>
+
         {/* ─── Shot day ───────────────────────────────────── */}
         <Section title="SHOT DAY" theme={theme}>
           <View style={styles.dayRow}>
@@ -916,7 +967,7 @@ export function SettingsScreen(): React.ReactElement {
                 AI meal analysis
               </Text>
               <Text style={[theme.typography.caption, { color: theme.colors.textMuted, marginTop: 2, lineHeight: 18 }]}>
-                Lets Food Snap send a meal photo you choose to Google Gemini for calorie estimates. Turn off anytime; meals you already saved stay on this phone.
+                Lets Food Snap send a meal photo you choose to Google Gemini for calorie and macro estimates (including fiber). Turn off anytime; meals you already saved stay on this phone.
               </Text>
             </View>
             <Switch
@@ -994,7 +1045,7 @@ export function SettingsScreen(): React.ReactElement {
                 Export data
               </Text>
               <Text style={[theme.typography.caption, { color: theme.colors.textMuted, marginTop: 2 }]}>
-                PDF summary, CSV spreadsheet, or JSON backup
+                PDF, CSV, or JSON — includes calories & fiber when logged
               </Text>
             </View>
             <Text style={[theme.typography.bodyMedium, { color: theme.colors.primary }]}>›</Text>
@@ -1427,6 +1478,123 @@ export function SettingsScreen(): React.ReactElement {
               onPress={() => {
                 Keyboard.dismiss();
                 setCalorieGoalSheetOpen(false);
+              }}
+              style={{ marginTop: 4 }}
+            />
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
+
+      {/* ─── Daily fiber goal sheet ─────────────────────── */}
+      <Modal
+        animationType="slide"
+        transparent
+        visible={fiberGoalSheetOpen}
+        onRequestClose={() => setFiberGoalSheetOpen(false)}
+      >
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          style={styles.modalRoot}
+        >
+          <Pressable
+            style={styles.modalBackdrop}
+            onPress={() => setFiberGoalSheetOpen(false)}
+            accessibilityRole="button"
+            accessibilityLabel="Dismiss fiber goal sheet"
+          />
+          <View
+            style={[
+              styles.modalCard,
+              {
+                backgroundColor: theme.colors.surface,
+                borderTopLeftRadius: theme.radii.xl,
+                borderTopRightRadius: theme.radii.xl,
+                paddingBottom: sheetBottomPad,
+              },
+            ]}
+          >
+            <Text style={[theme.typography.heading, { color: theme.colors.text }]}>
+              Daily fiber goal
+            </Text>
+            <Text style={[theme.typography.caption, { color: theme.colors.textMuted, marginTop: 4, lineHeight: 18 }]}>
+              Optional guide on Fuel. Leave blank to turn it off. Not medical advice — use a number from your clinician if you have one.
+            </Text>
+            <TextInput
+              value={draftFiberGoal}
+              onChangeText={setDraftFiberGoal}
+              placeholder="25"
+              placeholderTextColor={theme.colors.textMuted}
+              keyboardType="number-pad"
+              accessibilityLabel="Daily fiber goal in grams"
+              maxLength={3}
+              {...padKeyboardProps()}
+              style={[
+                styles.modalInput,
+                theme.typography.title,
+                {
+                  color: theme.colors.text,
+                  borderColor: theme.colors.border,
+                  borderRadius: theme.radii.md,
+                  marginTop: 16,
+                  textAlign: 'center',
+                },
+              ]}
+            />
+            <Text
+              style={[
+                theme.typography.caption,
+                { color: theme.colors.textMuted, marginTop: 10, lineHeight: 18 },
+              ]}
+            >
+              Counts Food Snap estimates and fiber you enter by hand. Protein still comes first.
+            </Text>
+            <Button
+              label="Save goal"
+              fullWidth
+              size="lg"
+              onPress={() => {
+                Keyboard.dismiss();
+                const parsed = parseDailyFiberGoal(draftFiberGoal);
+                if (draftFiberGoal.trim().length > 0 && parsed == null) {
+                  Alert.alert(
+                    'Enter a valid goal',
+                    'Use a whole number like 25, or clear the field and tap Turn off.',
+                  );
+                  return;
+                }
+                updateDb((prev) => ({
+                  ...prev,
+                  profile: { ...prev.profile, dailyFiberGoalG: parsed },
+                }));
+                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+                setFiberGoalSheetOpen(false);
+              }}
+              style={{ marginTop: 16 }}
+            />
+            <Button
+              label="Turn off"
+              variant="secondary"
+              fullWidth
+              haptic={false}
+              onPress={() => {
+                Keyboard.dismiss();
+                updateDb((prev) => ({
+                  ...prev,
+                  profile: { ...prev.profile, dailyFiberGoalG: null },
+                }));
+                setDraftFiberGoal('');
+                setFiberGoalSheetOpen(false);
+              }}
+              style={{ marginTop: 8 }}
+            />
+            <Button
+              label="Cancel"
+              variant="ghost"
+              fullWidth
+              haptic={false}
+              onPress={() => {
+                Keyboard.dismiss();
+                setFiberGoalSheetOpen(false);
               }}
               style={{ marginTop: 4 }}
             />

@@ -52,11 +52,11 @@ Tap a stylized body diagram to log where you injected. Shotday suggests next wee
 ▸ A 20-SECOND SIDE-EFFECT LOG
 After your shot, Home points you to a quick "How are you feeling?" check-in when it's time. Rate nausea, fatigue, constipation, and appetite suppression on a 1–5 scale. Tap chips for headaches, heartburn, sulfur burps, dizziness — or add a custom symptom. Done.
 
-▸ PROTEIN-FIRST FOOD LOG + CALORIES
-GLP-1s kill appetite — that's the problem. Without enough protein you lose muscle with the fat. Shotday sets a daily protein target from your weight (0.7g per pound) and gives one-tap tiles for staples: chicken, Greek yogurt, eggs, protein shake, cottage cheese, tuna, edamame, and steak. Protein stays first. When you log calories (manually or via Food Snap), Fuel shows daily totals and simple trends — free forever. Optional calorie goal in Settings.
+▸ PROTEIN-FIRST FOOD LOG + OPTIONAL CALORIES & FIBER
+GLP-1s kill appetite — that's the problem. Without enough protein you lose muscle with the fat. Shotday sets a daily protein target from your weight (0.7g per pound) and gives one-tap tiles for staples: chicken, Greek yogurt, eggs, protein shake, cottage cheese, tuna, edamame, and steak. Protein stays first. Home shows calm today's guides for protein, water, and optional calories/fiber. When you log calories or fiber (manually or via Food Snap), Fuel and History show soft totals and trends — free forever. Optional calorie and fiber goals in Settings.
 
 ▸ FOOD SNAP (OPTIONAL)
-New in 1.1.0: take or choose a meal photo for an AI estimate of calories and macros (protein, carbs, fat, fiber). Review and edit before it saves to Fuel. Manual protein, water, and calorie logging stay free forever. Estimates only — not medical or dietary advice. Before your first Snap, Shotday asks for AI consent (changeable in Settings). Free: 1 Food Snap. Unlimited with the Apple Pro trial or Shotday Pro.
+New in 1.1.0: take or choose a meal photo for an AI estimate of calories and macros (protein, carbs, fat, fiber). Review and edit before it saves to Fuel. Manual protein, water, calorie, and fiber logging stay free forever. Estimates only — not medical or dietary advice. Before your first Snap, Shotday asks for AI consent (changeable in Settings). Free: 1 Food Snap. Unlimited with the Apple Pro trial or Shotday Pro.
 
 ▸ DOSE ESCALATION LADDER
 Standard escalation for semaglutide and tirzepatide is built in. See where you are, typical 4-week spacing, and the next dose — change when you and your clinician are ready. Step up, step down, or enter a custom compounded dose, all with a timestamp.
@@ -65,7 +65,7 @@ Standard escalation for semaglutide and tirzepatide is built in. See where you a
 Tell Shotday how many doses your pen holds (4 for Ozempic/Wegovy, 1 for Mounjaro/Zepbound vials) and when you last filled. It counts down each shot and nudges you when remaining doses hit the urgent threshold — early enough to call the pharmacy.
 
 ▸ PRIVATE BY DESIGN
-No account, no email, no analytics, no ads. Your journal (shots, protein, calories, symptoms, dose, refill, weight, history) stays on your device. Food Snap is the deliberate exception: when you analyze a meal photo, it goes to Shotday's secure cloud and Google Gemini for an estimate, then is discarded (not kept as a photo archive in v1). Delete the app and your on-device journal goes with it.
+No account, no email, no analytics, no ads. Your journal (shots, protein, calories, fiber, symptoms, dose, refill, weight, history) stays on your device. Food Snap is the deliberate exception: when you analyze a meal photo, it goes to Shotday's secure cloud and Google Gemini for an estimate, then is discarded (not kept as a photo archive in v1). Delete the app and your on-device journal goes with it.
 
 ▸ NOTIFICATIONS
 Optional local reminders for shot day, the post-shot side-effect prompt, and refill alerts. Quiet hours are honored. Deny permission and the app still works — Home always shows what's coming up.
@@ -77,7 +77,7 @@ Full dark and light themes that follow iOS, or pick one manually.
 Shotday is a tracking tool, not medical advice. Built from publicly available manufacturer guidance and standard nutrition science. Food Snap estimates are informational only. Always consult your prescribing physician before starting, stopping, or changing any medication. In an emergency, call your local emergency number.
 
 ▸ SHOTDAY PRO
-The log is free forever. Shot, food (protein, water, calories when logged), symptom, dose, refill, history, and weight tracking never require a subscription. Optional Shotday Pro adds weekly dose tips, estimated medication levels, doctor-ready reports, Weekly Progress and weight milestones, smart alerts, and unlimited Food Snap — $9.99/month or $34.99/year (Save 71% vs monthly; auto-renewable via Apple ID), with a 7-day free trial when you subscribe. Cancel any time in your Apple ID Account Settings.
+The log is free forever. Shot, food (protein, water, calories and fiber when logged), symptom, dose, refill, history, and weight tracking never require a subscription. Optional Shotday Pro adds weekly dose tips, estimated medication levels, doctor-ready reports (including calories and fiber when logged), Weekly Progress and weight milestones, smart alerts, and unlimited Food Snap — $9.99/month or $34.99/year (Save 71% vs monthly; auto-renewable via Apple ID), with a 7-day free trial when you subscribe. Cancel any time in your Apple ID Account Settings.
 
 Privacy: https://www.spinwheelgo.com/shotday/privacy.html
 Terms of Use (EULA): https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
@@ -92,7 +92,8 @@ Support: https://www.spinwheelgo.com/shotday/
 Shotday 1.1.0 — Food Snap
 
 • Food Snap: snap a meal to estimate calories, protein, carbs, fat, and fiber — edit before you save
-• Protein and water logging stay one-tap and free forever
+• Protein and water logging stay one-tap and free forever; optional calorie and fiber guides in Settings
+• Home today’s guides show protein, water, and optional calories/fiber at a glance
 • AI consent before first photo; optional Settings control for meal analysis
 • Free users get 1 Food Snap; unlimited estimates during the 7-day Apple Pro trial and with Pro
 • Estimates only — not medical or dietary advice
@@ -140,10 +141,11 @@ Shotday is a private GLP-1 medication tracker for adults. Core journal data (sho
 
 NEW in 1.1.0 — Food Snap (optional AI meal estimates):
 • On Fuel, tap Snap → allow AI consent (names Google Gemini) → Take photo or Choose from library.
-• Photo is sent to Shotday’s secure servers, then Google Gemini, for calorie/protein estimates.
+• Photo is sent to Shotday’s secure servers, then Google Gemini, for calorie/macro estimates (including fiber).
 • User edits/confirms before save. Photos are not kept as an archive in this version.
 • Free: 1 lifetime Food Snap. Trial/Pro: unlimited Food Snap.
-• Manual protein/water logging remains fully free without Snap or Pro.
+• Manual protein/water/fiber logging remains fully free without Snap or Pro.
+• Doctor PDF and data export include calories and fiber when logged.
 
 Test account: not applicable (no accounts). Use a Sandbox Apple ID for purchases.
 

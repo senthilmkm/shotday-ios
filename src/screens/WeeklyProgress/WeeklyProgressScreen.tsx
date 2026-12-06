@@ -171,6 +171,20 @@ export function WeeklyProgressScreen(): React.ReactElement {
           <RhythmRow label="Symptom checks" values={reward.rhythm.symptoms} />
         </Card>
 
+        {progress.fiber.goalG != null || progress.fiber.loggedDays > 0 ? (
+          <Card style={{ marginBottom: theme.spacing.md }}>
+            <Text style={[theme.typography.captionMedium, { color: theme.colors.primary }]}>
+              FIBER THIS CYCLE
+            </Text>
+            <Text style={[theme.typography.heading, { color: theme.colors.text, marginTop: 4 }]}>
+              {progress.fiber.label}
+            </Text>
+            <Text style={[theme.typography.caption, { color: theme.colors.textMuted, marginTop: 6, lineHeight: 18 }]}>
+              {progress.fiber.detail}
+            </Text>
+          </Card>
+        ) : null}
+
         <Card style={{ marginBottom: theme.spacing.md }}>
           <Text style={[theme.typography.captionMedium, { color: theme.colors.primary }]}>
             {reward.comparisonTitle.toUpperCase()}

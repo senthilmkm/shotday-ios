@@ -24,8 +24,7 @@ import { buildDataExportHtml, dataExportBaseName } from '../../domain/exportPdf'
 import { shareHtmlAsPdf } from '../../utils/sharePdf';
 import { shareTextFile } from '../../utils/shareTextFile';
 import { shouldShowFirstShotTrialPrompt } from '../../domain/firstShotTrialPrompt';
-import { caloriesForDay, dayHasLoggedCalories } from '../../domain/foodCalories';
-import { totalProteinForDay } from '../../domain/food';
+import { buildDailyFuelStatus, type DailyGuideState } from '../../domain/dailyFuelStatus';
 import {
   buildHomeComfortInsight,
   shouldShowShotReminderPrompt,
@@ -34,7 +33,6 @@ import { buildHomeNextStep } from '../../domain/homeNextStep';
 import { isFoodSnapFlowActive } from '../../foodSnap/foodSnapFlowSession';
 import { summarizeActiveLevel } from '../../domain/medicationLevel';
 import { buildTroughDayState } from '../../domain/troughDay';
-import { proteinProgress, proteinTargetGrams } from '../../domain/protein';
 import type { DayOfWeek, FoodEntry, WaterEntry } from '../../types/domain';
 import {
   APP_STORE_REVIEW_URL,
@@ -49,12 +47,6 @@ import {
 } from '../../domain/smartAlerts';
 import { weightMilestoneSummary } from '../../domain/weight';
 import { summarizeWeeklyProgress } from '../../domain/weeklyProgress';
-import {
-  totalWaterForDay,
-  waterProgress,
-  waterTargetMl,
-  waterTargetOz,
-} from '../../domain/water';
 import { useProAccess } from '../../hooks/useProAccess';
 import { useShotdayDb } from '../../hooks/useShotdayDb';
 import { PRO_PRICE_SUMMARY } from '../../iap/pricing';
@@ -64,6 +56,12 @@ import type { MainTabsParamList } from '../../navigation/MainTabs';
 import { consumeComfortToast } from '../../utils/comfortToast';
 import { deferPresentation } from '../../utils/deferPresentation';
 import { openExternalUrl, openSystemSettings } from '../../utils/openExternalUrl';
+
+function guideStateChip(state: DailyGuideState): string | null {
+  if (state === 'MET') return 'On track';
+  if (state === 'EMPTY') return 'Still open';
+  return null;
+}
 
 const SHOT_DAY_FULL: Record<DayOfWeek, string> = {
   SUNDAY: 'Sunday',
@@ -339,42 +337,8 @@ export function HomeScreen(): React.ReactElement {
     }));
   };
 
-  // Protein
-  const proteinTarget = useMemo(() => {
-    if (db.profile.weight <= 0) return 0;
-    try {
-      return proteinTargetGrams(db.profile.weight, db.profile.weightUnit);
-    } catch {
-      return 0;
-    }
-  }, [db.profile.weight, db.profile.weightUnit]);
-
-  const proteinTodayG = useMemo(
-    () => totalProteinForDay(db.foods, today),
-    [db.foods, today],
-  );
-  const proteinPct = proteinProgress(proteinTodayG, proteinTarget);
-  const todayHasKcal = useMemo(() => dayHasLoggedCalories(db.foods, today), [db.foods, today]);
-  const caloriesToday = useMemo(
-    () => caloriesForDay(db.foods, today),
-    [db.foods, today],
-  );
-
-  // Water / Hydration
   const isMetric = db.profile.weightUnit === 'KG';
-  const targetWaterOz = useMemo(
-    () => waterTargetOz(db.profile.weight, db.profile.weightUnit),
-    [db.profile.weight, db.profile.weightUnit],
-  );
-  const targetWaterMl = useMemo(
-    () => waterTargetMl(db.profile.weight, db.profile.weightUnit),
-    [db.profile.weight, db.profile.weightUnit],
-  );
-  const waterToday = useMemo(
-    () => totalWaterForDay(db.waterEntries ?? [], today),
-    [db.waterEntries, today],
-  );
-  const waterPct = waterProgress(waterToday.oz, targetWaterOz);
+  const fuelStatus = useMemo(() => buildDailyFuelStatus(db, today), [db, today]);
 
   // Apple-trial-only: Pro unlocks via subscription (incl. Apple intro).
   // Free users get a single next-step card — no local Pro trial banners.
@@ -1025,13 +989,15 @@ export function HomeScreen(): React.ReactElement {
           </View>
         ) : null}
 
-        {/* ─── Fuel gauges + 1-tap adds ───────────────────────── */}
+        {/* ─── Today’s guides + 1-tap adds ────────────────────── */}
         <Card
           style={{ marginBottom: theme.spacing.md }}
-          accessibilityLabel={`Daily fuel. Protein: ${Math.round(proteinTodayG)} of ${proteinTarget} grams. Water: ${isMetric ? waterToday.ml.toLocaleString() : waterToday.oz} of ${isMetric ? targetWaterMl.toLocaleString() : targetWaterOz} ${isMetric ? 'ml' : 'oz'}.`}
+          accessibilityLabel={`Daily fuel guides. ${fuelStatus.headline} ${fuelStatus.visibleGuides
+            .map((g) => `${g.label}: ${g.valueLabel}, ${g.state === 'MET' ? 'on track' : g.state === 'EMPTY' ? 'still open' : 'in progress'}.`)
+            .join(' ')}`}
         >
           <Text style={[theme.typography.captionMedium, { color: theme.colors.primary, marginBottom: 4 }]}>
-            PROTEIN & WATER
+            TODAY'S GUIDES
           </Text>
           <Text
             style={[
@@ -1039,83 +1005,83 @@ export function HomeScreen(): React.ReactElement {
               { color: theme.colors.textMuted, marginBottom: 12, lineHeight: 18 },
             ]}
           >
-            {todayHasKcal
-              ? `Today · ${Math.round(caloriesToday).toLocaleString()} calories · ${Math.round(proteinTodayG)}g protein`
-              : db.profile.hasSeenFoodSnapHomeTip
-                ? `Today · ${Math.round(proteinTodayG)}g protein`
-                : `Today · ${Math.round(proteinTodayG)}g protein — Snap a meal on Fuel for calorie estimates`}
+            {fuelStatus.headline}
           </Text>
 
-          <Pressable
-            onPress={() => {
-              if (proteinTarget > 0) openFoodLog('PROTEIN');
-              else openWeightSheet();
-            }}
-            style={{ marginBottom: 14 }}
-            accessibilityRole="button"
-            accessibilityLabel={
-              proteinTarget > 0
-                ? `Protein today: ${Math.round(proteinTodayG)} of ${proteinTarget} grams.`
-                : 'Protein log. No target set yet. Tap to set weight.'
-            }
-          >
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-              <Text style={[theme.typography.bodyMedium, { color: theme.colors.text }]}>
-                Protein
-              </Text>
-              {proteinTarget > 0 ? (
-                <Text style={[theme.typography.captionMedium, { color: theme.colors.text }]}>
-                  {Math.round(proteinTodayG)} / {proteinTarget} g
-                </Text>
-              ) : (
-                <Text style={[theme.typography.caption, { color: theme.colors.primary }]}>
-                  Set target ›
-                </Text>
-              )}
-            </View>
-            {proteinTarget > 0 ? (
-              <View style={[styles.gaugeBar, { backgroundColor: theme.colors.surfaceMuted, marginTop: 6 }]}>
-                <View
-                  style={{
-                    width: `${Math.min(100, proteinPct * 100)}%`,
-                    height: '100%',
-                    backgroundColor: proteinPct >= 1 ? theme.colors.success : theme.colors.primary,
-                    borderRadius: 4,
-                  }}
-                />
-              </View>
-            ) : (
-              <Text style={[theme.typography.caption, { color: theme.colors.textMuted, marginTop: 2 }]}>
-                Add weight to calculate your daily target.
-              </Text>
-            )}
-          </Pressable>
-
-          <Pressable
-            onPress={() => openFoodLog('WATER')}
-            accessibilityRole="button"
-            accessibilityLabel={`Water today: ${isMetric ? waterToday.ml.toLocaleString() : waterToday.oz} of ${isMetric ? targetWaterMl.toLocaleString() : targetWaterOz} ${isMetric ? 'ml' : 'oz'}.`}
-          >
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-              <Text style={[theme.typography.bodyMedium, { color: theme.colors.text }]}>
-                Water
-              </Text>
-              <Text style={[theme.typography.captionMedium, { color: theme.colors.text }]}>
-                {isMetric ? waterToday.ml.toLocaleString() : waterToday.oz} / {isMetric ? targetWaterMl.toLocaleString() : targetWaterOz}{' '}
-                {isMetric ? 'ml' : 'oz'}
-              </Text>
-            </View>
-            <View style={[styles.gaugeBar, { backgroundColor: theme.colors.surfaceMuted, marginTop: 6 }]}>
-              <View
-                style={{
-                  width: `${Math.min(100, waterPct * 100)}%`,
-                  height: '100%',
-                  backgroundColor: waterPct >= 1 ? theme.colors.success : theme.colors.primary,
-                  borderRadius: 4,
+          {fuelStatus.visibleGuides.map((guide, index) => {
+            const chip = guideStateChip(guide.state);
+            const showBar = guide.state !== 'OFF';
+            const isLast = index === fuelStatus.visibleGuides.length - 1;
+            return (
+              <Pressable
+                key={guide.id}
+                onPress={() => {
+                  if (guide.id === 'PROTEIN' && guide.state === 'OFF') {
+                    openWeightSheet();
+                    return;
+                  }
+                  openFoodLog(guide.foodTab);
                 }}
-              />
-            </View>
-          </Pressable>
+                style={{ marginBottom: isLast ? 0 : 14 }}
+                accessibilityRole="button"
+                accessibilityLabel={`${guide.label}: ${guide.valueLabel}.${chip ? ` ${chip}.` : ''} Tap to log on Fuel.`}
+              >
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', flexShrink: 1, gap: 8 }}>
+                    <Text style={[theme.typography.bodyMedium, { color: theme.colors.text }]}>
+                      {guide.label}
+                    </Text>
+                    {chip ? (
+                      <Text
+                        style={[
+                          theme.typography.captionMedium,
+                          {
+                            color:
+                              guide.state === 'MET' ? theme.colors.success : theme.colors.textMuted,
+                          },
+                        ]}
+                      >
+                        {chip}
+                      </Text>
+                    ) : null}
+                  </View>
+                  <Text
+                    style={[
+                      guide.state === 'OFF' && guide.id === 'PROTEIN'
+                        ? theme.typography.caption
+                        : theme.typography.captionMedium,
+                      {
+                        color:
+                          guide.state === 'OFF' && guide.id === 'PROTEIN'
+                            ? theme.colors.primary
+                            : theme.colors.text,
+                        marginLeft: 8,
+                      },
+                    ]}
+                  >
+                    {guide.valueLabel}
+                  </Text>
+                </View>
+                {showBar ? (
+                  <View style={[styles.gaugeBar, { backgroundColor: theme.colors.surfaceMuted, marginTop: 6 }]}>
+                    <View
+                      style={{
+                        width: `${Math.min(100, Math.max(0, guide.progress) * 100)}%`,
+                        height: '100%',
+                        backgroundColor:
+                          guide.state === 'MET' ? theme.colors.success : theme.colors.primary,
+                        borderRadius: 4,
+                      }}
+                    />
+                  </View>
+                ) : guide.id === 'PROTEIN' ? (
+                  <Text style={[theme.typography.caption, { color: theme.colors.textMuted, marginTop: 2 }]}>
+                    Add weight to calculate your daily target.
+                  </Text>
+                ) : null}
+              </Pressable>
+            );
+          })}
 
           <View style={{ marginTop: 14 }}>
             <QuickLogMicroBar

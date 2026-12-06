@@ -9,6 +9,10 @@ import {
   calorieSeriesLastDays,
   calorieWeekOverWeek,
 } from '../../domain/foodCalories';
+import {
+  avgFiberOnLoggedDays,
+  fiberSeriesLastDays,
+} from '../../domain/foodFiber';
 import { generateMedicationCurve } from '../../domain/medicationLevel';
 import type { AppStackParamList } from '../../navigation/AppNavigator';
 import { Lock } from 'lucide-react-native';
@@ -41,6 +45,7 @@ const CHART_WIDTH = 320;
 const CHART_HEIGHT = 160;
 const PROTEIN_WINDOW_DAYS = 14;
 const CALORIE_WINDOW_DAYS = 14;
+const FIBER_WINDOW_DAYS = 14;
 const SYMPTOM_RECENT_N = 12;
 const SYMPTOM_AVG_WINDOW_DAYS = 28;
 
@@ -52,7 +57,8 @@ const SYMPTOM_AVG_WINDOW_DAYS = 28;
  *   Chart 2:  Symptom intensity trend (line, peak per check-in, last 12)
  *   Chart 3:  Protein vs target (bars, up to last 14 days, today in-progress)
  *   Chart 4:  Calories on logged days (bars, last 14; empty ≠ zero)
- *   Chart 5:  Injection sites used (horizontal bars, all-time counts)
+ *   Chart 5:  Fiber on logged days (bars, last 14; empty ≠ zero) — when any fiber exists
+ *   Chart 6:  Injection sites used (horizontal bars, all-time counts)
  */
 export function HistoryCharts({ db }: HistoryChartsProps): React.ReactElement {
   const theme = useTheme();
@@ -126,6 +132,36 @@ export function HistoryCharts({ db }: HistoryChartsProps): React.ReactElement {
     }
     if (calorieGoal != null && calorieGoal > 0) {
       parts.push(`Soft guide ${Math.round(calorieGoal).toLocaleString()} kcal.`);
+    }
+    return parts.join(' ') || null;
+  })();
+
+  // ─── Fiber (logged days only; same honesty as calories) ─
+  const fiberSeries = useMemo(
+    () => fiberSeriesLastDays(db.foods, today, FIBER_WINDOW_DAYS),
+    [db.foods, today],
+  );
+  const fiberAvg = useMemo(
+    () => avgFiberOnLoggedDays(db.foods, today, FIBER_WINDOW_DAYS),
+    [db.foods, today],
+  );
+  const fiberGoal = db.profile.dailyFiberGoalG ?? null;
+  const fiberLoggedCount = fiberSeries.filter((p) => p.hasFiber).length;
+  const fiberYMax = Math.max(
+    fiberGoal && fiberGoal > 0 ? fiberGoal : 0,
+    ...fiberSeries.map((p) => (p.hasFiber ? p.fiberGrams : 0)),
+    1,
+  );
+  const fiberTakeaway = (() => {
+    if (fiberLoggedCount === 0) return null;
+    const parts: string[] = [];
+    if (fiberAvg != null) {
+      parts.push(
+        `Avg ~${Math.round(fiberAvg)} g on ${fiberLoggedCount} logged day${fiberLoggedCount === 1 ? '' : 's'}.`,
+      );
+    }
+    if (fiberGoal != null && fiberGoal > 0) {
+      parts.push(`Soft guide ${Math.round(fiberGoal)} g.`);
     }
     return parts.join(' ') || null;
   })();
@@ -377,6 +413,57 @@ export function HistoryCharts({ db }: HistoryChartsProps): React.ReactElement {
           >
             Faded bars mean no calories logged that day — not a zero-calorie day. Protein still comes
             first on Fuel.
+          </Text>
+        )}
+      </ChartCard>
+
+      {/* ─── Chart: Fiber (logged days) ────────────────────── */}
+      <ChartCard
+        title={`Fiber — last ${FIBER_WINDOW_DAYS} days`}
+        takeaway={fiberTakeaway}
+        emptyMessage={
+          fiberLoggedCount === 0
+            ? 'Log fiber from Food Snap or enter grams on Fuel to see your trend. Empty days stay blank — not zero.'
+            : null
+        }
+        theme={theme}
+      >
+        {fiberLoggedCount > 0 && (
+          <BarChart
+            values={fiberSeries.map((p) => (p.hasFiber ? p.fiberGrams : 0))}
+            width={CHART_WIDTH}
+            height={CHART_HEIGHT}
+            ymin={0}
+            ymax={fiberYMax}
+            barColors={fiberSeries.map((p) => {
+              if (!p.hasFiber) return theme.colors.surfaceMuted;
+              if (p.isToday) return theme.colors.primary;
+              return theme.colors.primary + '88';
+            })}
+            baselineColor={theme.colors.border}
+            textColor={theme.colors.textMuted}
+            highlightFractions={
+              fiberGoal != null && fiberGoal > 0
+                ? [Math.min(1, fiberGoal / fiberYMax)]
+                : []
+            }
+            highlightColor={theme.colors.primary}
+            highlightLabel={
+              fiberGoal != null && fiberGoal > 0 ? String(Math.round(fiberGoal)) : undefined
+            }
+            yMaxLabel={String(Math.round(fiberYMax))}
+            yMinLabel="0"
+          />
+        )}
+        {fiberLoggedCount > 0 && (
+          <Text
+            style={[
+              theme.typography.caption,
+              { color: theme.colors.textMuted, marginTop: 8, textAlign: 'center', lineHeight: 16 },
+            ]}
+          >
+            Faded bars mean no fiber logged that day — not a zero-fiber day. Set an optional goal in
+            Settings.
           </Text>
         )}
       </ChartCard>

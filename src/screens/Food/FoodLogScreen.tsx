@@ -5,7 +5,7 @@ import { useNavigation, useRoute } from '@react-navigation/native';
 import Constants from 'expo-constants';
 import * as Haptics from 'expo-haptics';
 import * as ImagePicker from 'expo-image-picker';
-import { Camera } from 'lucide-react-native';
+import { Camera, Trash2 } from 'lucide-react-native';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActionSheetIOS,
@@ -39,6 +39,13 @@ import {
   caloriesForDay,
   dayHasLoggedCalories,
 } from '../../domain/foodCalories';
+import {
+  buildFiberOnlyEntry,
+  dayHasLoggedFiber,
+  fiberForDay,
+  fiberGoalProgress,
+  fiberSeriesLastDays,
+} from '../../domain/foodFiber';
 import {
   buildCustomEntry,
   buildPresetEntry,
@@ -156,11 +163,26 @@ export function FoodLogScreen(): React.ReactElement {
     () => (todayHasKcal ? calorieGoalProgress(todayKcal, calorieGoal) : calorieGoalProgress(0, calorieGoal)),
     [todayHasKcal, todayKcal, calorieGoal],
   );
+  const todayFiberG = useMemo(() => fiberForDay(db.foods, now), [db.foods, now]);
+  const todayHasFiber = useMemo(() => dayHasLoggedFiber(db.foods, now), [db.foods, now]);
+  const fiberGoal = db.profile.dailyFiberGoalG ?? null;
+  const fiberProgress = useMemo(
+    () =>
+      todayHasFiber
+        ? fiberGoalProgress(todayFiberG, fiberGoal)
+        : fiberGoalProgress(0, fiberGoal),
+    [todayHasFiber, todayFiberG, fiberGoal],
+  );
   const weekSeries = useMemo(() => calorieSeriesLastDays(db.foods, now, 7), [db.foods, now]);
   const weekAvg = useMemo(() => avgCaloriesOnLoggedDays(db.foods, now, 7), [db.foods, now]);
   const weekAvgLabel =
     weekAvg != null ? `Avg ${Math.round(weekAvg)} on logged days` : null;
   const hasAnyWeekKcal = weekSeries.some((p) => p.hasKcal);
+  const hasAnyRecentFiber = useMemo(
+    () => fiberSeriesLastDays(db.foods, now, 14).some((p) => p.hasFiber),
+    [db.foods, now],
+  );
+  const showFuelChartsLink = hasAnyWeekKcal || hasAnyRecentFiber;
 
   const openFoodSnap = (): void => {
     if (
@@ -275,7 +297,7 @@ export function FoodLogScreen(): React.ReactElement {
         },
       );
     } else {
-      Alert.alert('Food Snap', 'Estimate calories from a meal photo', [
+      Alert.alert('Food Snap', 'Estimate calories and macros (including fiber) from a meal photo', [
         { text: 'Cancel', style: 'cancel', onPress: () => setChooserOpen(false) },
         { text: 'Take photo', onPress: () => void pick(true) },
         { text: 'Choose from library', onPress: () => void pick(false) },
@@ -479,6 +501,9 @@ export function FoodLogScreen(): React.ReactElement {
   const [customProteinOpen, setCustomProteinOpen] = useState(false);
   const [customProteinName, setCustomProteinName] = useState('');
   const [customProteinGrams, setCustomProteinGrams] = useState('');
+  const [customProteinFiber, setCustomProteinFiber] = useState('');
+  const [fiberLogOpen, setFiberLogOpen] = useState(false);
+  const [fiberLogGrams, setFiberLogGrams] = useState('');
 
   const proteinTarget = useMemo(() => {
     if (db.profile.weight <= 0) return 0;
@@ -535,24 +560,53 @@ export function FoodLogScreen(): React.ReactElement {
       );
       return;
     }
+    const fiberRaw = customProteinFiber.trim();
+    let fiberGrams: number | null = null;
+    if (fiberRaw.length > 0) {
+      const f = parseLocaleNumber(fiberRaw);
+      if (!Number.isFinite(f) || f < 0) {
+        Alert.alert('Fiber grams', 'Enter a valid fiber amount (0 or more), or leave it blank.');
+        return;
+      }
+      fiberGrams = f;
+    }
     try {
-      const entry = buildCustomEntry(customProteinName, grams, new Date());
+      const entry = buildCustomEntry(customProteinName, grams, new Date(), { fiberGrams });
       updateDb((prev) => ({ ...prev, foods: [entry, ...prev.foods] }));
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
       setCustomProteinOpen(false);
       setCustomProteinName('');
       setCustomProteinGrams('');
+      setCustomProteinFiber('');
       setJustLogged('PROTEIN');
     } catch {
       Alert.alert('Protein grams needed', 'Enter a positive protein gram count.');
     }
   };
 
+  const onSaveFiberOnly = (): void => {
+    const grams = parseLocaleNumber(fiberLogGrams);
+    if (!Number.isFinite(grams) || grams <= 0) {
+      Alert.alert('Fiber grams needed', 'Enter a positive fiber amount in grams.');
+      return;
+    }
+    try {
+      const entry = buildFiberOnlyEntry(grams, new Date());
+      updateDb((prev) => ({ ...prev, foods: [entry, ...prev.foods] }));
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+      setFiberLogOpen(false);
+      setFiberLogGrams('');
+      queueComfortToast('Fiber logged');
+    } catch {
+      Alert.alert('Fiber grams needed', 'Enter a positive fiber amount in grams.');
+    }
+  };
+
   const removeFoodEntry = (entry: FoodEntry): void => {
-    Alert.alert('Remove entry?', `${entry.name} (+${entry.proteinGrams} g)`, [
+    Alert.alert('Delete entry?', `${entry.name} (+${entry.proteinGrams} g)`, [
       { text: 'Cancel', style: 'cancel' },
       {
-        text: 'Remove',
+        text: 'Delete',
         style: 'destructive',
         onPress: () => {
           updateDb((prev) => ({ ...prev, foods: prev.foods.filter((f) => f.id !== entry.id) }));
@@ -671,14 +725,14 @@ export function FoodLogScreen(): React.ReactElement {
                 { color: theme.colors.textMuted, marginTop: 4 },
               ]}
             >
-              Protein first. Calories stay in view when you log them.
+              Protein first. Calories and fiber stay in view when you log them.
             </Text>
           </View>
           <Pressable
             onPress={openFoodSnap}
             accessibilityRole="button"
             accessibilityLabel="Snap a meal photo"
-            accessibilityHint="Estimates calories and macros from a meal photo"
+            accessibilityHint="Estimates calories and macros, including fiber, from a meal photo"
             hitSlop={8}
             style={({ pressed }) => [
               styles.snapBtn,
@@ -700,11 +754,13 @@ export function FoodLogScreen(): React.ReactElement {
             { color: theme.colors.textMuted, marginTop: 10, marginBottom: 16 },
           ]}
         >
-          Today ·{' '}
-          {todayHasKcal
-            ? `${Math.round(todayKcal).toLocaleString()} calories · `
-            : 'No calories logged · '}
-          {Math.round(totalProteinForDay(db.foods, now))} g protein
+          {[
+            `${Math.round(totalProteinForDay(db.foods, now))} g protein`,
+            todayHasKcal ? `${Math.round(todayKcal).toLocaleString()} kcal` : null,
+            todayHasFiber ? `${Math.round(todayFiberG)} g fiber` : null,
+          ]
+            .filter(Boolean)
+            .join(' · ')}
         </Text>
 
         {/* ─── Segmented Switcher (Comfortable Position) ── */}
@@ -914,8 +970,8 @@ export function FoodLogScreen(): React.ReactElement {
                   key={e.id}
                   onPress={() => removeFoodEntry(e)}
                   accessibilityRole="button"
-                  accessibilityLabel={`${e.name}, ${e.proteinGrams} grams of protein${e.calories != null && Number.isFinite(e.calories) ? `, ${Math.round(e.calories)} calories` : ''}, logged at ${timeOf(e.loggedAt)}`}
-                  accessibilityHint="Tap to remove this entry"
+                  accessibilityLabel={`${e.name}${e.proteinGrams > 0 ? `, ${e.proteinGrams} grams of protein` : ''}${e.fiberGrams != null && Number.isFinite(e.fiberGrams) ? `, ${Math.round(e.fiberGrams)} grams of fiber` : ''}${e.calories != null && Number.isFinite(e.calories) ? `, ${Math.round(e.calories)} calories` : ''}, logged at ${timeOf(e.loggedAt)}`}
+                  accessibilityHint="Tap to delete this entry"
                   style={({ pressed }) => [
                     styles.entryRow,
                     {
@@ -948,20 +1004,27 @@ export function FoodLogScreen(): React.ReactElement {
                     </View>
                     <Text style={[theme.typography.caption, { color: theme.colors.textMuted, marginTop: 2 }]}>
                       {timeOf(e.loggedAt)}
+                      {e.proteinGrams > 0 ? ` · ${e.proteinGrams}g protein` : ''}
+                      {e.fiberGrams != null && Number.isFinite(e.fiberGrams)
+                        ? ` · ${Math.round(e.fiberGrams)}g fiber`
+                        : ''}
                       {e.calories != null && Number.isFinite(e.calories)
                         ? ` · ${Math.round(e.calories)} kcal`
                         : ''}
                       {e.source !== 'SNAP' && !e.preset ? ' · custom' : ''}
                     </Text>
                   </View>
-                  <Text style={[theme.typography.captionMedium, { color: theme.colors.danger }]}>
-                    Remove
-                  </Text>
+                  <Trash2
+                    size={18}
+                    color={theme.colors.danger}
+                    accessibilityElementsHidden
+                    importantForAccessibility="no"
+                  />
                 </Pressable>
               ))
             )}
 
-            {/* ─── Calories below logging (secondary) ───────── */}
+            {/* ─── Optional calories + fiber (one card) ───── */}
             <View
               style={[
                 styles.calorieCard,
@@ -973,109 +1036,131 @@ export function FoodLogScreen(): React.ReactElement {
                 },
               ]}
             >
-              <View style={styles.calorieTop}>
-                <View style={{ flex: 1 }}>
-                  <Text style={[theme.typography.captionMedium, { color: theme.colors.primary }]}>
-                    CALORIES LOGGED
-                  </Text>
-                  <Text style={[theme.typography.heading, { color: theme.colors.text, marginTop: 4 }]}>
-                    {todayHasKcal ? Math.round(todayKcal).toLocaleString() : '—'}
-                    <Text style={[theme.typography.caption, { color: theme.colors.textMuted }]}>
-                      {' '}
-                      calories
-                    </Text>
-                  </Text>
-                </View>
-                {calorieProgress && calorieGoal ? (
-                  <Pressable
-                    onPress={() => navigation.navigate('Settings')}
-                    accessibilityRole="button"
-                    accessibilityLabel="Edit daily calorie goal in Settings"
-                    hitSlop={8}
-                  >
-                    <Text
-                      style={[
-                        theme.typography.caption,
-                        { color: theme.colors.textMuted, textAlign: 'right', lineHeight: 16 },
-                      ]}
-                    >
-                      Goal {Math.round(calorieGoal).toLocaleString()} ›
-                      {'\n'}
-                      {!todayHasKcal
-                        ? 'Guide set'
-                        : (calorieProgress.remaining ?? 0) === 0
-                          ? 'At your guide so far'
-                          : `${(calorieProgress.remaining ?? 0).toLocaleString()} left vs meals logged`}
-                    </Text>
-                  </Pressable>
-                ) : (
-                  <Pressable
-                    onPress={() => navigation.navigate('Settings')}
-                    accessibilityRole="button"
-                    accessibilityLabel="Set optional calorie goal in Settings"
-                    hitSlop={8}
-                  >
-                    <Text
-                      style={[
-                        theme.typography.caption,
-                        {
-                          color: theme.colors.primary,
-                          textAlign: 'right',
-                          maxWidth: 130,
-                          lineHeight: 16,
-                        },
-                      ]}
-                    >
-                      Optional goal in Settings ›
-                    </Text>
-                  </Pressable>
-                )}
-              </View>
-              {calorieGoal && calorieProgress ? (
-                <View
-                  style={[styles.bar, { backgroundColor: theme.colors.surfaceMuted, marginTop: 10 }]}
-                >
-                  <View
-                    style={{
-                      width: `${todayHasKcal ? calorieProgress.progress * 100 : 0}%`,
-                      height: '100%',
-                      backgroundColor: theme.colors.primary + 'CC',
-                      borderRadius: 4,
-                    }}
-                  />
-                </View>
-              ) : null}
+              <Text style={[theme.typography.captionMedium, { color: theme.colors.primary }]}>
+                OPTIONAL GUIDES
+              </Text>
               <Text
                 style={[
                   theme.typography.caption,
-                  { color: theme.colors.textMuted, marginTop: 8, lineHeight: 16 },
+                  { color: theme.colors.textMuted, marginTop: 4, marginBottom: 12, lineHeight: 16 },
                 ]}
               >
-                {todayHasKcal
-                  ? 'From Food Snap meals (edit calories before you save). Protein still comes first.'
-                  : 'Snap a meal photo on Fuel to estimate calories. Empty days stay blank — not zero.'}
+                Soft targets from Settings. Empty days stay blank — not zero.
               </Text>
+
+              <Pressable
+                onPress={() => navigation.navigate('Settings')}
+                accessibilityRole="button"
+                accessibilityLabel={
+                  calorieGoal
+                    ? `Calories today ${todayHasKcal ? Math.round(todayKcal) : 'none'}. Guide ${Math.round(calorieGoal)}.`
+                    : 'Set optional calorie goal in Settings'
+                }
+              >
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
+                  <Text style={[theme.typography.bodyMedium, { color: theme.colors.text }]}>
+                    Calories
+                  </Text>
+                  <Text style={[theme.typography.captionMedium, { color: theme.colors.text }]}>
+                    {todayHasKcal ? Math.round(todayKcal).toLocaleString() : '—'}
+                    {calorieGoal ? ` / ${Math.round(calorieGoal).toLocaleString()}` : ''}
+                    {calorieGoal ? '' : ' · set ›'}
+                  </Text>
+                </View>
+                {calorieGoal && calorieProgress ? (
+                  <View
+                    style={[styles.bar, { backgroundColor: theme.colors.surfaceMuted, marginTop: 6 }]}
+                  >
+                    <View
+                      style={{
+                        width: `${todayHasKcal ? calorieProgress.progress * 100 : 0}%`,
+                        height: '100%',
+                        backgroundColor: theme.colors.primary + 'CC',
+                        borderRadius: 4,
+                      }}
+                    />
+                  </View>
+                ) : null}
+              </Pressable>
+
+              <View
+                style={{
+                  height: StyleSheet.hairlineWidth,
+                  backgroundColor: theme.colors.border,
+                  marginVertical: 14,
+                }}
+              />
+
+              <Pressable
+                onPress={() => navigation.navigate('Settings')}
+                accessibilityRole="button"
+                accessibilityLabel={
+                  fiberGoal
+                    ? `Fiber today ${todayHasFiber ? Math.round(todayFiberG) : 'none'} grams. Guide ${Math.round(fiberGoal)} grams.`
+                    : 'Set optional fiber goal in Settings'
+                }
+              >
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
+                  <Text style={[theme.typography.bodyMedium, { color: theme.colors.text }]}>
+                    Fiber
+                  </Text>
+                  <Text style={[theme.typography.captionMedium, { color: theme.colors.text }]}>
+                    {todayHasFiber ? `${Math.round(todayFiberG)} g` : '—'}
+                    {fiberGoal ? ` / ${Math.round(fiberGoal)} g` : ''}
+                    {fiberGoal ? '' : ' · set ›'}
+                  </Text>
+                </View>
+                {fiberGoal && fiberProgress ? (
+                  <View
+                    style={[styles.bar, { backgroundColor: theme.colors.surfaceMuted, marginTop: 6 }]}
+                  >
+                    <View
+                      style={{
+                        width: `${todayHasFiber ? fiberProgress.progress * 100 : 0}%`,
+                        height: '100%',
+                        backgroundColor: theme.colors.primary + 'CC',
+                        borderRadius: 4,
+                      }}
+                    />
+                  </View>
+                ) : null}
+              </Pressable>
+
+              <Button
+                label="Log fiber"
+                variant="secondary"
+                fullWidth
+                size="md"
+                haptic={false}
+                onPress={() => {
+                  setFiberLogGrams('');
+                  setFiberLogOpen(true);
+                }}
+                style={{ marginTop: 14 }}
+              />
             </View>
 
             {hasAnyWeekKcal ? (
-              <>
-                <CalorieWeekBars
-                  series={weekSeries}
-                  goalKcal={calorieGoal}
-                  avgLabel={weekAvgLabel}
-                />
-                <Pressable
-                  onPress={() => stackNav.navigate('History', { initialMode: 'charts' })}
-                  accessibilityRole="button"
-                  accessibilityLabel="Open History charts for a longer calorie view"
-                  hitSlop={8}
-                  style={({ pressed }) => [{ marginTop: 10, opacity: pressed ? 0.7 : 1 }]}
-                >
-                  <Text style={[theme.typography.captionMedium, { color: theme.colors.primary }]}>
-                    See 14-day calorie chart ›
-                  </Text>
-                </Pressable>
-              </>
+              <CalorieWeekBars
+                series={weekSeries}
+                goalKcal={calorieGoal}
+                avgLabel={weekAvgLabel}
+              />
+            ) : null}
+            {showFuelChartsLink ? (
+              <Pressable
+                onPress={() => stackNav.navigate('History', { initialMode: 'charts' })}
+                accessibilityRole="button"
+                accessibilityLabel="Open History charts for calorie and fiber trends"
+                hitSlop={8}
+                style={({ pressed }) => [
+                  { marginTop: hasAnyWeekKcal ? 10 : 14, opacity: pressed ? 0.7 : 1 },
+                ]}
+              >
+                <Text style={[theme.typography.captionMedium, { color: theme.colors.primary }]}>
+                  See 14-day calorie & fiber charts ›
+                </Text>
+              </Pressable>
             ) : null}
           </>
         ) : (
@@ -1548,7 +1633,7 @@ export function FoodLogScreen(): React.ReactElement {
             <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" bounces={false}>
             <Text style={[theme.typography.heading, { color: theme.colors.text }]}>Custom protein entry</Text>
             <Text style={[theme.typography.caption, { color: theme.colors.textMuted, marginTop: 4 }]}>
-              Name is optional. Protein grams are required for tracking.
+              Name is optional. Protein grams are required. Fiber grams are optional.
             </Text>
             <TextInput
               value={customProteinName}
@@ -1594,6 +1679,24 @@ export function FoodLogScreen(): React.ReactElement {
               message="Protein grams required — used for today’s Fuel total and doctor-report trends."
               style={{ marginBottom: 12 }}
             />
+            <TextInput
+              value={customProteinFiber}
+              onChangeText={setCustomProteinFiber}
+              placeholder="fiber grams (optional)"
+              placeholderTextColor={theme.colors.textMuted}
+              keyboardType="decimal-pad"
+              accessibilityLabel="Fiber in grams, optional"
+              {...padKeyboardProps()}
+              style={[
+                styles.modalInput,
+                theme.typography.body,
+                {
+                  color: theme.colors.text,
+                  borderColor: theme.colors.border,
+                  borderRadius: theme.radii.md,
+                },
+              ]}
+            />
             <Button
               label="Save"
               fullWidth
@@ -1611,10 +1714,93 @@ export function FoodLogScreen(): React.ReactElement {
               onPress={() => {
                 Keyboard.dismiss();
                 setCustomProteinOpen(false);
+                setCustomProteinFiber('');
               }}
               style={{ marginTop: 8 }}
             />
             </ScrollView>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
+
+      {/* ─── Manual fiber-only log ─────────────────────── */}
+      <Modal
+        animationType="slide"
+        transparent
+        visible={fiberLogOpen}
+        onRequestClose={() => setFiberLogOpen(false)}
+      >
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          style={styles.modalRoot}
+        >
+          <Pressable
+            style={styles.modalBackdrop}
+            onPress={() => {
+              Keyboard.dismiss();
+              setFiberLogOpen(false);
+            }}
+            accessibilityRole="button"
+            accessibilityLabel="Dismiss fiber log sheet"
+          />
+          <View
+            style={[
+              styles.modalCard,
+              {
+                backgroundColor: theme.colors.surface,
+                borderTopLeftRadius: theme.radii.xl,
+                borderTopRightRadius: theme.radii.xl,
+                paddingBottom: sheetBottomPad,
+              },
+            ]}
+          >
+            <Text style={[theme.typography.heading, { color: theme.colors.text }]}>
+              Log fiber
+            </Text>
+            <Text style={[theme.typography.caption, { color: theme.colors.textMuted, marginTop: 4, lineHeight: 18 }]}>
+              Enter grams from a supplement label or meal you already know. Not medical advice.
+            </Text>
+            <TextInput
+              value={fiberLogGrams}
+              onChangeText={setFiberLogGrams}
+              placeholder="fiber grams"
+              placeholderTextColor={theme.colors.textMuted}
+              keyboardType="decimal-pad"
+              accessibilityLabel="Fiber in grams"
+              {...padKeyboardProps()}
+              style={[
+                styles.modalInput,
+                theme.typography.body,
+                {
+                  color: theme.colors.text,
+                  borderColor: theme.colors.border,
+                  borderRadius: theme.radii.md,
+                  marginTop: 16,
+                },
+              ]}
+            />
+            <Button
+              label="Save"
+              fullWidth
+              size="lg"
+              onPress={() => {
+                Keyboard.dismiss();
+                onSaveFiberOnly();
+              }}
+              style={{ marginTop: 8 }}
+            />
+            <Button
+              label="Cancel"
+              variant="ghost"
+              fullWidth
+              haptic={false}
+              onPress={() => {
+                Keyboard.dismiss();
+                setFiberLogOpen(false);
+                setFiberLogGrams('');
+              }}
+              style={{ marginTop: 8 }}
+            />
           </View>
         </KeyboardAvoidingView>
       </Modal>

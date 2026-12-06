@@ -2,7 +2,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react-native';
 import React, { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useTheme } from '../../theme/ThemeProvider';
-import { dayGroupCalories } from './foodTimelineCopy';
+import { dayGroupFuelLabel } from './foodTimelineCopy';
 import { TimelineRow } from './TimelineRow';
 import {
   buildTimeline,
@@ -52,7 +52,7 @@ export function HistoryCalendar({ db, onDeleteEntry }: HistoryCalendarProps): Re
 
   const selectedKey = dayKey(selected);
   const selectedEntries = buckets.get(selectedKey) ?? [];
-  const selectedDayKcal = dayGroupCalories(selectedEntries);
+  const selectedDayFuel = dayGroupFuelLabel(selectedEntries);
 
   return (
     <View>
@@ -105,7 +105,7 @@ export function HistoryCalendar({ db, onDeleteEntry }: HistoryCalendarProps): Re
           const isSelected = cellKey === selectedKey;
           const dayEntries = buckets.get(cellKey) ?? [];
           const dotKinds = uniqueKinds(dayEntries);
-          const cellKcal = dayGroupCalories(dayEntries);
+          const cellFuel = dayGroupFuelLabel(dayEntries);
 
           return (
             <Pressable
@@ -114,7 +114,7 @@ export function HistoryCalendar({ db, onDeleteEntry }: HistoryCalendarProps): Re
               accessibilityRole="button"
               accessibilityLabel={`${cell.toLocaleDateString([], { month: 'long', day: 'numeric' })}${
                 dayEntries.length > 0 ? `, ${dayEntries.length} entries` : ', no entries'
-              }${cellKcal != null ? `, ${Math.round(cellKcal)} calories logged` : ''}`}
+              }${cellFuel != null ? `, ${cellFuel}` : ''}`}
               style={({ pressed }) => [
                 styles.cell,
                 {
@@ -185,21 +185,21 @@ export function HistoryCalendar({ db, onDeleteEntry }: HistoryCalendarProps): Re
             {
               color: theme.colors.textMuted,
               letterSpacing: 0.5,
-              marginBottom: selectedDayKcal != null ? 4 : theme.spacing.md,
+              marginBottom: selectedDayFuel != null ? 4 : theme.spacing.md,
             },
           ]}
         >
           {friendlyDateLabel(selected).toUpperCase()}
           {selectedEntries.length > 0 ? ` · ${selectedEntries.length} ENTRIES` : ''}
         </Text>
-        {selectedDayKcal != null ? (
+        {selectedDayFuel != null ? (
           <Text
             style={[
               theme.typography.caption,
               { color: theme.colors.textMuted, marginBottom: theme.spacing.md },
             ]}
           >
-            {Math.round(selectedDayKcal).toLocaleString()} kcal logged
+            {selectedDayFuel}
           </Text>
         ) : null}
 

@@ -127,6 +127,8 @@ describe('buildDoctorReport', () => {
     expect(report.proteinTrend.targetG).toBe(140);
     expect(report.calorieTrend.loggedDays).toBe(0);
     expect(report.calorieTrend.avgOnLoggedDays).toBeNull();
+    expect(report.fiberTrend.loggedDays).toBe(0);
+    expect(report.fiberTrend.avgOnLoggedDays).toBeNull();
     expect(report.refillHistory).toHaveLength(1);
     expect(report.notesForDoctor).toBe('Ask about nausea and dose increase.');
   });
@@ -171,6 +173,46 @@ describe('buildDoctorReport', () => {
     expect(report.calorieTrend.goalKcal).toBe(1800);
   });
 
+  it('averages fiber only on logged-fiber days', () => {
+    const report = buildDoctorReport(
+      db({
+        profile: {
+          ...EMPTY_DB.profile,
+          dailyFiberGoalG: 25,
+        },
+        foods: [
+          {
+            id: 'f1',
+            loggedAt: '2026-06-18T12:00:00Z',
+            name: 'Oats',
+            proteinGrams: 10,
+            fiberGrams: 10,
+            preset: false,
+          },
+          {
+            id: 'f2',
+            loggedAt: '2026-06-19T12:00:00Z',
+            name: 'Beans',
+            proteinGrams: 20,
+            fiberGrams: 20,
+            preset: false,
+          },
+          {
+            id: 'f3',
+            loggedAt: '2026-06-20T08:00:00Z',
+            name: 'Protein only',
+            proteinGrams: 30,
+            preset: true,
+          },
+        ],
+      }),
+      new Date('2026-06-20T09:00:00Z'),
+    );
+    expect(report.fiberTrend.loggedDays).toBe(2);
+    expect(report.fiberTrend.avgOnLoggedDays).toBe(15);
+    expect(report.fiberTrend.goalG).toBe(25);
+  });
+
   it('handles missing optional data gracefully', () => {
     const report = buildDoctorReport(db(), new Date('2026-06-20T09:00:00Z'));
     expect(report.currentMedication.doseLabel).toBe('');
@@ -182,6 +224,8 @@ describe('buildDoctorReport', () => {
     expect(report.proteinTrend.targetG).toBeNull();
     expect(report.calorieTrend.loggedDays).toBe(0);
     expect(report.calorieTrend.avgOnLoggedDays).toBeNull();
+    expect(report.fiberTrend.loggedDays).toBe(0);
+    expect(report.fiberTrend.avgOnLoggedDays).toBeNull();
     expect(report.refillHistory).toEqual([]);
     expect(report.notesForDoctor).toBe('');
   });
@@ -228,6 +272,7 @@ describe('buildDoctorReportText', () => {
     expect(text).toContain('Weight trend');
     expect(text).toContain('Protein trend');
     expect(text).toContain('Calories (logged days only)');
+    expect(text).toContain('Fiber (logged days only)');
     expect(text).toContain('Refill history');
     expect(text).toContain('Notes for doctor visit');
     expect(text).toContain('Should I increase dose next month?');
@@ -243,6 +288,7 @@ describe('buildDoctorReportText', () => {
     expect(text).toContain('No injections logged in this report window.');
     expect(text).toContain('No weight history logged yet.');
     expect(text).toContain('No meals with calorie estimates in this window yet.');
+    expect(text).toContain('No fiber logged in this window yet.');
     expect(text).toContain('No refill events logged in this report window.');
     expect(text).toContain('No notes entered.');
   });

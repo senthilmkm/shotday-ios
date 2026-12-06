@@ -60,7 +60,8 @@ describe('pro gating contract', () => {
   it('paywall bullets stay short and include Food Snap + Pro insights', () => {
     expect(PRO_PAYWALL_BULLETS).toHaveLength(5);
     expect(PRO_PAYWALL_BULLETS.join(' ').toLowerCase()).toMatch(/food snap/);
-    expect(PRO_PAYWALL_BULLETS.join(' ').toLowerCase()).toMatch(/pdf|calorie/);
+    expect(PRO_PAYWALL_BULLETS.join(' ').toLowerCase()).toMatch(/pdf/);
+    expect(PRO_PAYWALL_BULLETS.join(' ').toLowerCase()).toMatch(/calorie|fiber/);
     expect(PRO_PAYWALL_BULLETS.join(' ').toLowerCase()).toMatch(/weekly progress|medication/);
   });
 });

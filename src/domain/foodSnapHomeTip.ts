@@ -13,6 +13,6 @@ export function shouldShowFoodSnapHomeTip(db: ShotdayDb): boolean {
 export const FOOD_SNAP_HOME_TIP = {
   badge: 'NEW',
   headline: 'Food Snap',
-  detail: 'Estimate calories from a meal photo on Fuel. Protein stays first.',
+  detail: 'Estimate calories and macros (incl. fiber) from a meal photo on Fuel. Protein stays first.',
   cta: 'Try on Fuel ›',
 } as const;

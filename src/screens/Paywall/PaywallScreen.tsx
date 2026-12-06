@@ -227,7 +227,7 @@ export function PaywallScreen(): React.ReactElement {
     ? 'Thanks for supporting private, ad-free logging.'
     : fromOnboarding
       ? 'Logging stays free. Try Pro free for 7 days — or skip and log your first shot.'
-      : `Logging stays free. Pro adds weekly tips, a doctor PDF, calorie trends, and unlimited Food Snap — ${APPLE_TRIAL_LABEL}, then ${PRO_PRICE_SUMMARY}.`;
+      : `Logging stays free. Pro adds weekly tips, a doctor PDF, calorie & fiber trends, and unlimited Food Snap — ${APPLE_TRIAL_LABEL}, then ${PRO_PRICE_SUMMARY}.`;
 
   const purchaseLabel = purchasing
     ? 'Processing…'

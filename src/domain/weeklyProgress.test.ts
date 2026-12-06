@@ -189,6 +189,56 @@ describe('summarizeWeeklyProgress', () => {
     expect(out.previousWindow.start.getHours()).toBe(0);
     expect(out.previousWindow.start.getMinutes()).toBe(0);
   });
+
+  it('summarizes fiber guide hits on completed cycle days', () => {
+    const out = summarizeWeeklyProgress(
+      db({
+        profile: {
+          ...EMPTY_DB.profile,
+          shotDay: 'MONDAY',
+          weight: 200,
+          weightUnit: 'LB',
+          dailyFiberGoalG: 25,
+        },
+        injections: [
+          { id: 'i1', takenAt: '2026-06-15T09:00:00', zone: 'BELLY_UL', doseMg: 0.5 },
+        ],
+        foods: [
+          {
+            id: 'mon',
+            loggedAt: '2026-06-16T12:00:00',
+            name: 'Oats',
+            proteinGrams: 10,
+            fiberGrams: 30,
+            preset: false,
+          },
+          {
+            id: 'tue',
+            loggedAt: '2026-06-17T12:00:00',
+            name: 'Salad',
+            proteinGrams: 15,
+            fiberGrams: 12,
+            preset: false,
+          },
+          {
+            id: 'today',
+            loggedAt: '2026-06-19T12:00:00',
+            name: 'Beans',
+            proteinGrams: 20,
+            fiberGrams: 28,
+            preset: false,
+          },
+        ],
+      }),
+      new Date('2026-06-19T12:00:00'),
+    );
+
+    expect(out.fiber.status).toBe('READY');
+    expect(out.fiber.goalG).toBe(25);
+    expect(out.fiber.loggedDays).toBe(2);
+    expect(out.fiber.hits).toBe(1);
+    expect(out.fiber.avgG).toBe(21);
+  });
 });
 
 function localDate(d: Date): string {

@@ -298,6 +298,14 @@ export function DoctorReportScreen(): React.ReactElement {
                 : `Avg ~${Math.round(report.calorieTrend.avgOnLoggedDays)} cal on ${report.calorieTrend.loggedDays} of last ${report.calorieTrend.windowDays} days`
             }
           />
+          <PreviewRow
+            label="Fiber"
+            value={
+              report.fiberTrend.avgOnLoggedDays == null || report.fiberTrend.loggedDays === 0
+                ? 'No fiber logs yet'
+                : `Avg ~${Math.round(report.fiberTrend.avgOnLoggedDays)} g on ${report.fiberTrend.loggedDays} of last ${report.fiberTrend.windowDays} days`
+            }
+          />
           <PreviewRow label="Refills" value={`${report.refillHistory.length} event${report.refillHistory.length === 1 ? '' : 's'}`} last />
         </Card>
 

@@ -13,6 +13,7 @@ type Props = {
 /**
  * Compact 7-day calorie bars for Fuel.
  * Empty days stay visually empty — never painted as zero intake.
+ * Bar track and weekday labels are separated so bars never overlap text.
  */
 export function CalorieWeekBars({
   series,
@@ -48,35 +49,40 @@ export function CalorieWeekBars({
           LAST {series.length} DAYS
         </Text>
         {avgLabel ? (
-          <Text style={[theme.typography.caption, { color: theme.colors.textMuted }]}>
+          <Text
+            style={[theme.typography.caption, { color: theme.colors.textMuted, flexShrink: 1, textAlign: 'right' }]}
+            numberOfLines={1}
+          >
             {avgLabel}
           </Text>
         ) : null}
       </View>
-      <View style={styles.bars}>
+      <View style={styles.barsRow}>
         {series.map((p) => {
           const pct = p.hasKcal ? Math.max(0.08, Math.min(1, p.calories / maxForScale)) : 0.06;
           return (
             <View key={p.day.toISOString()} style={styles.col}>
-              <View
-                style={[
-                  styles.bar,
-                  {
-                    height: `${pct * 100}%`,
-                    backgroundColor: !p.hasKcal
-                      ? theme.colors.surfaceMuted
-                      : p.isToday
-                        ? theme.colors.primary
-                        : theme.colors.primary + '55',
-                  },
-                ]}
-              />
+              <View style={styles.barTrack}>
+                <View
+                  style={[
+                    styles.bar,
+                    {
+                      height: `${pct * 100}%`,
+                      backgroundColor: !p.hasKcal
+                        ? theme.colors.surfaceMuted
+                        : p.isToday
+                          ? theme.colors.primary
+                          : theme.colors.primary + '55',
+                    },
+                  ]}
+                />
+              </View>
               <Text
                 style={[
                   theme.typography.caption,
+                  styles.dayLabel,
                   {
                     color: p.isToday ? theme.colors.primary : theme.colors.textMuted,
-                    fontSize: 10,
                     fontWeight: p.isToday ? '700' : '500',
                   },
                 ]}
@@ -99,6 +105,9 @@ export function CalorieWeekBars({
   );
 }
 
+const BAR_TRACK_HEIGHT = 64;
+const DAY_LABEL_HEIGHT = 16;
+
 const styles = StyleSheet.create({
   card: {
     borderWidth: StyleSheet.hairlineWidth,
@@ -112,24 +121,34 @@ const styles = StyleSheet.create({
     gap: 8,
     marginBottom: 10,
   },
-  bars: {
+  barsRow: {
     flexDirection: 'row',
     alignItems: 'flex-end',
     justifyContent: 'space-between',
     gap: 6,
-    height: 72,
   },
   col: {
     flex: 1,
-    height: '100%',
+    alignItems: 'center',
+  },
+  /** Bars live only in this track — labels sit below so they never overlap. */
+  barTrack: {
+    width: '100%',
+    height: BAR_TRACK_HEIGHT,
     alignItems: 'center',
     justifyContent: 'flex-end',
-    gap: 4,
   },
   bar: {
     width: '100%',
     maxWidth: 28,
     borderRadius: 6,
     minHeight: 4,
+  },
+  dayLabel: {
+    marginTop: 6,
+    height: DAY_LABEL_HEIGHT,
+    fontSize: 10,
+    lineHeight: DAY_LABEL_HEIGHT,
+    textAlign: 'center',
   },
 });

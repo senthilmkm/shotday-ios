@@ -39,4 +39,35 @@ describe('buildDataExportHtml', () => {
     expect(html).toContain('THIGH_L');
     expect(html).toContain('Dose history');
   });
+
+  it('includes fiber grams and optional fiber/calorie guides on food rows', () => {
+    const html = buildDataExportHtml(
+      {
+        ...EMPTY_DB,
+        profile: {
+          ...EMPTY_DB.profile,
+          dailyCalorieGoalKcal: 1800,
+          dailyFiberGoalG: 25,
+        },
+        foods: [
+          {
+            id: 'f1',
+            loggedAt: '2026-06-19T12:00:00.000Z',
+            name: 'Chicken bowl',
+            proteinGrams: 38,
+            calories: 520,
+            fiberGrams: 12,
+            preset: false,
+            source: 'SNAP',
+          },
+        ],
+      },
+      new Date('2026-06-20T09:00:00'),
+    );
+    expect(html).toContain('Daily calorie guide: 1800 kcal');
+    expect(html).toContain('Daily fiber guide: 25 g');
+    expect(html).toContain('12 g fiber');
+    expect(html).toContain('520 kcal');
+    expect(html).toContain('Food / protein / fiber');
+  });
 });

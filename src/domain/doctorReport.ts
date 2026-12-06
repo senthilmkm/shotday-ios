@@ -13,6 +13,7 @@ import {
   calorieSeriesLastDays,
   calorieWeekOverWeek,
 } from './foodCalories';
+import { avgFiberOnLoggedDays, fiberSeriesLastDays } from './foodFiber';
 import { totalProteinForDay } from './food';
 import { proteinTargetGrams } from './protein';
 import { refillEventsInRange } from './refillHistory';
@@ -52,6 +53,13 @@ export interface DoctorReport {
     weekOverWeekDelta: number | null;
     goalKcal: number | null;
   };
+  /** Fiber on days with logged fiber only — never treats empty as zero. */
+  fiberTrend: {
+    windowDays: number;
+    loggedDays: number;
+    avgOnLoggedDays: number | null;
+    goalG: number | null;
+  };
   refillHistory: RefillHistoryEntry[];
   notesForDoctor: string;
 }
@@ -73,6 +81,7 @@ export interface WeeklySideEffectSummary {
 const DEFAULT_REPORT_DAYS = 90;
 const DEFAULT_PROTEIN_DAYS = 14;
 const DEFAULT_CALORIE_DAYS = 14;
+const DEFAULT_FIBER_DAYS = 14;
 
 export function buildDoctorReport(
   db: ShotdayDb,
@@ -124,6 +133,7 @@ export function buildDoctorReport(
         : null,
     proteinTrend: proteinTrend(db, now, DEFAULT_PROTEIN_DAYS),
     calorieTrend: calorieTrend(db, now, DEFAULT_CALORIE_DAYS),
+    fiberTrend: fiberTrend(db, now, DEFAULT_FIBER_DAYS),
     refillHistory: refillEventsInRange(db, start, now),
     notesForDoctor: notesForDoctor.trim(),
   };
@@ -145,6 +155,23 @@ function calorieTrend(
     avgOnLoggedDays: avg,
     weekOverWeekDelta: wow?.delta ?? null,
     goalKcal: goal != null && goal > 0 ? goal : null,
+  };
+}
+
+function fiberTrend(
+  db: ShotdayDb,
+  now: Date,
+  windowDays: number,
+): DoctorReport['fiberTrend'] {
+  const series = fiberSeriesLastDays(db.foods, now, windowDays);
+  const loggedDays = series.filter((p) => p.hasFiber).length;
+  const avg = avgFiberOnLoggedDays(db.foods, now, windowDays);
+  const goal = db.profile.dailyFiberGoalG;
+  return {
+    windowDays,
+    loggedDays,
+    avgOnLoggedDays: avg,
+    goalG: goal != null && goal > 0 ? goal : null,
   };
 }
 
@@ -257,6 +284,19 @@ export function buildDoctorReportText(report: DoctorReport): string {
       lines.push(
         `- vs prior week avg: ${d > 0 ? '+' : ''}${d} kcal (logged-day averages)`,
       );
+    }
+  }
+  lines.push('');
+
+  lines.push('Fiber (logged days only)');
+  if (report.fiberTrend.avgOnLoggedDays == null || report.fiberTrend.loggedDays === 0) {
+    lines.push('- No fiber logged in this window yet.');
+  } else {
+    lines.push(
+      `- Avg ~${Math.round(report.fiberTrend.avgOnLoggedDays)} g on ${report.fiberTrend.loggedDays} logged day${report.fiberTrend.loggedDays === 1 ? '' : 's'} (last ${report.fiberTrend.windowDays} days)`,
+    );
+    if (report.fiberTrend.goalG != null) {
+      lines.push(`- Soft daily guide: ${Math.round(report.fiberTrend.goalG)} g (user-entered)`);
     }
   }
   lines.push('');
