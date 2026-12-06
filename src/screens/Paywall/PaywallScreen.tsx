@@ -33,7 +33,12 @@ import {
   restorePurchases,
   type SubscriptionProduct,
 } from '../../iap/iap';
-import { savingsLabelForProducts } from '../../iap/pricing';
+import {
+  FALLBACK_MONTHLY_PRICE_STRING,
+  FALLBACK_YEARLY_PRICE_STRING,
+  PRO_PRICE_SUMMARY,
+  savingsLabelForProducts,
+} from '../../iap/pricing';
 import { useTheme } from '../../theme/ThemeProvider';
 
 type PaywallParams = {
@@ -222,7 +227,7 @@ export function PaywallScreen(): React.ReactElement {
     ? 'Thanks for supporting private, ad-free logging.'
     : fromOnboarding
       ? 'Logging stays free. Try Pro free for 7 days — or skip and log your first shot.'
-      : `Logging stays free. Pro adds weekly tips, a doctor PDF, calorie trends, and unlimited Food Snap — ${APPLE_TRIAL_LABEL} via Apple.`;
+      : `Logging stays free. Pro adds weekly tips, a doctor PDF, calorie trends, and unlimited Food Snap — ${APPLE_TRIAL_LABEL}, then ${PRO_PRICE_SUMMARY}.`;
 
   const purchaseLabel = purchasing
     ? 'Processing…'
@@ -230,10 +235,14 @@ export function PaywallScreen(): React.ReactElement {
       ? 'Manage subscription'
       : hasIntroTrial
         ? `Start ${selectedProduct?.introLabel ?? '7 days free'} — $0.00 today`
-        : `Subscribe (${selectedProduct?.priceString ?? '$34.99'})`;
+        : `Subscribe (${selectedProduct?.priceString ?? FALLBACK_YEARLY_PRICE_STRING})`;
 
   const periodSuffix = selectedProduct?.period === 'YEAR' ? '/year' : '/month';
-  const priceLabel = `${selectedProduct?.priceString ?? (selectedProduct?.period === 'YEAR' ? '$34.99' : '$9.99')}${periodSuffix}`;
+  const fallbackPrice =
+    selectedProduct?.period === 'YEAR'
+      ? FALLBACK_YEARLY_PRICE_STRING
+      : FALLBACK_MONTHLY_PRICE_STRING;
+  const priceLabel = `${selectedProduct?.priceString ?? fallbackPrice}${periodSuffix}`;
   const yearlySavingsLabel = useMemo(() => {
     const monthly = products.find((p) => p.period === 'MONTH');
     const yearly = products.find((p) => p.period === 'YEAR');

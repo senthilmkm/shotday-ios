@@ -17,7 +17,12 @@
 // talking to a real RC instance, a no-op stub, or a dev-mode stand-in.
 
 import Constants from 'expo-constants';
-import { FALLBACK_MONTHLY_USD, FALLBACK_YEARLY_USD } from './pricing';
+import {
+  FALLBACK_MONTHLY_PRICE_STRING,
+  FALLBACK_MONTHLY_USD,
+  FALLBACK_YEARLY_PRICE_STRING,
+  FALLBACK_YEARLY_USD,
+} from './pricing';
 
 export interface SubscriptionProduct {
   id: string;
@@ -127,7 +132,7 @@ export async function fetchProducts(): Promise<SubscriptionProduct[]> {
     {
       id: PRODUCT_IDS.monthly,
       title: 'Monthly',
-      priceString: `$${FALLBACK_MONTHLY_USD.toFixed(2)}`,
+      priceString: FALLBACK_MONTHLY_PRICE_STRING,
       price: FALLBACK_MONTHLY_USD,
       period: 'MONTH',
       introLabel: '7 days free',
@@ -136,7 +141,7 @@ export async function fetchProducts(): Promise<SubscriptionProduct[]> {
     {
       id: PRODUCT_IDS.yearly,
       title: 'Yearly',
-      priceString: `$${FALLBACK_YEARLY_USD.toFixed(2)}`,
+      priceString: FALLBACK_YEARLY_PRICE_STRING,
       price: FALLBACK_YEARLY_USD,
       period: 'YEAR',
       introLabel: '7 days free',
@@ -185,12 +190,17 @@ export async function fetchProducts(): Promise<SubscriptionProduct[]> {
         typeof pkg.product?.price === 'number' && Number.isFinite(pkg.product.price)
           ? pkg.product.price
           : null;
+      const period: 'MONTH' | 'YEAR' = (pkg.product?.subscriptionPeriod ?? 'P1M').includes('Y')
+        ? 'YEAR'
+        : 'MONTH';
       return {
         id: pkg.identifier ?? pkg.product?.identifier ?? PRODUCT_IDS.monthly,
         title: pkg.product?.title ?? 'Subscription',
-        priceString: pkg.product?.priceString ?? `$${FALLBACK_MONTHLY_USD.toFixed(2)}`,
+        priceString:
+          pkg.product?.priceString ??
+          (period === 'YEAR' ? FALLBACK_YEARLY_PRICE_STRING : FALLBACK_MONTHLY_PRICE_STRING),
         price: numeric,
-        period: (pkg.product?.subscriptionPeriod ?? 'P1M').includes('Y') ? 'YEAR' : 'MONTH',
+        period,
         introLabel,
         isFallback: false,
       };

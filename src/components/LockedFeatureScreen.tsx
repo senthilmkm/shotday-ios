@@ -2,6 +2,7 @@ import { X } from 'lucide-react-native';
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { PRO_PRICE_SUMMARY } from '../iap/pricing';
 import { useTheme } from '../theme/ThemeProvider';
 import { Button } from './Button';
 
@@ -66,6 +67,19 @@ export function LockedFeatureScreen({
           {body}
         </Text>
         <Button label="See Pro plans" onPress={onUpgrade} fullWidth style={{ marginTop: 22 }} />
+        <Text
+          style={[
+            theme.typography.caption,
+            {
+              color: theme.colors.textMuted,
+              textAlign: 'center',
+              marginTop: 12,
+              lineHeight: 18,
+            },
+          ]}
+        >
+          7-day free trial, then {PRO_PRICE_SUMMARY}
+        </Text>
       </View>
     </SafeAreaView>
   );

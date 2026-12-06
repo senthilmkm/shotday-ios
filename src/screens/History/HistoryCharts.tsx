@@ -13,6 +13,7 @@ import { generateMedicationCurve } from '../../domain/medicationLevel';
 import type { AppStackParamList } from '../../navigation/AppNavigator';
 import { Lock } from 'lucide-react-native';
 import { useProAccess } from '../../hooks/useProAccess';
+import { PRO_PRICE_SUMMARY } from '../../iap/pricing';
 import { useTheme } from '../../theme/ThemeProvider';
 import { ZONE_SHORT_LABEL } from './timeline';
 import {
@@ -236,14 +237,14 @@ export function HistoryCharts({ db }: HistoryChartsProps): React.ReactElement {
         >
           <ChartCard
             title="Active Medication Level (mg)"
-            takeaway="Subscribe to see estimated blood levels, 7-day forecast, and titration tools. Shot history stays free."
+            takeaway={`Subscribe (${PRO_PRICE_SUMMARY}) to see estimated blood levels, 7-day forecast, and titration tools. Shot history stays free.`}
             emptyMessage={null}
             theme={theme}
           >
             <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 4 }}>
               <Lock size={15} color={theme.colors.primary} style={{ marginRight: 6 }} />
               <Text style={[theme.typography.captionMedium, { color: theme.colors.primary }]}>
-                Subscribe to unlock medication level curves ›
+                Subscribe to unlock — {PRO_PRICE_SUMMARY} ›
               </Text>
             </View>
           </ChartCard>

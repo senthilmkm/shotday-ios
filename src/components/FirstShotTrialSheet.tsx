@@ -1,8 +1,9 @@
 import { Sparkles } from 'lucide-react-native';
 import React from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
-import { useTheme } from '../theme/ThemeProvider';
 import { APPLE_TRIAL_LABEL } from '../domain/entitlement';
+import { PRO_PRICE_SUMMARY } from '../iap/pricing';
+import { useTheme } from '../theme/ThemeProvider';
 import { Button } from './Button';
 
 interface FirstShotTrialSheetProps {
@@ -94,7 +95,7 @@ export function FirstShotTrialSheet({
               },
             ]}
           >
-            Then monthly or yearly via Apple. Cancel anytime. Or tap Not now.
+            Then {PRO_PRICE_SUMMARY} via Apple. Cancel anytime. Or tap Not now.
           </Text>
         </View>
       </View>

@@ -46,6 +46,7 @@ import { shareHtmlAsPdf } from '../../utils/sharePdf';
 import { proteinTargetGrams } from '../../domain/protein';
 import { isInQuietHours } from '../../notifications/schedule';
 import { restorePurchases } from '../../iap/iap';
+import { PRO_PRICE_SUMMARY } from '../../iap/pricing';
 import { cancelAllShotdayNotifications } from '../../notifications/scheduler';
 import { deferPresentation } from '../../utils/deferPresentation';
 import { parseLocaleNumber } from '../../utils/parseLocaleNumber';
@@ -1477,7 +1478,7 @@ function labelForEntitlement(ent: string): string {
 function sublabelForEntitlement(ent: string): string {
   return ent === 'PRO'
     ? 'Insights, alerts, reports, and unlimited Food Snap are active'
-    : 'Logging is free. Pro adds insights and unlimited Food Snap — 7-day trial via Apple';
+    : `Logging is free. Pro: 7-day trial, then ${PRO_PRICE_SUMMARY}`;
 }
 
 const styles = StyleSheet.create({

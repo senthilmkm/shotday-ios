@@ -5,6 +5,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Button } from '../../components/Button';
 import { ScreenContainer } from '../../components/ScreenContainer';
 import { NOT_MEDICAL_ADVICE_LONG } from '../../copy/disclaimers';
+import { PRO_PRICE_SUMMARY } from '../../iap/pricing';
 import { useTheme } from '../../theme/ThemeProvider';
 import type { OnboardingStackParamList } from './OnboardingNavigator';
 
@@ -128,7 +129,7 @@ export function WelcomeScreen({ navigation }: Props): React.ReactElement {
               },
             ]}
           >
-            Logging stays free forever. Optional Pro comes with a 7-day Apple trial — you can skip.
+            Logging stays free forever. Optional Pro: 7-day Apple trial, then {PRO_PRICE_SUMMARY} — you can skip.
           </Text>
 
           <Text

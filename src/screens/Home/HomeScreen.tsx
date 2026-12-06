@@ -56,6 +56,7 @@ import {
 } from '../../domain/water';
 import { useProAccess } from '../../hooks/useProAccess';
 import { useShotdayDb } from '../../hooks/useShotdayDb';
+import { PRO_PRICE_SUMMARY } from '../../iap/pricing';
 import { useTheme } from '../../theme/ThemeProvider';
 import type { AppStackParamList } from '../../navigation/AppNavigator';
 import type { MainTabsParamList } from '../../navigation/MainTabs';
@@ -1107,7 +1108,7 @@ export function HomeScreen(): React.ReactElement {
           <Card
             style={{ marginBottom: theme.spacing.md }}
             onPress={() => navigation.navigate('Paywall')}
-            accessibilityLabel="Optional Shotday Pro. 7-day free trial via Apple when you subscribe."
+            accessibilityLabel={`Optional Shotday Pro. 7-day free trial, then ${PRO_PRICE_SUMMARY} via Apple.`}
           >
             <Text style={[theme.typography.captionMedium, { color: theme.colors.primary }]}>
               OPTIONAL · PRO
@@ -1116,7 +1117,7 @@ export function HomeScreen(): React.ReactElement {
               Want weekly insights & unlimited Food Snap?
             </Text>
             <Text style={[theme.typography.caption, { color: theme.colors.textMuted, marginTop: 6, lineHeight: 18 }]}>
-              7-day free trial via Apple when you subscribe. Logging stays free.
+              7-day free trial, then {PRO_PRICE_SUMMARY} via Apple. Logging stays free.
             </Text>
             <Text style={[theme.typography.bodyMedium, { color: theme.colors.primary, marginTop: 12 }]}>
               Start 7-day free trial ›

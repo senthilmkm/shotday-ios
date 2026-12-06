@@ -1,11 +1,22 @@
 import {
+  FALLBACK_MONTHLY_PRICE_STRING,
   FALLBACK_MONTHLY_USD,
+  FALLBACK_YEARLY_PRICE_STRING,
   FALLBACK_YEARLY_USD,
   parsePriceAmount,
+  PRO_PRICE_SUMMARY,
   savingsLabelForProducts,
   yearlySavingsLabel,
   yearlySavingsPercent,
 } from './pricing';
+
+describe('locked price copy', () => {
+  it('exposes $9.99/month or $34.99/year', () => {
+    expect(FALLBACK_MONTHLY_PRICE_STRING).toBe('$9.99');
+    expect(FALLBACK_YEARLY_PRICE_STRING).toBe('$34.99');
+    expect(PRO_PRICE_SUMMARY).toBe('$9.99/month or $34.99/year');
+  });
+});
 
 describe('parsePriceAmount', () => {
   it('parses USD display strings', () => {

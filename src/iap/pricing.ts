@@ -9,6 +9,16 @@
 export const FALLBACK_MONTHLY_USD = 9.99;
 export const FALLBACK_YEARLY_USD = 34.99;
 
+/** Pre-formatted USD strings for fallbacks and non-StoreKit copy. */
+export const FALLBACK_MONTHLY_PRICE_STRING = `$${FALLBACK_MONTHLY_USD.toFixed(2)}`;
+export const FALLBACK_YEARLY_PRICE_STRING = `$${FALLBACK_YEARLY_USD.toFixed(2)}`;
+
+/**
+ * Locked marketing line for surfaces outside live StoreKit prices
+ * (Home, Settings, trial sheet, Welcome). Keep in sync with ASC.
+ */
+export const PRO_PRICE_SUMMARY = `${FALLBACK_MONTHLY_PRICE_STRING}/month or ${FALLBACK_YEARLY_PRICE_STRING}/year`;
+
 /** Parse a display price like "$9.99" / "US$34.99" into a number. */
 export function parsePriceAmount(priceString: string): number | null {
   const cleaned = priceString.replace(/,/g, '');
