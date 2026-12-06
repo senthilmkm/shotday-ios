@@ -165,7 +165,7 @@ export function summarizeActiveLevel(
       daysSinceLastShot: null,
       percentOfRecentDose: 0,
       headline: 'No shots logged yet',
-      insight: 'Log your first injection to see your active blood level and half-life curve.',
+      insight: 'Log your first injection to see how estimated medication levels change through the week.',
       actionRecommendation: 'Log your shot on your scheduled day.',
     };
   }
@@ -208,28 +208,29 @@ export function summarizeActiveLevel(
     actionRecommendation = 'Confirm the shot time if this was a scheduling mistake.';
   } else if (diffHours < 24) {
     phase = 'INITIAL_ABSORPTION';
-    headline = 'Medication Absorbing';
-    insight = `Shot taken ${Math.round(diffHours)}h ago. The active level is ramping up toward peak concentration over the next 24 hours.`;
+    headline = 'Levels rising';
+    insight = `Shot taken ${Math.round(diffHours)}h ago. Estimated levels usually climb over about the next day.`;
     actionRecommendation = 'Stay hydrated and prioritize protein to minimize early nausea.';
   } else if (diffHours < 48) {
     phase = 'PEAK_CONCENTRATION';
-    headline = 'Peak Concentration';
-    insight = 'Medication is at its highest active level in your bloodstream. Maximum appetite suppression and glucose regulation.';
+    headline = 'Highest this week';
+    insight =
+      'Estimated medication level is near its high for this cycle. Appetite may feel quieter.';
     actionRecommendation = 'Great time to eat nutrient-dense meals in smaller, frequent portions.';
   } else if (diffHours < 120) {
     phase = 'STEADY_ELIMINATION';
-    headline = 'Steady State';
-    insight = `Day ${daysSince + 1}: Drug level is gradually tapering at a normal ~${cycleDays}-day half-life rate. Full metabolic support remains active.`;
+    headline = 'Levels easing';
+    insight = `Day ${daysSince + 1}: Estimated level is gently tapering on a typical ~${cycleDays}-day weekly rhythm.`;
     actionRecommendation = 'Keep hitting your daily protein target and log any mild symptoms.';
   } else if (diffHours <= 192) {
     phase = 'TROUGH_FOOD_NOISE';
-    headline = 'Trough / Appetite Return';
-    insight = `Day ${daysSince + 1}: Active level is about ${percentOfPeak}% of this cycle’s peak. Mild hunger or food noise can feel slightly higher — that’s expected before your next shot.`;
-    actionRecommendation = 'Normal physiological response before your next scheduled shot.';
+    headline = 'Hungry-day window';
+    insight = `Day ${daysSince + 1}: Estimated level is about ${percentOfPeak}% of this cycle’s high. Mild hunger can feel a bit stronger — often normal before the next shot.`;
+    actionRecommendation = 'Expected before your next scheduled shot — not a willpower problem.';
   } else {
     phase = 'OVERDUE';
-    headline = 'Shot Window Overdue';
-    insight = `It has been ${daysSince} days since your last injection. Active level is significantly diminished.`;
+    headline = 'Shot window overdue';
+    insight = `It has been ${daysSince} days since your last injection. Estimated level is much lower.`;
     actionRecommendation = 'Take your scheduled dose or check with your prescriber if resuming.';
   }
 

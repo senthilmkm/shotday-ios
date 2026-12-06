@@ -80,7 +80,7 @@ export function firstWeekCalmCopy(dayIndex: number): { headline: string; detail:
   }
   return {
     headline: 'Appetite may return',
-    detail: 'Levels often fade near trough days. Normal — prioritize protein if you can.',
+    detail: 'Levels often ease later in the week. Normal — prioritize protein if you can.',
   };
 }
 

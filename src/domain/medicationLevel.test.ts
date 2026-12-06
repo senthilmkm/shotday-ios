@@ -74,7 +74,7 @@ describe('medicationLevel domain', () => {
 
       const summary = summarizeActiveLevel(injections, 'ZEPBOUND', now);
       expect(summary.phase).toBe('INITIAL_ABSORPTION');
-      expect(summary.headline).toContain('Absorbing');
+      expect(summary.headline.toLowerCase()).toContain('rising');
     });
 
     it('identifies PEAK_CONCENTRATION around 24-48h', () => {
@@ -86,7 +86,7 @@ describe('medicationLevel domain', () => {
 
       const summary = summarizeActiveLevel(injections, 'ZEPBOUND', now);
       expect(summary.phase).toBe('PEAK_CONCENTRATION');
-      expect(summary.headline).toContain('Peak');
+      expect(summary.headline.toLowerCase()).toContain('highest');
     });
 
     it('identifies TROUGH_FOOD_NOISE around day 6 with peak-relative copy', () => {
@@ -100,7 +100,7 @@ describe('medicationLevel domain', () => {
       expect(summary.phase).toBe('TROUGH_FOOD_NOISE');
       expect(summary.insight).toMatch(/% of this cycle/);
       expect(summary.insight).not.toContain('~50%');
-      expect(summary.insight.toLowerCase()).toContain('food noise');
+      expect(summary.insight.toLowerCase()).toMatch(/hunger|hungry/);
     });
 
     it('identifies OVERDUE after >8 days', () => {
@@ -112,7 +112,7 @@ describe('medicationLevel domain', () => {
 
       const summary = summarizeActiveLevel(injections, 'ZEPBOUND', now);
       expect(summary.phase).toBe('OVERDUE');
-      expect(summary.headline).toContain('Overdue');
+      expect(summary.headline.toLowerCase()).toContain('overdue');
     });
   });
 

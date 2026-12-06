@@ -42,6 +42,7 @@ const INCLUDED = [
   'Weight trend',
   'Protein & hydration trend',
   'Calories (logged days)',
+  'Fiber (logged days)',
   'Refill history',
 ];
 

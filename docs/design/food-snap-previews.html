@@ -785,18 +785,34 @@
               <div class="card">
                 <div class="week-head">
                   <div class="eyebrow muted" style="margin:0;">Last 7 days</div>
+                </div>
+                <div class="row-top" style="margin-top:6px;">
+                  <div class="eyebrow muted" style="margin:0;">Calories</div>
                   <div class="detail" style="font-weight:700;">Avg 1,510 logged</div>
                 </div>
                 <div class="week-bars" aria-label="Seven day calorie bars">
-                  <div class="week-col"><div class="bar" style="height:42%"></div><span>M</span></div>
-                  <div class="week-col"><div class="bar" style="height:68%"></div><span>T</span></div>
-                  <div class="week-col"><div class="bar today" style="height:79%"></div><span>W</span></div>
-                  <div class="week-col"><div class="bar empty" style="height:8%"></div><span>T</span></div>
-                  <div class="week-col"><div class="bar" style="height:55%"></div><span>F</span></div>
-                  <div class="week-col"><div class="bar" style="height:61%"></div><span>S</span></div>
-                  <div class="week-col"><div class="bar" style="height:48%"></div><span>S</span></div>
+                  <div class="week-col"><div class="bar" style="height:42%"></div></div>
+                  <div class="week-col"><div class="bar" style="height:68%"></div></div>
+                  <div class="week-col"><div class="bar today" style="height:79%"></div></div>
+                  <div class="week-col"><div class="bar empty" style="height:8%"></div></div>
+                  <div class="week-col"><div class="bar" style="height:55%"></div></div>
+                  <div class="week-col"><div class="bar" style="height:61%"></div></div>
+                  <div class="week-col"><div class="bar" style="height:48%"></div></div>
                 </div>
-                <p class="hint">Empty day = no meal with calories yet — not a zero-calorie day.</p>
+                <div class="row-top" style="margin-top:10px;">
+                  <div class="eyebrow muted" style="margin:0;">Fiber</div>
+                  <div class="detail" style="font-weight:700;">Avg 14 g logged</div>
+                </div>
+                <div class="week-bars" aria-label="Seven day fiber bars">
+                  <div class="week-col"><div class="bar" style="height:40%"></div><span>M</span></div>
+                  <div class="week-col"><div class="bar" style="height:55%"></div><span>T</span></div>
+                  <div class="week-col"><div class="bar today" style="height:62%"></div><span>W</span></div>
+                  <div class="week-col"><div class="bar empty" style="height:8%"></div><span>T</span></div>
+                  <div class="week-col"><div class="bar" style="height:48%"></div><span>F</span></div>
+                  <div class="week-col"><div class="bar" style="height:52%"></div><span>S</span></div>
+                  <div class="week-col"><div class="bar" style="height:44%"></div><span>S</span></div>
+                </div>
+                <p class="hint">Blank days mean nothing logged yet — not zero calories or fiber.</p>
               </div>
 
               <div class="tiles">
@@ -1399,7 +1415,7 @@
                 <div class="eyebrow muted">Weekly wrap</div>
                 <div class="headline">Quiet look at your week</div>
                 <p class="detail">
-                  1 shot · protein on 5/7 days · avg ~1,480 kcal on logged days · next shot tomorrow (Sunday).
+                  1 shot · protein on 5/7 days · avg ~1,480 kcal on logged days · avg ~14 g fiber on logged days · next shot tomorrow (Sunday).
                 </p>
               </div>
             </div>
@@ -1415,8 +1431,8 @@
         <aside class="legend">
           <h4>Impact</h4>
           <ul>
-            <li>Extend weekly wrap with avg kcal.</li>
-            <li>Only show kcal when ≥1 day has calories.</li>
+            <li>Extend weekly wrap with avg kcal and fiber when logged.</li>
+            <li>Only show kcal/fiber clauses when ≥1 matching day exists.</li>
             <li>Still respects first-week / tip priority.</li>
           </ul>
         </aside>

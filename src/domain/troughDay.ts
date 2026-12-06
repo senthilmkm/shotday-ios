@@ -170,7 +170,7 @@ export function buildTroughDayShareText(state: TroughDayState): string {
     const day = state.weekdayLabel ?? 'today';
     return [
       `It’s Trough Day · ${day}.`,
-      'Hunger today is pharmacology, not personality.',
+      'Hunger today is the weekly curve, not you.',
       '',
       'Tracked on-device with Shotday.',
       'On this iPhone. Nowhere else.',

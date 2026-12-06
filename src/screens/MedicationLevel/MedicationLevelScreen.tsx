@@ -280,7 +280,7 @@ export function MedicationLevelScreen(): React.ReactElement {
                   ]}
                 >
                   {summary.phase === 'PEAK_CONCENTRATION'
-                    ? '⚡ Peak Level'
+                    ? 'Highest this week'
                     : summary.phase === 'TROUGH_FOOD_NOISE'
                       ? '🍽️ Appetite Window'
                       : '🔄 Steady State'}
@@ -374,7 +374,7 @@ export function MedicationLevelScreen(): React.ReactElement {
                 Compare Next Dose Step
               </Text>
               <Text style={[theme.typography.caption, { color: theme.colors.textMuted, marginTop: 6, lineHeight: 18 }]}>
-                See how escalating your dose will change peak concentration and steady-state drug accumulation in your body over the next 4 weeks.
+                See how a higher dose could change estimated levels over the next 4 weeks.
               </Text>
 
               {/* Ladder Selection Buttons */}

@@ -122,7 +122,7 @@ export function TroughDayShareCard({
               ]}
             >
               {state.isTroughDay
-                ? 'Hunger today is pharmacology, not personality.'
+                ? 'Hunger today is the weekly curve, not you.'
                 : state.insight}
             </Text>
             <Text
