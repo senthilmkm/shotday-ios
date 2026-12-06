@@ -17,6 +17,14 @@ export const NOT_MEDICAL_ADVICE_SHORT =
 export const NOT_MEDICAL_ADVICE_LONG =
   'Shotday helps you track your GLP-1 medication routine. It does not provide medical advice, diagnosis, or treatment. Always consult your prescribing physician before starting, stopping, or changing your dose. In an emergency, call your local emergency number.';
 
+/**
+ * Full disclaimer stamped on Export Your Data files (PDF / CSV / JSON)
+ * and clinician-facing PDF reports. Longer than the in-app footer so a
+ * shared file still carries clear “not medical advice” language offline.
+ */
+export const DATA_EXPORT_DISCLAIMER =
+  'DISCLAIMER: Shotday is a personal tracking tool, not a medical device and not medical advice, diagnosis, or treatment. Data is logged on your device for your own records. Always consult your prescribing physician before starting, stopping, or changing medication or diet. In an emergency, call your local emergency number. Estimates (including Food Snap calories and active medication level) are approximate and for educational/habit-tracking reference only.';
+
 /** Tag that appears next to dose-change confirmations. */
 export const DOSE_CHANGE_DISCLAIMER =
   'Logging a dose change here only updates your tracker. Confirm any actual dose change with your prescriber.';

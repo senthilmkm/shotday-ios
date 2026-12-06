@@ -34,8 +34,17 @@ describe('buildDoctorReportHtml', () => {
     const html = buildDoctorReportHtml(report);
     expect(html).toContain('<!DOCTYPE html>');
     expect(html).toContain('Shotday Doctor Visit Report');
-    expect(html).toContain('OZEMPIC');
+    expect(html).toContain('Ozempic');
+    expect(html).not.toContain('OZEMPIC');
     expect(html).toContain('Ask about nausea');
     expect(html).toContain('not medical advice');
+    expect(html).toContain('class="disclaimer"');
+    expect(html).not.toContain('<li>—</li>');
+  });
+
+  it('does not orphan an empty em-dash list under disclaimer', () => {
+    const html = buildDoctorReportHtml(buildDoctorReport(EMPTY_DB, new Date('2026-06-20T09:00:00')));
+    expect(html).toMatch(/class="disclaimer"/);
+    expect(html).not.toMatch(/<h2>Disclaimer[\s\S]*<li>—<\/li>/i);
   });
 });

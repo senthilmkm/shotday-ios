@@ -1,3 +1,12 @@
+import { DATA_EXPORT_DISCLAIMER } from '../copy/disclaimers';
+import type {
+  DayOfWeek,
+  Injection,
+  RefillHistoryEntry,
+  ShotdayDb,
+  SideEffectEntry,
+  WeightUnit,
+} from '../types/domain';
 import { calendarDaysBetween, dateOnly, DAY_OF_WEEK_INDEX } from './dateMath';
 import {
   avgCaloriesOnLoggedDays,
@@ -9,14 +18,6 @@ import { proteinTargetGrams } from './protein';
 import { refillEventsInRange } from './refillHistory';
 import { peakMetric } from './sideEffects';
 import { weightChangeSummary, weightMilestoneSummary, weightSeries } from './weight';
-import type {
-  DayOfWeek,
-  Injection,
-  RefillHistoryEntry,
-  ShotdayDb,
-  SideEffectEntry,
-  WeightUnit,
-} from '../types/domain';
 
 export interface DoctorReport {
   generatedAt: string;
@@ -204,14 +205,16 @@ export function buildDoctorReportText(report: DoctorReport): string {
   } else {
     const first = report.weightTrend.points[0]!;
     const latest = report.weightTrend.points[report.weightTrend.points.length - 1]!;
-    lines.push(`- Start: ${first.weight} ${report.weightTrend.unit} on ${formatDate(first.loggedAt)}`);
-    lines.push(`- Latest: ${latest.weight} ${report.weightTrend.unit} on ${formatDate(latest.loggedAt)}`);
+    const unit = report.weightTrend.unit.toLowerCase();
+    lines.push(`- Start: ${first.weight} ${unit} on ${formatDate(first.loggedAt)}`);
+    lines.push(`- Latest: ${latest.weight} ${unit} on ${formatDate(latest.loggedAt)}`);
     if (report.weightTrend.change !== null) {
-      lines.push(`- Change: ${signed(report.weightTrend.change)} ${report.weightTrend.unit}`);
+      lines.push(`- Change: ${signed(report.weightTrend.change)} ${unit}`);
     }
     if (report.weightMilestone) {
+      const mUnit = report.weightMilestone.unit.toLowerCase();
       lines.push(
-        `- Milestone: down ${report.weightMilestone.totalLost} ${report.weightMilestone.unit} since starting; ${report.weightMilestone.remainingToNext} ${report.weightMilestone.unit} to ${report.weightMilestone.nextMilestone} ${report.weightMilestone.unit} lost.`,
+        `- Milestone: down ${report.weightMilestone.totalLost} ${mUnit} since starting; ${report.weightMilestone.remainingToNext} ${mUnit} to ${report.weightMilestone.nextMilestone} ${mUnit} lost.`,
       );
     }
   }
@@ -225,9 +228,16 @@ export function buildDoctorReportText(report: DoctorReport): string {
     lines.push(`- Target: ${report.proteinTrend.targetG} g/day`);
     lines.push(`- Hit target: ${hits} of ${report.proteinTrend.days.length} days`);
     const recent = report.proteinTrend.days.slice(-7);
-    lines.push('- Recent days:');
-    for (const day of recent) {
-      lines.push(`  - ${formatDate(day.date)}: ${day.proteinG} g${day.hitTarget ? ' (hit)' : ''}`);
+    const loggedRecent = recent.filter((d) => d.proteinG > 0);
+    if (loggedRecent.length === 0) {
+      lines.push('- Recent days: no protein logged in the last 7 days.');
+    } else {
+      lines.push('- Recent days (logged only):');
+      for (const day of loggedRecent) {
+        lines.push(
+          `  - ${formatDate(day.date)}: ${day.proteinG} g${day.hitTarget ? ' (hit)' : ''}`,
+        );
+      }
     }
   }
   lines.push('');
@@ -264,7 +274,7 @@ export function buildDoctorReportText(report: DoctorReport): string {
   lines.push('Notes for doctor visit');
   lines.push(report.notesForDoctor || 'No notes entered.');
   lines.push('');
-  lines.push('Disclaimer: Shotday is a tracking tool, not medical advice. Always consult your prescribing physician before starting, stopping, or changing medication.');
+  lines.push(DATA_EXPORT_DISCLAIMER);
 
   return lines.join('\n');
 }
@@ -374,9 +384,12 @@ function proteinTrend(
 }
 
 function displayDrug(db: ShotdayDb): string {
-  return db.profile.drug === 'OTHER'
-    ? db.profile.customDrugName?.trim() || 'Custom medication'
-    : db.profile.drug;
+  if (db.profile.drug === 'OTHER') {
+    return db.profile.customDrugName?.trim() || 'Custom medication';
+  }
+  // Enum is stored UPPER_SNAKE; clinicians expect "Ozempic", not "OZEMPIC".
+  const raw = db.profile.drug.replace(/_/g, ' ').toLowerCase();
+  return raw.replace(/\b[a-z]/g, (c) => c.toUpperCase());
 }
 
 /**

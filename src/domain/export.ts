@@ -14,6 +14,7 @@
 // (single-row config doesn't fit a long-form spreadsheet) — that's
 // what JSON is for.
 
+import { DATA_EXPORT_DISCLAIMER } from '../copy/disclaimers';
 import type {
   DoseHistoryEntry,
   FoodEntry,
@@ -30,6 +31,7 @@ export function buildCsv(db: ShotdayDb): string {
   const out: string[] = [];
   out.push('# Shotday data export');
   out.push(`# Generated: ${new Date().toISOString()}`);
+  out.push(`# ${DATA_EXPORT_DISCLAIMER}`);
   out.push('');
 
   out.push('## Injections');
@@ -193,16 +195,47 @@ export function buildCsv(db: ShotdayDb): string {
   return out.join('\n');
 }
 
+/** Envelope written by Export → JSON (includes disclaimer + nested DB). */
+export type ShotdayJsonExport = {
+  format: 'shotday-data-export';
+  exportedAt: string;
+  disclaimer: string;
+  data: ShotdayDb;
+};
+
 /**
- * Lossless backup. Strips internal-only fields (`devProOverride`) so
- * the file is safe to share with a clinician.
+ * Lossless backup wrapped with export metadata + disclaimer.
+ * Strips internal-only fields (`devProOverride`) so the file is safer
+ * to share. Future restore should read `data` (or accept legacy bare DB).
  */
-export function buildJson(db: ShotdayDb): string {
+export function buildJson(db: ShotdayDb, now: Date = new Date()): string {
   const safeProfile = { ...db.profile };
   // devProOverride is only meaningful in __DEV__ builds; never export it.
   delete (safeProfile as Partial<typeof safeProfile>).devProOverride;
   const safe: ShotdayDb = { ...db, profile: safeProfile };
-  return JSON.stringify(safe, null, 2);
+  const envelope: ShotdayJsonExport = {
+    format: 'shotday-data-export',
+    exportedAt: now.toISOString(),
+    disclaimer: DATA_EXPORT_DISCLAIMER,
+    data: safe,
+  };
+  return JSON.stringify(envelope, null, 2);
+}
+
+/** Unwrap a JSON export envelope, or accept a legacy bare ShotdayDb. */
+export function parseJsonExport(raw: string): ShotdayDb {
+  const parsed = JSON.parse(raw) as ShotdayJsonExport | ShotdayDb;
+  if (
+    parsed &&
+    typeof parsed === 'object' &&
+    'format' in parsed &&
+    parsed.format === 'shotday-data-export' &&
+    'data' in parsed &&
+    parsed.data
+  ) {
+    return parsed.data;
+  }
+  return parsed as ShotdayDb;
 }
 
 function metric(s: SideEffectEntry, key: keyof SideEffectEntry['metrics']): string {

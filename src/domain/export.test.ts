@@ -1,6 +1,7 @@
+import { DATA_EXPORT_DISCLAIMER } from '../copy/disclaimers';
 import type { ShotdayDb } from '../types/domain';
 import { EMPTY_DB } from '../types/domain';
-import { buildCsv, buildJson } from './export';
+import { buildCsv, buildJson, parseJsonExport } from './export';
 
 function db(over: Partial<ShotdayDb> = {}): ShotdayDb {
   return JSON.parse(JSON.stringify({ ...EMPTY_DB, ...over })) as ShotdayDb;
@@ -10,6 +11,7 @@ describe('buildCsv', () => {
   it('emits a header banner and section headings even when empty', () => {
     const csv = buildCsv(db());
     expect(csv).toContain('# Shotday data export');
+    expect(csv).toContain(`# ${DATA_EXPORT_DISCLAIMER}`);
     expect(csv).toContain('## Injections');
     expect(csv).toContain('## Side-effect check-ins');
     expect(csv).toContain('## Food / protein log');
@@ -143,11 +145,20 @@ describe('buildCsv', () => {
 });
 
 describe('buildJson', () => {
-  it('produces valid JSON that round-trips for an empty db', () => {
-    const json = buildJson(db());
-    const parsed = JSON.parse(json) as ShotdayDb;
-    expect(parsed.injections).toEqual([]);
-    expect(parsed.sideEffects).toEqual([]);
+  it('produces an envelope with disclaimer and round-trippable data', () => {
+    const json = buildJson(db(), new Date('2026-12-06T17:00:00.000Z'));
+    const envelope = JSON.parse(json) as {
+      format: string;
+      disclaimer: string;
+      exportedAt: string;
+      data: ShotdayDb;
+    };
+    expect(envelope.format).toBe('shotday-data-export');
+    expect(envelope.disclaimer).toBe(DATA_EXPORT_DISCLAIMER);
+    expect(envelope.exportedAt).toBe('2026-12-06T17:00:00.000Z');
+    expect(envelope.data.injections).toEqual([]);
+    expect(envelope.data.sideEffects).toEqual([]);
+    expect(parseJsonExport(json).injections).toEqual([]);
   });
 
   it('strips devProOverride from the exported profile', () => {
@@ -156,7 +167,7 @@ describe('buildJson', () => {
         profile: { ...EMPTY_DB.profile, devProOverride: true },
       }),
     );
-    const parsed = JSON.parse(json) as ShotdayDb;
+    const parsed = parseJsonExport(json);
     expect(parsed.profile).not.toHaveProperty('devProOverride');
   });
 
@@ -168,7 +179,7 @@ describe('buildJson', () => {
         ],
       }),
     );
-    const parsed = JSON.parse(json) as ShotdayDb;
+    const parsed = parseJsonExport(json);
     expect(parsed.injections).toHaveLength(1);
     expect(parsed.injections[0]?.id).toBe('a');
     expect(parsed.weightEntries).toEqual([]);
@@ -199,7 +210,7 @@ describe('buildJson', () => {
         ],
       }),
     );
-    const parsed = JSON.parse(json) as ShotdayDb;
+    const parsed = parseJsonExport(json);
     expect(parsed.weightEntries).toEqual([
       {
         id: 'w1',
@@ -219,5 +230,10 @@ describe('buildJson', () => {
         note: 'pharmacy pickup',
       },
     ]);
+  });
+
+  it('parseJsonExport still accepts legacy bare ShotdayDb JSON', () => {
+    const legacy = JSON.stringify(db({ injections: [] }));
+    expect(parseJsonExport(legacy).schemaVersion).toBe(EMPTY_DB.schemaVersion);
   });
 });

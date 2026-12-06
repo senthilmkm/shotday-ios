@@ -110,7 +110,7 @@ describe('buildDoctorReport', () => {
     );
 
     expect(report.currentMedication).toEqual({
-      drug: 'WEGOVY',
+      drug: 'Wegovy',
       doseLabel: '1.0 mg',
       doseMg: 1,
     });
@@ -231,8 +231,11 @@ describe('buildDoctorReportText', () => {
     expect(text).toContain('Refill history');
     expect(text).toContain('Notes for doctor visit');
     expect(text).toContain('Should I increase dose next month?');
-    expect(text).toContain('Change: -5 LB');
-    expect(text).toContain('Milestone: down 5 LB since starting; 5 LB to 10 LB lost.');
+    expect(text).toContain('Drug: Ozempic');
+    expect(text).toContain('Change: -5 lb');
+    expect(text).toContain('Milestone: down 5 lb since starting; 5 lb to 10 lb lost.');
+    expect(text).toContain('Recent days (logged only):');
+    expect(text).toContain('140 g');
   });
 
   it('uses friendly empty-state lines when sections have no data', () => {
@@ -242,5 +245,22 @@ describe('buildDoctorReportText', () => {
     expect(text).toContain('No meals with calorie estimates in this window yet.');
     expect(text).toContain('No refill events logged in this report window.');
     expect(text).toContain('No notes entered.');
+  });
+
+  it('summarizes empty protein days instead of listing zeros', () => {
+    const text = buildDoctorReportText(
+      buildDoctorReport(
+        db({
+          profile: {
+            ...EMPTY_DB.profile,
+            weight: 200,
+            weightUnit: 'LB',
+          },
+        }),
+        new Date('2026-06-20T09:00:00'),
+      ),
+    );
+    expect(text).toContain('no protein logged in the last 7 days');
+    expect(text).not.toMatch(/Recent days:\n {2}- /);
   });
 });

@@ -18,7 +18,6 @@ import {
   Platform,
   Pressable,
   ScrollView,
-  Share,
   StyleSheet,
   Switch,
   Text,
@@ -40,9 +39,10 @@ import { isOffLadder } from '../../domain/dose';
 import { refillStatus } from '../../domain/refill';
 import { computeEntitlement } from '../../domain/entitlement';
 import { buildCsv, buildJson } from '../../domain/export';
-import { buildDataExportHtml } from '../../domain/exportPdf';
+import { buildDataExportHtml, dataExportBaseName } from '../../domain/exportPdf';
 import { parseDailyCalorieGoal } from '../../domain/foodCalories';
 import { shareHtmlAsPdf } from '../../utils/sharePdf';
+import { shareTextFile } from '../../utils/shareTextFile';
 import { proteinTargetGrams } from '../../domain/protein';
 import { isInQuietHours } from '../../notifications/schedule';
 import { restorePurchases } from '../../iap/iap';
@@ -346,9 +346,10 @@ export function SettingsScreen(): React.ReactElement {
   };
 
   const onExport = (): void => {
+    const baseName = dataExportBaseName();
     Alert.alert(
       'Export your data',
-      'PDF is a readable summary. CSV is for spreadsheets. JSON is a full backup.',
+      'PDF is a readable summary. CSV is for spreadsheets. JSON is a full backup. Each option creates a real file you can save.',
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -357,10 +358,7 @@ export function SettingsScreen(): React.ReactElement {
             deferPresentation(() => {
               void (async () => {
                 try {
-                  await shareHtmlAsPdf(
-                    buildDataExportHtml(db),
-                    `Shotday-Data-Export-${new Date().toISOString().slice(0, 10)}`,
-                  );
+                  await shareHtmlAsPdf(buildDataExportHtml(db), baseName);
                 } catch {
                   Alert.alert(
                     'PDF export failed',
@@ -375,12 +373,13 @@ export function SettingsScreen(): React.ReactElement {
           text: 'CSV (spreadsheet)',
           onPress: () => {
             deferPresentation(() => {
-              Share.share({
-                title: 'Shotday data export.csv',
-                message: buildCsv(db),
-              }).catch(() => {
-                Alert.alert('Export failed', 'Could not open the share sheet. Try again.');
-              });
+              void (async () => {
+                try {
+                  await shareTextFile(buildCsv(db), `${baseName}.csv`, 'text/csv');
+                } catch {
+                  Alert.alert('Export failed', 'Could not create the CSV file. Try again.');
+                }
+              })();
             });
           },
         },
@@ -388,12 +387,13 @@ export function SettingsScreen(): React.ReactElement {
           text: 'JSON (full backup)',
           onPress: () => {
             deferPresentation(() => {
-              Share.share({
-                title: 'Shotday data export.json',
-                message: buildJson(db),
-              }).catch(() => {
-                Alert.alert('Export failed', 'Could not open the share sheet. Try again.');
-              });
+              void (async () => {
+                try {
+                  await shareTextFile(buildJson(db), `${baseName}.json`, 'application/json');
+                } catch {
+                  Alert.alert('Export failed', 'Could not create the JSON file. Try again.');
+                }
+              })();
             });
           },
         },
