@@ -62,12 +62,9 @@ describe('quotaStore helpers', () => {
       runTransaction: async (fn) => {
         const tx = {
           get: async (ref) => ref.get(),
-          set: (ref, data, opts) => {
-            // fire and forget like admin sdk
-            return ref.set(data, opts);
-          },
+          set: (ref, data, opts) => ref.set(data, opts),
         };
-        await fn(tx);
+        return fn(tx);
       },
     };
 
@@ -75,6 +72,10 @@ describe('quotaStore helpers', () => {
     expect(await store.isFreeMirrorUsed('rc:u1')).toBe(false);
     await store.markFreeMirrorUsed('rc:u1');
     expect(await store.isFreeMirrorUsed('rc:u1')).toBe(true);
+
+    expect(await store.claimFreeMirror('rc:u2')).toBe(true);
+    expect(await store.isFreeMirrorUsed('rc:u2')).toBe(true);
+    expect(await store.claimFreeMirror('rc:u2')).toBe(false);
 
     expect(await store.getDailyCount('u1')).toBe(0);
     await store.incrDailyCount('u1');

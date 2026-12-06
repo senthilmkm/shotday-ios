@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import {
-  Alert,
   Keyboard,
   KeyboardAvoidingView,
   Modal,
@@ -41,12 +40,17 @@ export function AddWeightSheet({
   const [weightStr, setWeightStr] = useState('');
   const [unit, setUnit] = useState<WeightUnit>(initialUnit);
   const [note, setNote] = useState('');
+  /** Second tap after an unusual number — avoids Alert over Modal on iOS. */
+  const [confirmOdd, setConfirmOdd] = useState(false);
+  const [showRequired, setShowRequired] = useState(false);
 
   useEffect(() => {
     if (!visible) return;
     setWeightStr(initialWeight > 0 ? String(initialWeight) : '');
     setUnit(initialUnit);
     setNote('');
+    setConfirmOdd(false);
+    setShowRequired(false);
   }, [initialUnit, initialWeight, visible]);
 
   const parsed = parseLocaleNumber(weightStr);
@@ -58,28 +62,17 @@ export function AddWeightSheet({
 
   const handleSave = (): void => {
     if (!weightValid) {
-      Alert.alert(
-        'Weight needed',
-        'Enter a positive weight so protein/water targets and your doctor report stay accurate.',
-      );
+      setShowRequired(true);
+      setConfirmOdd(false);
       return;
     }
-    const save = (): void => {
-      Keyboard.dismiss();
-      onSave(parsed, unit, note.trim() || undefined);
-    };
-    if (weightLooksOdd) {
-      Alert.alert(
-        'Does this look right?',
-        `${parsed} ${unit === 'LB' ? 'lb' : 'kg'} seems unusual. Save anyway?`,
-        [
-          { text: 'Edit', style: 'cancel' },
-          { text: 'Save', onPress: save },
-        ],
-      );
+    if (weightLooksOdd && !confirmOdd) {
+      setConfirmOdd(true);
+      setShowRequired(false);
       return;
     }
-    save();
+    Keyboard.dismiss();
+    onSave(parsed, unit, note.trim() || undefined);
   };
 
   return (
@@ -125,7 +118,11 @@ export function AddWeightSheet({
             <View style={styles.weightRow}>
               <TextInput
                 value={weightStr}
-                onChangeText={setWeightStr}
+                onChangeText={(t) => {
+                  setWeightStr(t);
+                  setConfirmOdd(false);
+                  setShowRequired(false);
+                }}
                 keyboardType="decimal-pad"
                 placeholder={unit === 'LB' ? '203.5' : '92.3'}
                 placeholderTextColor={theme.colors.textMuted}
@@ -152,13 +149,15 @@ export function AddWeightSheet({
               </View>
             </View>
             <FieldGuide
-              required={!weightValid}
+              required={showRequired || !weightValid}
               message={
-                !weightValid
-                  ? 'Required — used for protein/water goals and doctor-report trends.'
-                  : weightLooksOdd
-                    ? 'That number looks unusual — double-check before saving.'
-                    : 'Saved to your log and used for Fuel targets + doctor reports.'
+                showRequired || !weightValid
+                  ? 'Enter a positive weight for protein/water goals and doctor reports.'
+                  : confirmOdd && weightLooksOdd
+                    ? `${parsed} ${unit === 'LB' ? 'lb' : 'kg'} looks unusual. Tap again to save anyway.`
+                    : weightLooksOdd
+                      ? 'That number looks unusual — double-check before saving.'
+                      : 'Saved to your log and used for Fuel targets + doctor reports.'
               }
             />
 
@@ -185,7 +184,13 @@ export function AddWeightSheet({
               maxLength={80}
             />
 
-            <Button label="Save weight" fullWidth size="lg" onPress={handleSave} style={{ marginTop: 18 }} />
+            <Button
+              label={confirmOdd && weightLooksOdd ? 'Yes, save this weight' : 'Save weight'}
+              fullWidth
+              size="lg"
+              onPress={handleSave}
+              style={{ marginTop: 18 }}
+            />
             <Button
               label="Cancel"
               variant="ghost"

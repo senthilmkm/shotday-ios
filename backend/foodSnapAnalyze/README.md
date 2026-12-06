@@ -18,8 +18,8 @@ Shotday Option B proxy — **do not** modify `C:\Workspaces\CalSnapAI` or CalSna
 2. Verify Apple DeviceCheck (unless `FOOD_SNAP_DEV_BYPASS=1`)
 3. Look up RevenueCat entitlement `pro` (secret API key)
 4. Enforce quota: **1 free lifetime** (DeviceCheck bit0 + Firestore mirror) / **unlimited trial·Pro** / **abuse 30/day**
-5. Forward to CalSnap `analyzeMeal` with Shotday Bearer + `X-Is-Pro: true` (Shotday already gated)
-6. On free success → set DeviceCheck bit0 + mirror
+5. Free path **claims** DeviceCheck bit0 + Firestore mirror **before** upstream (reinstall / concurrent-safe; no refund on upstream failure)
+6. Forward to CalSnap `analyzeMeal` with Shotday Bearer + `X-Is-Pro: true` (Shotday already gated)
 
 ## Secrets (Secret Manager on `shotday-ios`)
 

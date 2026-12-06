@@ -1020,11 +1020,19 @@ export function HomeScreen(): React.ReactElement {
                     openWeightSheet();
                     return;
                   }
+                  if (guide.id === 'CALORIES' && guide.state === 'OFF') {
+                    navigation.navigate('Settings', { openCalorieGoal: true });
+                    return;
+                  }
+                  if (guide.id === 'FIBER' && guide.state === 'OFF') {
+                    navigation.navigate('Settings', { openFiberGoal: true });
+                    return;
+                  }
                   openFoodLog(guide.foodTab);
                 }}
                 style={{ marginBottom: isLast ? 0 : 14 }}
                 accessibilityRole="button"
-                accessibilityLabel={`${guide.label}: ${guide.valueLabel}.${chip ? ` ${chip}.` : ''} Tap to log on Fuel.`}
+                accessibilityLabel={`${guide.label}: ${guide.valueLabel}.${chip ? ` ${chip}.` : ''} Tap to continue.`}
               >
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', flexShrink: 1, gap: 8 }}>

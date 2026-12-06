@@ -121,6 +121,8 @@ export function FoodLogScreen(): React.ReactElement {
   const [reviewCarbs, setReviewCarbs] = useState('');
   const [reviewFat, setReviewFat] = useState('');
   const [reviewFiber, setReviewFiber] = useState('');
+  const [reviewError, setReviewError] = useState<string | null>(null);
+  const [confirmDiscardSnap, setConfirmDiscardSnap] = useState(false);
   const analyzeAbortRef = useRef<AbortController | null>(null);
   /** Cancel handle for deferred consent → ActionSheet / analyzing → review handoffs. */
   const cancelDeferredPresentationRef = useRef<(() => void) | null>(null);
@@ -297,7 +299,7 @@ export function FoodLogScreen(): React.ReactElement {
         },
       );
     } else {
-      Alert.alert('Food Snap', 'Estimate calories and macros (including fiber) from a meal photo', [
+      Alert.alert('Food Snap', 'Estimate calories, protein, carbs, fat, and fiber from a meal photo', [
         { text: 'Cancel', style: 'cancel', onPress: () => setChooserOpen(false) },
         { text: 'Take photo', onPress: () => void pick(true) },
         { text: 'Choose from library', onPress: () => void pick(false) },
@@ -310,6 +312,8 @@ export function FoodLogScreen(): React.ReactElement {
     setReviewTier(null);
     setReviewImageUri(null);
     setPendingSnapUri(null);
+    setReviewError(null);
+    setConfirmDiscardSnap(false);
   };
 
   const cancelAnalyze = (): void => {
@@ -439,6 +443,8 @@ export function FoodLogScreen(): React.ReactElement {
       setReviewCarbs(fields.carbs);
       setReviewFat(fields.fat);
       setReviewFiber(fields.fiber);
+      setReviewError(null);
+      setConfirmDiscardSnap(false);
       // Wait for Analyzing fade to finish before opening Review pageSheet.
       scheduleAfterModal(() => {
         setReviewOpen(true);
@@ -466,9 +472,11 @@ export function FoodLogScreen(): React.ReactElement {
         fiber: reviewFiber,
       });
       if ('error' in mapped) {
-        Alert.alert('Check this meal', mapped.error);
+        setReviewError(mapped.error);
+        setConfirmDiscardSnap(false);
         return;
       }
+      setReviewError(null);
       updateDb((prev) => ({ ...prev, foods: [...prev.foods, mapped] }));
       clearSnapReviewDraft();
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
@@ -480,21 +488,12 @@ export function FoodLogScreen(): React.ReactElement {
 
   const discardSnapReview = (): void => {
     if (savingSnap) return;
-    const close = (): void => {
-      clearSnapReviewDraft();
-    };
-    if (reviewTier === 'free') {
-      Alert.alert(
-        'Discard this estimate?',
-        'Your free Food Snap was already used to create this estimate. Discarding won’t get another free Snap.',
-        [
-          { text: 'Keep editing', style: 'cancel' },
-          { text: 'Discard', style: 'destructive', onPress: close },
-        ],
-      );
+    if (reviewTier === 'free' && !confirmDiscardSnap) {
+      setConfirmDiscardSnap(true);
+      setReviewError(null);
       return;
     }
-    close();
+    clearSnapReviewDraft();
   };
 
   // Protein state & logic
@@ -502,8 +501,11 @@ export function FoodLogScreen(): React.ReactElement {
   const [customProteinName, setCustomProteinName] = useState('');
   const [customProteinGrams, setCustomProteinGrams] = useState('');
   const [customProteinFiber, setCustomProteinFiber] = useState('');
+  const [customProteinError, setCustomProteinError] = useState<string | null>(null);
   const [fiberLogOpen, setFiberLogOpen] = useState(false);
   const [fiberLogGrams, setFiberLogGrams] = useState('');
+  const [fiberLogError, setFiberLogError] = useState<string | null>(null);
+  const [customWaterError, setCustomWaterError] = useState<string | null>(null);
 
   const proteinTarget = useMemo(() => {
     if (db.profile.weight <= 0) return 0;
@@ -554,10 +556,7 @@ export function FoodLogScreen(): React.ReactElement {
   const onSaveCustomProtein = (): void => {
     const grams = parseLocaleNumber(customProteinGrams);
     if (!Number.isFinite(grams) || grams <= 0) {
-      Alert.alert(
-        'Protein grams needed',
-        'Enter a positive number so Fuel can track today’s protein for you and your clinician.',
-      );
+      setCustomProteinError('Enter a positive protein amount so Fuel can track today’s total.');
       return;
     }
     const fiberRaw = customProteinFiber.trim();
@@ -565,7 +564,7 @@ export function FoodLogScreen(): React.ReactElement {
     if (fiberRaw.length > 0) {
       const f = parseLocaleNumber(fiberRaw);
       if (!Number.isFinite(f) || f < 0) {
-        Alert.alert('Fiber grams', 'Enter a valid fiber amount (0 or more), or leave it blank.');
+        setCustomProteinError('Fiber must be 0 or more, or leave it blank.');
         return;
       }
       fiberGrams = f;
@@ -578,16 +577,17 @@ export function FoodLogScreen(): React.ReactElement {
       setCustomProteinName('');
       setCustomProteinGrams('');
       setCustomProteinFiber('');
+      setCustomProteinError(null);
       setJustLogged('PROTEIN');
     } catch {
-      Alert.alert('Protein grams needed', 'Enter a positive protein gram count.');
+      setCustomProteinError('Enter a positive protein gram count.');
     }
   };
 
   const onSaveFiberOnly = (): void => {
     const grams = parseLocaleNumber(fiberLogGrams);
     if (!Number.isFinite(grams) || grams <= 0) {
-      Alert.alert('Fiber grams needed', 'Enter a positive fiber amount in grams.');
+      setFiberLogError('Enter a positive fiber amount in grams.');
       return;
     }
     try {
@@ -596,14 +596,25 @@ export function FoodLogScreen(): React.ReactElement {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
       setFiberLogOpen(false);
       setFiberLogGrams('');
+      setFiberLogError(null);
       queueComfortToast('Fiber logged');
     } catch {
-      Alert.alert('Fiber grams needed', 'Enter a positive fiber amount in grams.');
+      setFiberLogError('Enter a positive fiber amount in grams.');
     }
   };
 
   const removeFoodEntry = (entry: FoodEntry): void => {
-    Alert.alert('Delete entry?', `${entry.name} (+${entry.proteinGrams} g)`, [
+    const detailParts: string[] = [];
+    if (entry.proteinGrams > 0) detailParts.push(`+${entry.proteinGrams} g protein`);
+    if (entry.fiberGrams != null && Number.isFinite(entry.fiberGrams)) {
+      detailParts.push(`+${Math.round(entry.fiberGrams)} g fiber`);
+    }
+    if (entry.calories != null && Number.isFinite(entry.calories)) {
+      detailParts.push(`+${Math.round(entry.calories)} kcal`);
+    }
+    const detail =
+      detailParts.length > 0 ? `${entry.name} (${detailParts.join(' · ')})` : entry.name;
+    Alert.alert('Delete entry?', detail, [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Delete',
@@ -633,8 +644,7 @@ export function FoodLogScreen(): React.ReactElement {
   const onSaveCustomWater = (): void => {
     const rawVal = parseLocaleNumber(customWaterAmount);
     if (!Number.isFinite(rawVal) || rawVal <= 0) {
-      Alert.alert(
-        'Water amount needed',
+      setCustomWaterError(
         `Enter a positive ${isMetric ? 'ml' : 'oz'} amount so hydration tracking stays accurate.`,
       );
       return;
@@ -656,9 +666,10 @@ export function FoodLogScreen(): React.ReactElement {
       setCustomWaterOpen(false);
       setCustomWaterAmount('');
       setCustomWaterLabel('');
+      setCustomWaterError(null);
       setJustLogged('WATER');
     } catch {
-      Alert.alert('Invalid', 'Enter a positive water amount.');
+      setCustomWaterError('Enter a positive water amount.');
     }
   };
 
@@ -732,7 +743,7 @@ export function FoodLogScreen(): React.ReactElement {
             onPress={openFoodSnap}
             accessibilityRole="button"
             accessibilityLabel="Snap a meal photo"
-            accessibilityHint="Estimates calories and macros, including fiber, from a meal photo"
+            accessibilityHint="Estimates calories, protein, carbs, fat, and fiber from a meal photo"
             hitSlop={8}
             style={({ pressed }) => [
               styles.snapBtn,
@@ -790,7 +801,7 @@ export function FoodLogScreen(): React.ReactElement {
                 },
               ]}
             >
-              🥩 Protein
+              Protein
             </Text>
           </Pressable>
 
@@ -819,7 +830,7 @@ export function FoodLogScreen(): React.ReactElement {
                 },
               ]}
             >
-              💧 Water
+              Water
             </Text>
           </Pressable>
         </View>
@@ -924,7 +935,10 @@ export function FoodLogScreen(): React.ReactElement {
                 <PresetTile key={p.id} preset={p} onPress={() => onProteinPreset(p)} />
               ))}
               <Pressable
-                onPress={() => setCustomProteinOpen(true)}
+                onPress={() => {
+                  setCustomProteinError(null);
+                  setCustomProteinOpen(true);
+                }}
                 accessibilityRole="button"
                 accessibilityLabel="Add custom food entry"
                 accessibilityHint="Opens a sheet to enter a name and protein grams"
@@ -1049,7 +1063,7 @@ export function FoodLogScreen(): React.ReactElement {
               </Text>
 
               <Pressable
-                onPress={() => navigation.navigate('Settings')}
+                onPress={() => navigation.navigate('Settings', { openCalorieGoal: true })}
                 accessibilityRole="button"
                 accessibilityLabel={
                   calorieGoal
@@ -1092,7 +1106,7 @@ export function FoodLogScreen(): React.ReactElement {
               />
 
               <Pressable
-                onPress={() => navigation.navigate('Settings')}
+                onPress={() => navigation.navigate('Settings', { openFiberGoal: true })}
                 accessibilityRole="button"
                 accessibilityLabel={
                   fiberGoal
@@ -1134,6 +1148,7 @@ export function FoodLogScreen(): React.ReactElement {
                 haptic={false}
                 onPress={() => {
                   setFiberLogGrams('');
+                  setFiberLogError(null);
                   setFiberLogOpen(true);
                 }}
                 style={{ marginTop: 14 }}
@@ -1236,8 +1251,8 @@ export function FoodLogScreen(): React.ReactElement {
                   ]}
                 >
                   {waterPct >= 1
-                    ? 'Target hit. Optimal hydration for GLP-1.'
-                    : 'GLP-1 blunts thirst signals. Staying hydrated prevents constipation and headaches.'}
+                    ? 'Target hit. Nice work staying hydrated.'
+                    : 'Thirst can be quiet on shot weeks. A sip now helps comfort later.'}
                 </Text>
               </>
             )}
@@ -1261,7 +1276,10 @@ export function FoodLogScreen(): React.ReactElement {
                 />
               ))}
               <Pressable
-                onPress={() => setCustomWaterOpen(true)}
+                onPress={() => {
+                  setCustomWaterError(null);
+                  setCustomWaterOpen(true);
+                }}
                 accessibilityRole="button"
                 accessibilityLabel="Add custom water amount"
                 accessibilityHint="Opens a sheet to enter a custom water amount"
@@ -1489,7 +1507,11 @@ export function FoodLogScreen(): React.ReactElement {
             </Text>
             <TextInput
               value={reviewName}
-              onChangeText={setReviewName}
+              onChangeText={(t) => {
+                setReviewName(t);
+                setReviewError(null);
+                setConfirmDiscardSnap(false);
+              }}
               placeholder="Meal"
               placeholderTextColor={theme.colors.textMuted}
               {...textKeyboardProps()}
@@ -1500,7 +1522,7 @@ export function FoodLogScreen(): React.ReactElement {
                 {
                   color: theme.colors.text,
                   backgroundColor: theme.colors.surface,
-                  borderColor: theme.colors.border,
+                  borderColor: reviewError ? theme.colors.warning : theme.colors.border,
                   borderRadius: theme.radii.md,
                   marginBottom: 10,
                 },
@@ -1508,7 +1530,13 @@ export function FoodLogScreen(): React.ReactElement {
             />
             <FieldGuide
               required
-              message="Protein grams are required. Other macros are optional — edit anything that looks off."
+              message={
+                reviewError
+                  ? reviewError
+                  : confirmDiscardSnap
+                    ? 'Your free Food Snap was already used for this estimate. Discarding won’t get another free Snap. Tap Discard again to confirm.'
+                    : 'Protein grams are required. Calories, carbs, fat, and fiber are optional — edit anything that looks off.'
+              }
               style={{ marginBottom: 10 }}
             />
 
@@ -1539,7 +1567,11 @@ export function FoodLogScreen(): React.ReactElement {
                   <View style={styles.macroEditRow}>
                     <TextInput
                       value={value}
-                      onChangeText={setter}
+                      onChangeText={(t) => {
+                        setter(t);
+                        setReviewError(null);
+                        setConfirmDiscardSnap(false);
+                      }}
                       keyboardType="decimal-pad"
                       placeholderTextColor={theme.colors.textMuted}
                       {...padKeyboardProps()}
@@ -1577,11 +1609,12 @@ export function FoodLogScreen(): React.ReactElement {
               disabled={savingSnap}
               onPress={() => {
                 Keyboard.dismiss();
+                setConfirmDiscardSnap(false);
                 saveSnapReview();
               }}
             />
             <Button
-              label="Discard"
+              label={confirmDiscardSnap ? 'Discard estimate' : 'Discard'}
               variant="ghost"
               fullWidth
               size="lg"
@@ -1604,7 +1637,10 @@ export function FoodLogScreen(): React.ReactElement {
         animationType="slide"
         transparent
         visible={customProteinOpen}
-        onRequestClose={() => setCustomProteinOpen(false)}
+        onRequestClose={() => {
+          setCustomProteinError(null);
+          setCustomProteinOpen(false);
+        }}
       >
         <KeyboardAvoidingView
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -1614,6 +1650,7 @@ export function FoodLogScreen(): React.ReactElement {
             style={styles.modalBackdrop}
             onPress={() => {
               Keyboard.dismiss();
+              setCustomProteinError(null);
               setCustomProteinOpen(false);
             }}
             accessibilityRole="button"
@@ -1637,7 +1674,10 @@ export function FoodLogScreen(): React.ReactElement {
             </Text>
             <TextInput
               value={customProteinName}
-              onChangeText={setCustomProteinName}
+              onChangeText={(t) => {
+                setCustomProteinName(t);
+                setCustomProteinError(null);
+              }}
               placeholder="e.g. Smoothie (optional)"
               placeholderTextColor={theme.colors.textMuted}
               accessibilityLabel="Food name"
@@ -1654,7 +1694,10 @@ export function FoodLogScreen(): React.ReactElement {
             />
             <TextInput
               value={customProteinGrams}
-              onChangeText={setCustomProteinGrams}
+              onChangeText={(t) => {
+                setCustomProteinGrams(t);
+                setCustomProteinError(null);
+              }}
               placeholder="protein grams"
               placeholderTextColor={theme.colors.textMuted}
               keyboardType="decimal-pad"
@@ -1666,8 +1709,12 @@ export function FoodLogScreen(): React.ReactElement {
                 {
                   color: theme.colors.text,
                   borderColor:
-                    customProteinGrams.length > 0 &&
-                    !(Number.isFinite(parseLocaleNumber(customProteinGrams)) && parseLocaleNumber(customProteinGrams) > 0)
+                    customProteinError ||
+                    (customProteinGrams.length > 0 &&
+                      !(
+                        Number.isFinite(parseLocaleNumber(customProteinGrams)) &&
+                        parseLocaleNumber(customProteinGrams) > 0
+                      ))
                       ? theme.colors.warning
                       : theme.colors.border,
                   borderRadius: theme.radii.md,
@@ -1676,12 +1723,18 @@ export function FoodLogScreen(): React.ReactElement {
             />
             <FieldGuide
               required
-              message="Protein grams required — used for today’s Fuel total and doctor-report trends."
+              message={
+                customProteinError ??
+                'Protein grams required — used for today’s Fuel total and doctor-report trends.'
+              }
               style={{ marginBottom: 12 }}
             />
             <TextInput
               value={customProteinFiber}
-              onChangeText={setCustomProteinFiber}
+              onChangeText={(t) => {
+                setCustomProteinFiber(t);
+                setCustomProteinError(null);
+              }}
               placeholder="fiber grams (optional)"
               placeholderTextColor={theme.colors.textMuted}
               keyboardType="decimal-pad"
@@ -1715,6 +1768,7 @@ export function FoodLogScreen(): React.ReactElement {
                 Keyboard.dismiss();
                 setCustomProteinOpen(false);
                 setCustomProteinFiber('');
+                setCustomProteinError(null);
               }}
               style={{ marginTop: 8 }}
             />
@@ -1728,7 +1782,10 @@ export function FoodLogScreen(): React.ReactElement {
         animationType="slide"
         transparent
         visible={fiberLogOpen}
-        onRequestClose={() => setFiberLogOpen(false)}
+        onRequestClose={() => {
+          setFiberLogError(null);
+          setFiberLogOpen(false);
+        }}
       >
         <KeyboardAvoidingView
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -1738,6 +1795,7 @@ export function FoodLogScreen(): React.ReactElement {
             style={styles.modalBackdrop}
             onPress={() => {
               Keyboard.dismiss();
+              setFiberLogError(null);
               setFiberLogOpen(false);
             }}
             accessibilityRole="button"
@@ -1762,7 +1820,10 @@ export function FoodLogScreen(): React.ReactElement {
             </Text>
             <TextInput
               value={fiberLogGrams}
-              onChangeText={setFiberLogGrams}
+              onChangeText={(t) => {
+                setFiberLogGrams(t);
+                setFiberLogError(null);
+              }}
               placeholder="fiber grams"
               placeholderTextColor={theme.colors.textMuted}
               keyboardType="decimal-pad"
@@ -1773,12 +1834,22 @@ export function FoodLogScreen(): React.ReactElement {
                 theme.typography.body,
                 {
                   color: theme.colors.text,
-                  borderColor: theme.colors.border,
+                  borderColor: fiberLogError ? theme.colors.warning : theme.colors.border,
                   borderRadius: theme.radii.md,
                   marginTop: 16,
                 },
               ]}
             />
+            {fiberLogError ? (
+              <Text
+                style={[
+                  theme.typography.caption,
+                  { color: theme.colors.warning, marginTop: 8, lineHeight: 18 },
+                ]}
+              >
+                {fiberLogError}
+              </Text>
+            ) : null}
             <Button
               label="Save"
               fullWidth
@@ -1798,6 +1869,7 @@ export function FoodLogScreen(): React.ReactElement {
                 Keyboard.dismiss();
                 setFiberLogOpen(false);
                 setFiberLogGrams('');
+                setFiberLogError(null);
               }}
               style={{ marginTop: 8 }}
             />
@@ -1810,7 +1882,10 @@ export function FoodLogScreen(): React.ReactElement {
         animationType="slide"
         transparent
         visible={customWaterOpen}
-        onRequestClose={() => setCustomWaterOpen(false)}
+        onRequestClose={() => {
+          setCustomWaterError(null);
+          setCustomWaterOpen(false);
+        }}
       >
         <KeyboardAvoidingView
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -1820,6 +1895,7 @@ export function FoodLogScreen(): React.ReactElement {
             style={styles.modalBackdrop}
             onPress={() => {
               Keyboard.dismiss();
+              setCustomWaterError(null);
               setCustomWaterOpen(false);
             }}
             accessibilityRole="button"
@@ -1848,7 +1924,10 @@ export function FoodLogScreen(): React.ReactElement {
             />
             <TextInput
               value={customWaterAmount}
-              onChangeText={setCustomWaterAmount}
+              onChangeText={(t) => {
+                setCustomWaterAmount(t);
+                setCustomWaterError(null);
+              }}
               placeholder={isMetric ? 'e.g. 350' : 'e.g. 12'}
               placeholderTextColor={theme.colors.textMuted}
               keyboardType="decimal-pad"
@@ -1859,14 +1938,27 @@ export function FoodLogScreen(): React.ReactElement {
                 theme.typography.body,
                 {
                   color: theme.colors.text,
-                  borderColor: theme.colors.border,
+                  borderColor: customWaterError ? theme.colors.warning : theme.colors.border,
                   borderRadius: theme.radii.md,
                 },
               ]}
             />
+            {customWaterError ? (
+              <Text
+                style={[
+                  theme.typography.caption,
+                  { color: theme.colors.warning, marginBottom: 8, lineHeight: 18 },
+                ]}
+              >
+                {customWaterError}
+              </Text>
+            ) : null}
             <TextInput
               value={customWaterLabel}
-              onChangeText={setCustomWaterLabel}
+              onChangeText={(t) => {
+                setCustomWaterLabel(t);
+                setCustomWaterError(null);
+              }}
               placeholder="Label (optional, e.g. Tea, Tumbler)"
               placeholderTextColor={theme.colors.textMuted}
               accessibilityLabel="Optional container label"
@@ -1898,6 +1990,7 @@ export function FoodLogScreen(): React.ReactElement {
               onPress={() => {
                 Keyboard.dismiss();
                 setCustomWaterOpen(false);
+                setCustomWaterError(null);
               }}
               style={{ marginTop: 8 }}
             />

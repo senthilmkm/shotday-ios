@@ -74,7 +74,7 @@ function ProtectedWeeklyProgressScreen(): React.ReactElement {
   return (
     <ProtectedFeature
       title="Unlock weekly milestones"
-      body="Pro unlocks progress score, weight milestones, and weekly rhythm."
+      body="Pro unlocks progress score, weight milestones, fiber for the week, and weekly rhythm."
       onClose={() => safeGoBack(navigation)}
     >
       <WeeklyProgressScreen />

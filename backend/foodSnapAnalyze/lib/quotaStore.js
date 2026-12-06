@@ -47,6 +47,29 @@ function createQuotaStore(db) {
       );
     },
 
+    /**
+     * Atomically claim the lifetime free Snap for this key.
+     * Returns true if this caller won the claim; false if already used.
+     * Claim before upstream analyze so concurrent / crash races cannot
+     * grant a second free estimate.
+     */
+    async claimFreeMirror(key) {
+      if (!key) return false;
+      const ref = db.collection('foodSnapFree').doc(key);
+      return db.runTransaction(async (tx) => {
+        const snap = await tx.get(ref);
+        if (snap.exists && snap.data().used === true) {
+          return false;
+        }
+        tx.set(
+          ref,
+          { used: true, usedAt: new Date().toISOString() },
+          { merge: true },
+        );
+        return true;
+      });
+    },
+
     async rememberRequestId(requestId) {
       if (!requestId) return false;
       const ref = db.collection('foodSnapRequests').doc(requestId);

@@ -310,11 +310,14 @@ function summarizeFiber(
 
   return {
     status: 'READY',
-    label: `Fiber guide hit ${hits} of ${loggedDays} logged day${loggedDays === 1 ? '' : 's'}`,
-    detail:
+    label:
       avgG != null
-        ? `Avg ~${Math.round(avgG)} g · guide ${Math.round(goalG)} g.`
-        : `Soft guide ${Math.round(goalG)} g/day.`,
+        ? `Fiber avg ~${Math.round(avgG)} g on ${loggedDays} logged day${loggedDays === 1 ? '' : 's'}`
+        : `Fiber logged ${loggedDays} day${loggedDays === 1 ? '' : 's'} this cycle`,
+    detail:
+      hits > 0
+        ? `Met your ${Math.round(goalG)} g guide on ${hits} of those days.`
+        : `Soft guide ${Math.round(goalG)} g/day — keep logging when you can.`,
     hits,
     days,
     loggedDays,

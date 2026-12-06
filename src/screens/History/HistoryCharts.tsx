@@ -255,11 +255,11 @@ export function HistoryCharts({ db }: HistoryChartsProps): React.ReactElement {
           }}
           hitSlop={8}
           accessibilityRole="button"
-          accessibilityLabel="Open medication simulator and titration tools"
+          accessibilityLabel="Open medication levels"
           style={({ pressed }) => [{ marginTop: 10, opacity: pressed ? 0.6 : 1 }]}
         >
           <Text style={[theme.typography.captionMedium, { color: theme.colors.primary }]}>
-            Open titration simulator & weight correlation ›
+            Open medication levels ›
           </Text>
         </Pressable>
       </ChartCard>
@@ -273,7 +273,7 @@ export function HistoryCharts({ db }: HistoryChartsProps): React.ReactElement {
         >
           <ChartCard
             title="Active Medication Level (mg)"
-            takeaway={`Subscribe (${PRO_PRICE_SUMMARY}) to see estimated blood levels, 7-day forecast, and titration tools. Shot history stays free.`}
+            takeaway={`Subscribe (${PRO_PRICE_SUMMARY}) to see estimated medication levels and a 7-day forecast. Shot history stays free.`}
             emptyMessage={null}
             theme={theme}
           >

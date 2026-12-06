@@ -172,7 +172,19 @@ export function WeeklyProgressScreen(): React.ReactElement {
         </Card>
 
         {progress.fiber.goalG != null || progress.fiber.loggedDays > 0 ? (
-          <Card style={{ marginBottom: theme.spacing.md }}>
+          <Card
+            style={{ marginBottom: theme.spacing.md }}
+            onPress={
+              progress.fiber.goalG == null
+                ? () => navigation.navigate('MainTabs', { screen: 'Settings', params: { openFiberGoal: true } })
+                : undefined
+            }
+            accessibilityLabel={
+              progress.fiber.goalG == null
+                ? `${progress.fiber.label}. Tap to set a fiber goal in Settings.`
+                : progress.fiber.label
+            }
+          >
             <Text style={[theme.typography.captionMedium, { color: theme.colors.primary }]}>
               FIBER THIS CYCLE
             </Text>

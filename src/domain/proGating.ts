@@ -39,27 +39,27 @@ export type ProOnlyFeature = (typeof PRO_ONLY_FEATURES)[number];
 
 /** What the free tier already includes — shown on Paywall for contrast. */
 export const FREE_FOREVER_SUMMARY = [
-  'Your shot-week ring on Home',
-  'Log shots, food, and how you feel',
+  'Your weekly shot ring on Home',
+  'Log shots, food, symptoms, dose, refill, and weight',
   'One free Food Snap meal estimate',
-  'Dose steps, refill countdown, and weight',
+  'Optional calorie and fiber goals',
   'History, export, and reminders on this iPhone',
 ] as const;
 
 /** Compact paywall bullets — keep the plan picker above the fold. */
 export const PRO_PAYWALL_BULLETS = [
-  'Weekly dose curve and day-by-day tips',
-  'Smarter reminders (shot, check-in, refill)',
+  'Estimated medication levels and day-by-day tips',
+  'Smart alerts for shot day, check-ins, and refill',
   'Doctor-ready PDF (shots, protein, calories, fiber)',
   'Unlimited Food Snap meal estimates',
-  'Weekly Progress, weight milestones, and medication curves',
+  'Weekly Progress, fiber summary, and weight milestones',
 ] as const;
 
 /** Longer cards — kept for docs / Settings detail if needed. Prefer bullets on Paywall. */
 export const PRO_PAYWALL_BENEFITS = [
   {
-    title: 'See how your dose rides through the week',
-    body: 'A simple curve shows when levels tend to peak and when appetite may creep back.',
+    title: 'See how medication levels change through the week',
+    body: 'A simple chart shows when levels tend to peak and when appetite may return.',
   },
   {
     title: 'Daily tips that match your shot week',
@@ -71,7 +71,7 @@ export const PRO_PAYWALL_BENEFITS = [
   },
   {
     title: 'Weekly progress you can see',
-    body: 'A clear look at how consistent you’ve been — and weight trends when you log them.',
+    body: 'Consistency, weight trends when you log them, and a fiber summary when you’ve set a goal or logged fiber.',
   },
   {
     title: 'A PDF report ready for your doctor visit',
@@ -79,7 +79,7 @@ export const PRO_PAYWALL_BENEFITS = [
   },
   {
     title: 'Unlimited Food Snap estimates',
-    body: 'Snap a meal photo for calorie and macro estimates (including fiber). Edit before you save. Logging food by hand stays free. Protein stays first on Fuel.',
+    body: 'Snap a meal photo for calorie, protein, carbs, fat, and fiber estimates. Edit before you save. Logging food by hand stays free. Protein stays first on Fuel.',
   },
 ] as const;
 

@@ -41,7 +41,7 @@ describe('pro gating contract', () => {
 
   it('paywall benefits focus on Pro outcomes without gating shot logging', () => {
     expect(PRO_PAYWALL_BENEFITS.map((item) => item.title)).toEqual([
-      'See how your dose rides through the week',
+      'See how medication levels change through the week',
       'Daily tips that match your shot week',
       'Helpful reminders at the right time',
       'Weekly progress you can see',
@@ -51,8 +51,9 @@ describe('pro gating contract', () => {
   });
 
   it('paywall free summary lists core logging without Pro extras', () => {
-    expect(FREE_FOREVER_SUMMARY.join(' ').toLowerCase()).toMatch(/shot|trough/);
+    expect(FREE_FOREVER_SUMMARY.join(' ').toLowerCase()).toMatch(/shot/);
     expect(FREE_FOREVER_SUMMARY.join(' ').toLowerCase()).toMatch(/food snap/);
+    expect(FREE_FOREVER_SUMMARY.join(' ').toLowerCase()).toMatch(/calorie|fiber/);
     expect(FREE_FOREVER_SUMMARY.join(' ').toLowerCase()).not.toContain('doctor');
     expect(PRO_PAYWALL_BENEFITS.map((b) => b.title).join(' ').toLowerCase()).toMatch(/food snap/);
   });
@@ -62,7 +63,7 @@ describe('pro gating contract', () => {
     expect(PRO_PAYWALL_BULLETS.join(' ').toLowerCase()).toMatch(/food snap/);
     expect(PRO_PAYWALL_BULLETS.join(' ').toLowerCase()).toMatch(/pdf/);
     expect(PRO_PAYWALL_BULLETS.join(' ').toLowerCase()).toMatch(/calorie|fiber/);
-    expect(PRO_PAYWALL_BULLETS.join(' ').toLowerCase()).toMatch(/weekly progress|medication/);
+    expect(PRO_PAYWALL_BULLETS.join(' ').toLowerCase()).toMatch(/weekly progress|medication|smart alerts/);
   });
 });
 

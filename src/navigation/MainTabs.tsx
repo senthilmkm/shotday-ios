@@ -18,7 +18,12 @@ export type MainTabsParamList = {
   Shot: undefined;
   Food: { initialTab?: 'PROTEIN' | 'WATER'; openSnap?: boolean } | undefined;
   Symptoms: undefined;
-  Settings: undefined;
+  Settings:
+    | {
+        openCalorieGoal?: boolean;
+        openFiberGoal?: boolean;
+      }
+    | undefined;
 };
 
 const Tab = createBottomTabNavigator<MainTabsParamList>();

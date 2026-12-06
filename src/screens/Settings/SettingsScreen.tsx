@@ -1,5 +1,5 @@
-import { useFocusEffect, useNavigation } from '@react-navigation/native';
-import type { CompositeNavigationProp } from '@react-navigation/native';
+import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
+import type { CompositeNavigationProp, RouteProp } from '@react-navigation/native';
 import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
 import { useBottomSafePad } from '../../hooks/useBottomSafePad';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
@@ -8,7 +8,7 @@ import * as Application from 'expo-application';
 import Constants from 'expo-constants';
 import * as Haptics from 'expo-haptics';
 import * as Notifications from 'expo-notifications';
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { FoodSnapAIConsentModal } from '../../components/FoodSnapAIConsentModal';
 import {
   ActivityIndicator,
@@ -75,6 +75,8 @@ type Nav = CompositeNavigationProp<
   NativeStackNavigationProp<AppStackParamList>
 >;
 
+type SettingsRoute = RouteProp<MainTabsParamList, 'Settings'>;
+
 const DAYS: { value: DayOfWeek; label: string }[] = [
   { value: 'MONDAY', label: 'Mon' },
   { value: 'TUESDAY', label: 'Tue' },
@@ -134,12 +136,14 @@ function resolveAppBuild(): string {
     Constants.expoConfig as { android?: { versionCode?: number } } | null
   )?.android?.versionCode;
   if (androidCode != null) return String(androidCode);
-  return '—';
+  // Expo Go / missing native build metadata — avoid a bare dash that looks broken.
+  return 'dev';
 }
 
 export function SettingsScreen(): React.ReactElement {
   const theme = useTheme();
   const navigation = useNavigation<Nav>();
+  const route = useRoute<SettingsRoute>();
   const tabBarHeight = useBottomTabBarHeight();
   const sheetBottomPad = useBottomSafePad(20);
   const { db, updateDb, resetDb } = useShotdayDb();
@@ -176,12 +180,44 @@ export function SettingsScreen(): React.ReactElement {
       ? String(profile.dailyCalorieGoalKcal)
       : '',
   );
+  const [calorieGoalError, setCalorieGoalError] = useState<string | null>(null);
   const [fiberGoalSheetOpen, setFiberGoalSheetOpen] = useState(false);
   const [draftFiberGoal, setDraftFiberGoal] = useState(
     profile.dailyFiberGoalG != null && profile.dailyFiberGoalG > 0
       ? String(profile.dailyFiberGoalG)
       : '',
   );
+  const [fiberGoalError, setFiberGoalError] = useState<string | null>(null);
+
+  // Deep links from Home / Fuel “set goal ›” rows.
+  useEffect(() => {
+    if (route.params?.openCalorieGoal) {
+      setDraftCalorieGoal(
+        profile.dailyCalorieGoalKcal != null && profile.dailyCalorieGoalKcal > 0
+          ? String(profile.dailyCalorieGoalKcal)
+          : '',
+      );
+      setCalorieGoalError(null);
+      setCalorieGoalSheetOpen(true);
+      navigation.setParams({ openCalorieGoal: undefined });
+    }
+    if (route.params?.openFiberGoal) {
+      setDraftFiberGoal(
+        profile.dailyFiberGoalG != null && profile.dailyFiberGoalG > 0
+          ? String(profile.dailyFiberGoalG)
+          : '',
+      );
+      setFiberGoalError(null);
+      setFiberGoalSheetOpen(true);
+      navigation.setParams({ openFiberGoal: undefined });
+    }
+  }, [
+    route.params?.openCalorieGoal,
+    route.params?.openFiberGoal,
+    navigation,
+    profile.dailyCalorieGoalKcal,
+    profile.dailyFiberGoalG,
+  ]);
 
   // Quiet-hours overlap warnings — if the user accidentally schedules
   // their shot reminder at 11 PM with quiet hours 10 PM → 7 AM, iOS
@@ -491,7 +527,7 @@ export function SettingsScreen(): React.ReactElement {
                   if (result.error === 'unavailable') {
                     Alert.alert(
                       'Unavailable here',
-                      'Restore requires a native App Store build.',
+                      'Restore needs an App Store or TestFlight install of Shotday.',
                     );
                     return;
                   }
@@ -967,7 +1003,7 @@ export function SettingsScreen(): React.ReactElement {
                 AI meal analysis
               </Text>
               <Text style={[theme.typography.caption, { color: theme.colors.textMuted, marginTop: 2, lineHeight: 18 }]}>
-                Lets Food Snap send a meal photo you choose to Google Gemini for calorie and macro estimates (including fiber). Turn off anytime; meals you already saved stay on this phone.
+                Lets Food Snap estimate calories, protein, carbs, fat, and fiber from a meal photo you choose. Turn off anytime; meals you already saved stay on this phone.
               </Text>
             </View>
             <Switch
@@ -989,7 +1025,7 @@ export function SettingsScreen(): React.ReactElement {
               }
               Alert.alert(
                 'Doctor visit report',
-                'A clinician-ready GLP-1 progress summary is included with Shotday Pro. Logging shots, food, and symptoms stays free.',
+                'A doctor-ready progress summary is included with Shotday Pro. Logging shots, food, and symptoms stays free.',
                 [
                   { text: 'Not now', style: 'cancel' },
                   { text: 'See Pro plans', onPress: openPaywall },
@@ -1018,7 +1054,7 @@ export function SettingsScreen(): React.ReactElement {
               </Text>
               <Text style={[theme.typography.caption, { color: theme.colors.textMuted, marginTop: 2 }]}>
                 {ent === 'PRO'
-                  ? 'Create and share a GLP-1 progress summary'
+                  ? 'Create and share a progress summary for your doctor visit'
                   : 'Requires Pro — tap to see plans'}
               </Text>
             </View>
@@ -1400,11 +1436,14 @@ export function SettingsScreen(): React.ReactElement {
               Daily calorie goal
             </Text>
             <Text style={[theme.typography.caption, { color: theme.colors.textMuted, marginTop: 4, lineHeight: 18 }]}>
-              Optional guide on Fuel. Leave blank to turn it off. Not medical advice — use a number from your clinician if you have one.
+              Optional guide on Fuel. Leave blank to turn it off. Not medical advice — use a number from your doctor if you have one.
             </Text>
             <TextInput
               value={draftCalorieGoal}
-              onChangeText={setDraftCalorieGoal}
+              onChangeText={(t) => {
+                setDraftCalorieGoal(t);
+                setCalorieGoalError(null);
+              }}
               placeholder="1800"
               placeholderTextColor={theme.colors.textMuted}
               keyboardType="number-pad"
@@ -1416,21 +1455,32 @@ export function SettingsScreen(): React.ReactElement {
                 theme.typography.title,
                 {
                   color: theme.colors.text,
-                  borderColor: theme.colors.border,
+                  borderColor: calorieGoalError ? theme.colors.warning : theme.colors.border,
                   borderRadius: theme.radii.md,
                   marginTop: 16,
                   textAlign: 'center',
                 },
               ]}
             />
-            <Text
-              style={[
-                theme.typography.caption,
-                { color: theme.colors.textMuted, marginTop: 10, lineHeight: 18 },
-              ]}
-            >
-              Shown as “left vs goal” on Fuel. Protein still comes first.
-            </Text>
+            {calorieGoalError ? (
+              <Text
+                style={[
+                  theme.typography.caption,
+                  { color: theme.colors.warning, marginTop: 8, lineHeight: 18 },
+                ]}
+              >
+                {calorieGoalError}
+              </Text>
+            ) : (
+              <Text
+                style={[
+                  theme.typography.caption,
+                  { color: theme.colors.textMuted, marginTop: 10, lineHeight: 18 },
+                ]}
+              >
+                Shown as “left vs goal” on Fuel. Protein still comes first.
+              </Text>
+            )}
             <Button
               label="Save goal"
               fullWidth
@@ -1439,12 +1489,12 @@ export function SettingsScreen(): React.ReactElement {
                 Keyboard.dismiss();
                 const parsed = parseDailyCalorieGoal(draftCalorieGoal);
                 if (draftCalorieGoal.trim().length > 0 && parsed == null) {
-                  Alert.alert(
-                    'Enter a valid goal',
+                  setCalorieGoalError(
                     'Use a whole number like 1800, or clear the field and tap Turn off.',
                   );
                   return;
                 }
+                setCalorieGoalError(null);
                 updateDb((prev) => ({
                   ...prev,
                   profile: { ...prev.profile, dailyCalorieGoalKcal: parsed },
@@ -1461,6 +1511,7 @@ export function SettingsScreen(): React.ReactElement {
               haptic={false}
               onPress={() => {
                 Keyboard.dismiss();
+                setCalorieGoalError(null);
                 updateDb((prev) => ({
                   ...prev,
                   profile: { ...prev.profile, dailyCalorieGoalKcal: null },
@@ -1477,6 +1528,7 @@ export function SettingsScreen(): React.ReactElement {
               haptic={false}
               onPress={() => {
                 Keyboard.dismiss();
+                setCalorieGoalError(null);
                 setCalorieGoalSheetOpen(false);
               }}
               style={{ marginTop: 4 }}
@@ -1517,11 +1569,14 @@ export function SettingsScreen(): React.ReactElement {
               Daily fiber goal
             </Text>
             <Text style={[theme.typography.caption, { color: theme.colors.textMuted, marginTop: 4, lineHeight: 18 }]}>
-              Optional guide on Fuel. Leave blank to turn it off. Not medical advice — use a number from your clinician if you have one.
+              Optional guide on Fuel. Leave blank to turn it off. Not medical advice — use a number from your doctor if you have one.
             </Text>
             <TextInput
               value={draftFiberGoal}
-              onChangeText={setDraftFiberGoal}
+              onChangeText={(t) => {
+                setDraftFiberGoal(t);
+                setFiberGoalError(null);
+              }}
               placeholder="25"
               placeholderTextColor={theme.colors.textMuted}
               keyboardType="number-pad"
@@ -1533,21 +1588,32 @@ export function SettingsScreen(): React.ReactElement {
                 theme.typography.title,
                 {
                   color: theme.colors.text,
-                  borderColor: theme.colors.border,
+                  borderColor: fiberGoalError ? theme.colors.warning : theme.colors.border,
                   borderRadius: theme.radii.md,
                   marginTop: 16,
                   textAlign: 'center',
                 },
               ]}
             />
-            <Text
-              style={[
-                theme.typography.caption,
-                { color: theme.colors.textMuted, marginTop: 10, lineHeight: 18 },
-              ]}
-            >
-              Counts Food Snap estimates and fiber you enter by hand. Protein still comes first.
-            </Text>
+            {fiberGoalError ? (
+              <Text
+                style={[
+                  theme.typography.caption,
+                  { color: theme.colors.warning, marginTop: 8, lineHeight: 18 },
+                ]}
+              >
+                {fiberGoalError}
+              </Text>
+            ) : (
+              <Text
+                style={[
+                  theme.typography.caption,
+                  { color: theme.colors.textMuted, marginTop: 10, lineHeight: 18 },
+                ]}
+              >
+                Counts Food Snap estimates and fiber you enter by hand. Protein still comes first.
+              </Text>
+            )}
             <Button
               label="Save goal"
               fullWidth
@@ -1556,12 +1622,12 @@ export function SettingsScreen(): React.ReactElement {
                 Keyboard.dismiss();
                 const parsed = parseDailyFiberGoal(draftFiberGoal);
                 if (draftFiberGoal.trim().length > 0 && parsed == null) {
-                  Alert.alert(
-                    'Enter a valid goal',
+                  setFiberGoalError(
                     'Use a whole number like 25, or clear the field and tap Turn off.',
                   );
                   return;
                 }
+                setFiberGoalError(null);
                 updateDb((prev) => ({
                   ...prev,
                   profile: { ...prev.profile, dailyFiberGoalG: parsed },
@@ -1578,6 +1644,7 @@ export function SettingsScreen(): React.ReactElement {
               haptic={false}
               onPress={() => {
                 Keyboard.dismiss();
+                setFiberGoalError(null);
                 updateDb((prev) => ({
                   ...prev,
                   profile: { ...prev.profile, dailyFiberGoalG: null },
@@ -1594,6 +1661,7 @@ export function SettingsScreen(): React.ReactElement {
               haptic={false}
               onPress={() => {
                 Keyboard.dismiss();
+                setFiberGoalError(null);
                 setFiberGoalSheetOpen(false);
               }}
               style={{ marginTop: 4 }}

@@ -219,7 +219,45 @@ async function foodSnapAnalyze(req, res) {
   }
 
   // ── Free path: 1 lifetime ────────────────────────────────────
+  // Claim quota BEFORE analyze so uninstall/reinstall, concurrent taps,
+  // or a crash after success cannot mint a second free Snap.
   if (deviceBit0 || mirrorUsed) {
+    return bad(res, 429, 'QUOTA_EXCEEDED', 'You’ve used your free Food Snap. Try Pro for more estimates.', {
+      tier: 'free',
+      remaining: 0,
+      upgrade: true,
+      request_id: requestId,
+    });
+  }
+
+  // DeviceCheck bit first — survives wipe/reinstall on the same iPhone.
+  if (!DEV_BYPASS && deviceCheckToken) {
+    const updated = await setFreeSnapBitUsed(deviceCheckToken, process.env);
+    if (!updated.ok) {
+      return bad(
+        res,
+        503,
+        'TEMP_UNAVAILABLE',
+        'Food Snap is briefly unavailable. Try again in a moment, or log protein by hand.',
+        { request_id: requestId, tier: 'free' },
+      );
+    }
+  }
+
+  let claimed = false;
+  try {
+    claimed = await store.claimFreeMirror(mirrorKey);
+  } catch (e) {
+    console.warn('[foodSnapAnalyze] free mirror claim failed', e);
+    return bad(
+      res,
+      503,
+      'TEMP_UNAVAILABLE',
+      'Food Snap is briefly unavailable. Try again in a moment, or log protein by hand.',
+      { request_id: requestId, tier: 'free' },
+    );
+  }
+  if (!claimed) {
     return bad(res, 429, 'QUOTA_EXCEEDED', 'You’ve used your free Food Snap. Try Pro for more estimates.', {
       tier: 'free',
       remaining: 0,
@@ -230,18 +268,6 @@ async function foodSnapAnalyze(req, res) {
 
   try {
     const data = await forwardToAnalyzeMeal(imageBase64, rcAppUserId);
-    // Mark consumed after success
-    if (!DEV_BYPASS && deviceCheckToken) {
-      const updated = await setFreeSnapBitUsed(deviceCheckToken, process.env);
-      if (!updated.ok) {
-        console.warn('[foodSnapAnalyze] failed to set DeviceCheck bit after success');
-      }
-    }
-    try {
-      await store.markFreeMirrorUsed(mirrorKey);
-    } catch (e) {
-      console.warn('[foodSnapAnalyze] free mirror write failed', e);
-    }
 
     return res.status(200).json({
       ok: true,
@@ -259,6 +285,7 @@ async function foodSnapAnalyze(req, res) {
       request_id: requestId,
     });
   } catch (e) {
+    // Quota already claimed — do not refund (blocks fail-then-retry abuse).
     console.warn('[foodSnapAnalyze] upstream free', e);
     return bad(res, 502, e.code || 'UPSTREAM_ERROR', 'Couldn’t estimate that meal. Try again or log protein by hand.', {
       request_id: requestId,
