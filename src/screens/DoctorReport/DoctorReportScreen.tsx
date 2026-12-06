@@ -27,6 +27,7 @@ import {
 import { useShotdayDb } from '../../hooks/useShotdayDb';
 import { useTheme } from '../../theme/ThemeProvider';
 import type { AppStackParamList } from '../../navigation/AppNavigator';
+import { deferPresentation } from '../../utils/deferPresentation';
 import { safeGoBack } from '../../utils/safeGoBack';
 import { shareHtmlAsPdf } from '../../utils/sharePdf';
 import { destinationForDoctorReportGap } from './doctorReportGapNav';
@@ -59,11 +60,15 @@ export function DoctorReportScreen(): React.ReactElement {
   const openGap = (gap: TrackingGap): void => {
     Haptics.selectionAsync().catch(() => {});
     const dest = destinationForDoctorReportGap(gap.id);
-    if (dest.kind === 'stack') {
-      navigation.navigate(dest.screen);
-      return;
-    }
-    navigation.navigate('MainTabs', dest.params);
+    // Doctor Report is a stack modal — wait for dismiss/transition before
+    // opening DoseLadder or Home's weight sheet (iOS presentation race).
+    deferPresentation(() => {
+      if (dest.kind === 'stack') {
+        navigation.navigate(dest.screen);
+        return;
+      }
+      navigation.navigate('MainTabs', dest.params);
+    });
   };
 
   useEffect(() => {
@@ -92,7 +97,10 @@ export function DoctorReportScreen(): React.ReactElement {
           {
             text: 'Share anyway',
             onPress: () => {
-              void shareReport();
+              // Wait for Alert dismiss before presenting the iOS share sheet.
+              deferPresentation(() => {
+                void shareReport();
+              });
             },
           },
         ],

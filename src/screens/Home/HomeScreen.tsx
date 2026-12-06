@@ -174,10 +174,13 @@ export function HomeScreen(): React.ReactElement {
   };
 
   // Doctor Report weight gaps deep-link here with openWeight=true.
+  // Defer until the Doctor Report modal (or other UI) finishes dismissing.
   useEffect(() => {
     if (!route.params?.openWeight) return;
     navigation.setParams({ openWeight: undefined });
-    openWeightSheet();
+    return deferPresentation(() => {
+      openWeightSheet();
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- open once per param
   }, [route.params?.openWeight]);
 

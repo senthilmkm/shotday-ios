@@ -129,7 +129,11 @@ export function FoodLogScreen(): React.ReactElement {
   useEffect(() => {
     if (!route.params?.openSnap) return;
     navigation.setParams({ openSnap: undefined });
-    openFoodSnap();
+    // Defer until tab transition finishes — consent Modal / ActionSheet in the
+    // same tick as navigate('Food') blanks the window on iOS.
+    return deferPresentation(() => {
+      openFoodSnap();
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- open once per param
   }, [route.params?.openSnap]);
 
