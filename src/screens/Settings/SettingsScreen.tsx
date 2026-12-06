@@ -1,6 +1,7 @@
 import { useNavigation } from '@react-navigation/native';
 import type { CompositeNavigationProp } from '@react-navigation/native';
 import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
+import { useBottomSafePad } from '../../hooks/useBottomSafePad';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import Constants from 'expo-constants';
@@ -92,6 +93,7 @@ export function SettingsScreen(): React.ReactElement {
   const theme = useTheme();
   const navigation = useNavigation<Nav>();
   const tabBarHeight = useBottomTabBarHeight();
+  const sheetBottomPad = useBottomSafePad(20);
   const { db, updateDb, resetDb } = useShotdayDb();
   const { requireProAccess } = useProAccess();
   const profile = db.profile;
@@ -682,6 +684,63 @@ export function SettingsScreen(): React.ReactElement {
           </Pressable>
         </Section>
 
+        {/* ─── Food Snap AI ──────────────────────────────── */}
+        <Section title="FOOD SNAP" theme={theme}>
+          <View
+            style={[
+              styles.row,
+              {
+                backgroundColor: theme.colors.surface,
+                borderRadius: theme.radii.md,
+              },
+            ]}
+          >
+            <View style={{ flex: 1, paddingRight: 12 }}>
+              <Text style={[theme.typography.bodyMedium, { color: theme.colors.text }]}>
+                AI meal analysis
+              </Text>
+              <Text style={[theme.typography.caption, { color: theme.colors.textMuted, marginTop: 2, lineHeight: 18 }]}>
+                Lets Food Snap send a meal photo you choose to Google Gemini for calorie estimates. Turn off anytime; meals you already saved stay on this phone.
+              </Text>
+            </View>
+            <Switch
+              value={profile.hasConsentedAiMealAnalysis === true}
+              onValueChange={(next) =>
+                updateDb((prev) => ({
+                  ...prev,
+                  profile: { ...prev.profile, hasConsentedAiMealAnalysis: next },
+                }))
+              }
+              trackColor={{ false: theme.colors.border, true: theme.colors.primary }}
+              accessibilityLabel="AI meal analysis"
+            />
+          </View>
+          <Pressable
+            onPress={() => Linking.openURL(PRIVACY_URL).catch(() => {})}
+            accessibilityRole="link"
+            accessibilityLabel="Open Privacy Policy"
+            style={({ pressed }) => [
+              styles.row,
+              {
+                backgroundColor: theme.colors.surface,
+                borderRadius: theme.radii.md,
+                marginTop: 8,
+                opacity: pressed ? 0.85 : 1,
+              },
+            ]}
+          >
+            <View style={{ flex: 1 }}>
+              <Text style={[theme.typography.bodyMedium, { color: theme.colors.text }]}>
+                Privacy Policy
+              </Text>
+              <Text style={[theme.typography.caption, { color: theme.colors.textMuted, marginTop: 2 }]}>
+                How meal photos are handled
+              </Text>
+            </View>
+            <Text style={[theme.typography.bodyMedium, { color: theme.colors.primary }]}>›</Text>
+          </Pressable>
+        </Section>
+
         {/* ─── Data export ───────────────────────────────── */}
         <Section title="YOUR DATA" theme={theme}>
           <Pressable
@@ -826,7 +885,17 @@ export function SettingsScreen(): React.ReactElement {
                 Shotday
               </Text>
               <Text style={[theme.typography.caption, { color: theme.colors.textMuted, marginTop: 2 }]}>
-                v{Constants.expoConfig?.version ?? '0.1.0'} · {Platform.OS}
+                Version{' '}
+                {Constants.nativeApplicationVersion ??
+                  Constants.expoConfig?.version ??
+                  '1.1.0'}
+                {' · '}
+                Build{' '}
+                {Constants.nativeBuildVersion ??
+                  String(
+                    (Constants.expoConfig as { ios?: { buildNumber?: string } } | null)?.ios
+                      ?.buildNumber ?? '—',
+                  )}
               </Text>
             </View>
           </View>
@@ -912,6 +981,7 @@ export function SettingsScreen(): React.ReactElement {
                 backgroundColor: theme.colors.surface,
                 borderTopLeftRadius: theme.radii.xl,
                 borderTopRightRadius: theme.radii.xl,
+                paddingBottom: sheetBottomPad,
               },
             ]}
           >
@@ -982,6 +1052,7 @@ export function SettingsScreen(): React.ReactElement {
                 backgroundColor: theme.colors.surface,
                 borderTopLeftRadius: theme.radii.xl,
                 borderTopRightRadius: theme.radii.xl,
+                paddingBottom: sheetBottomPad,
               },
             ]}
           >
@@ -1135,8 +1206,8 @@ function labelForEntitlement(ent: string): string {
 
 function sublabelForEntitlement(ent: string): string {
   return ent === 'PRO'
-    ? 'Coach, levels, alerts, milestones, and doctor reports are active'
-    : 'Logging is free. Pro adds insights with a 14-day free trial via Apple';
+    ? 'Insights, alerts, reports, and unlimited Food Snap are active'
+    : 'Logging is free. Pro adds insights and unlimited Food Snap — 7-day trial via Apple';
 }
 
 const styles = StyleSheet.create({
@@ -1163,7 +1234,7 @@ const styles = StyleSheet.create({
   },
   modalRoot: { flex: 1, justifyContent: 'flex-end' },
   modalBackdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.4)' },
-  modalCard: { padding: 24, paddingBottom: 36 },
+  modalCard: { padding: 24 },
   modalInput: {
     borderWidth: 1,
     paddingHorizontal: 14,

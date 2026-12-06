@@ -1,7 +1,7 @@
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { HeartPulse, House, Settings as SettingsIcon, Syringe, Utensils } from 'lucide-react-native';
 import React from 'react';
-import { Platform } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BodyDiagramScreen } from '../screens/Injection/BodyDiagramScreen';
 import { FoodLogScreen } from '../screens/Food/FoodLogScreen';
 import { HomeScreen } from '../screens/Home/HomeScreen';
@@ -16,7 +16,7 @@ import { useTheme } from '../theme/ThemeProvider';
 export type MainTabsParamList = {
   Home: undefined;
   Shot: undefined;
-  Food: { initialTab?: 'PROTEIN' | 'WATER' } | undefined;
+  Food: { initialTab?: 'PROTEIN' | 'WATER'; openSnap?: boolean } | undefined;
   Symptoms: undefined;
   Settings: undefined;
 };
@@ -25,6 +25,10 @@ const Tab = createBottomTabNavigator<MainTabsParamList>();
 
 export function MainTabs(): React.ReactElement {
   const theme = useTheme();
+  const insets = useSafeAreaInsets();
+  // Content row (~50) + top pad + real home-indicator inset (SE → Pro Max).
+  const tabBarBottomPad = Math.max(insets.bottom, 8);
+  const tabBarHeight = 50 + 6 + tabBarBottomPad;
   return (
     <Tab.Navigator
       screenOptions={{
@@ -35,9 +39,9 @@ export function MainTabs(): React.ReactElement {
           backgroundColor: theme.colors.surface,
           borderTopColor: theme.colors.border,
           borderTopWidth: StyleHairline,
-          height: Platform.OS === 'ios' ? 84 : 64,
+          height: tabBarHeight,
           paddingTop: 6,
-          paddingBottom: Platform.OS === 'ios' ? 28 : 8,
+          paddingBottom: tabBarBottomPad,
         },
         tabBarLabelStyle: {
           fontSize: 11,

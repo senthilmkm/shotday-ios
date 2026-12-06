@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { peakMetric } from '../../domain/sideEffects';
 import { useTheme } from '../../theme/ThemeProvider';
 import type { SideEffectEntry, SideEffectMetric } from '../../types/domain';
+import { foodTimelineTitle, isSnapFood } from './foodTimelineCopy';
 import { CHIP_LABEL, METRIC_LABEL, ZONE_LABEL, type TimelineEntry } from './timeline';
 
 type RefillTimelineData = Extract<TimelineEntry, { kind: 'refill' }>['data'];
@@ -48,8 +49,12 @@ export function TimelineRow({ entry, isLast, onLongPress }: TimelineRowProps): R
     detail = dominant.length > 0 ? dominant.join(', ') : `Day ${entry.data.dayAfterShot} after shot`;
   } else if (entry.kind === 'food') {
     icon = <Utensils size={18} color={theme.colors.primary} strokeWidth={2} />;
-    title = `${entry.data.proteinGrams} g protein`;
-    detail = entry.data.name;
+    title = foodTimelineTitle(entry.data);
+    detail = isSnapFood(entry.data)
+      ? 'Food Snap estimate'
+      : entry.data.preset
+        ? 'Protein log'
+        : 'Custom protein log';
   } else if (entry.kind === 'dose-change') {
     icon = <Pill size={18} color={theme.colors.primary} strokeWidth={2} />;
     title = `Moved to ${entry.data.label}`;
@@ -75,22 +80,36 @@ export function TimelineRow({ entry, isLast, onLongPress }: TimelineRowProps): R
 
       <View style={styles.bodyCol}>
         <View style={styles.bodyRow}>
-          <Text style={[theme.typography.bodyMedium, { color: theme.colors.text, flex: 1 }]} numberOfLines={1}>
+          <Text style={[theme.typography.bodyMedium, { color: theme.colors.text, flex: 1 }]} numberOfLines={2}>
             {title}
           </Text>
           <Text style={[theme.typography.caption, { color: theme.colors.textMuted, marginLeft: theme.spacing.sm }]}>
             {time}
           </Text>
         </View>
-        <Text
-          style={[
-            theme.typography.caption,
-            { color: theme.colors.textMuted, marginTop: 2 },
-          ]}
-          numberOfLines={2}
-        >
-          {detail}
-        </Text>
+        <View style={styles.detailRow}>
+          {entry.kind === 'food' && isSnapFood(entry.data) ? (
+            <View
+              style={[
+                styles.snapChip,
+                { backgroundColor: theme.colors.primary + '18' },
+              ]}
+            >
+              <Text style={[theme.typography.captionMedium, { color: theme.colors.primary }]}>
+                SNAP
+              </Text>
+            </View>
+          ) : null}
+          <Text
+            style={[
+              theme.typography.caption,
+              { color: theme.colors.textMuted, flex: 1 },
+            ]}
+            numberOfLines={2}
+          >
+            {detail}
+          </Text>
+        </View>
       </View>
     </>
   );
@@ -188,5 +207,16 @@ const styles = StyleSheet.create({
   bodyRow: {
     flexDirection: 'row',
     alignItems: 'center',
+  },
+  detailRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 2,
+    gap: 6,
+  },
+  snapChip: {
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4,
   },
 });

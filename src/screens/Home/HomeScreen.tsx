@@ -21,12 +21,14 @@ import { TroughDayShareCard } from '../../components/TroughDayShareCard';
 import { QuickLogMicroBar } from '../../components/QuickLogMicroBar';
 import { buildCsv, buildJson } from '../../domain/export';
 import { shouldShowFirstShotTrialPrompt } from '../../domain/firstShotTrialPrompt';
+import { caloriesForDay } from '../../domain/foodCalories';
 import { totalProteinForDay } from '../../domain/food';
 import {
   buildHomeComfortInsight,
   shouldShowShotReminderPrompt,
 } from '../../domain/homeComfort';
 import { buildHomeNextStep } from '../../domain/homeNextStep';
+import { isFoodSnapFlowActive } from '../../foodSnap/foodSnapFlowSession';
 import { summarizeActiveLevel } from '../../domain/medicationLevel';
 import { buildTroughDayState } from '../../domain/troughDay';
 import { proteinProgress, proteinTargetGrams } from '../../domain/protein';
@@ -167,8 +169,21 @@ export function HomeScreen(): React.ReactElement {
     navigation.navigate('Symptoms');
   };
 
-  const openFoodLog = (initialTab: 'PROTEIN' | 'WATER' = 'PROTEIN'): void => {
-    navigation.navigate('Food', { initialTab });
+  const openFoodLog = (
+    initialTab: 'PROTEIN' | 'WATER' = 'PROTEIN',
+    opts?: { openSnap?: boolean },
+  ): void => {
+    navigation.navigate('Food', {
+      initialTab,
+      ...(opts?.openSnap ? { openSnap: true } : {}),
+    });
+  };
+
+  const markFoodSnapHomeTipSeen = (): void => {
+    updateDb((prev) => ({
+      ...prev,
+      profile: { ...prev.profile, hasSeenFoodSnapHomeTip: true },
+    }));
   };
 
   const openRefill = (): void => {
@@ -300,6 +315,10 @@ export function HomeScreen(): React.ReactElement {
     [db.foods, today],
   );
   const proteinPct = proteinProgress(proteinTodayG, proteinTarget);
+  const caloriesToday = useMemo(
+    () => caloriesForDay(db.foods, today),
+    [db.foods, today],
+  );
 
   // Water / Hydration
   const isMetric = db.profile.weightUnit === 'KG';
@@ -361,6 +380,7 @@ export function HomeScreen(): React.ReactElement {
   useEffect(() => {
     if (!isFocused) return;
     if (firstShotTrialHandledThisSession || firstShotTrialOpen) return;
+    if (isFoodSnapFlowActive()) return;
     if (
       weightSheetOpen ||
       alertsOpen ||
@@ -405,6 +425,7 @@ export function HomeScreen(): React.ReactElement {
     if (!isFocused) return;
     if (shotReminderHandledThisSession || shotReminderOpen) return;
     if (firstShotTrialOpen) return;
+    if (isFoodSnapFlowActive()) return;
     // Don't compete with an eligible (not-yet-shown) first-shot trial.
     if (shouldShowFirstShotTrialPrompt(db, hasProAccess)) return;
     if (weightSheetOpen || alertsOpen || shareCardOpen || troughShareOpen || reviewPromptOpen) {
@@ -442,6 +463,7 @@ export function HomeScreen(): React.ReactElement {
   useEffect(() => {
     if (!isFocused) return;
     if (firstShotTrialOpen || shotReminderOpen) return;
+    if (isFoodSnapFlowActive()) return;
     if (reviewPromptShownThisSession || reviewPromptOpen) return;
     if (weightSheetOpen || alertsOpen || shareCardOpen || troughShareOpen) return;
     if (!shouldShowSoftReviewPrompt(db, today)) return;
@@ -524,12 +546,21 @@ export function HomeScreen(): React.ReactElement {
       }));
       return;
     }
+    if (comfortInsight.kind === 'FOOD_SNAP') {
+      markFoodSnapHomeTipSeen();
+      return;
+    }
     if (comfortInsight.kind === 'FREE_FOREVER') {
       updateDb((prev) => ({
         ...prev,
         profile: { ...prev.profile, hasSeenFreeForeverTip: true },
       }));
     }
+  };
+
+  const tryFoodSnapFromHomeTip = (): void => {
+    markFoodSnapHomeTipSeen();
+    openFoodLog('PROTEIN', { openSnap: true });
   };
 
   const closeReviewPrompt = (): void => {
@@ -746,6 +777,23 @@ export function HomeScreen(): React.ReactElement {
             <Text style={[theme.typography.bodyMedium, { color: theme.colors.primary, marginTop: 12 }]}>
               {nextStep.cta}
             </Text>
+            {nextStep.action === 'FOOD' ? (
+              <Pressable
+                onPress={(e) => {
+                  // Nested pressable — open Fuel Snap discovery without starting camera from Home.
+                  e?.stopPropagation?.();
+                  openFoodLog(nextStep.foodTab ?? 'PROTEIN', { openSnap: true });
+                }}
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel="Or snap a meal on Fuel"
+                style={({ pressed }) => [{ marginTop: 10, opacity: pressed ? 0.6 : 1 }]}
+              >
+                <Text style={[theme.typography.captionMedium, { color: theme.colors.primary }]}>
+                  Or snap a meal on Fuel ›
+                </Text>
+              </Pressable>
+            ) : null}
           </Card>
         ) : db.injections.length > 0 ? (
           <Card style={{ marginBottom: theme.spacing.md }}>
@@ -780,6 +828,23 @@ export function HomeScreen(): React.ReactElement {
                 >
                   {comfortInsight.detail}
                 </Text>
+                {comfortInsight.cta ? (
+                  <Pressable
+                    onPress={
+                      comfortInsight.kind === 'FOOD_SNAP'
+                        ? tryFoodSnapFromHomeTip
+                        : undefined
+                    }
+                    hitSlop={8}
+                    accessibilityRole="button"
+                    accessibilityLabel={comfortInsight.cta}
+                    style={({ pressed }) => [{ marginTop: 10, opacity: pressed ? 0.6 : 1 }]}
+                  >
+                    <Text style={[theme.typography.captionMedium, { color: theme.colors.primary }]}>
+                      {comfortInsight.cta}
+                    </Text>
+                  </Pressable>
+                ) : null}
               </View>
               {comfortInsight.dismissible ? (
                 <Pressable
@@ -905,8 +970,20 @@ export function HomeScreen(): React.ReactElement {
           style={{ marginBottom: theme.spacing.md }}
           accessibilityLabel={`Daily fuel. Protein: ${Math.round(proteinTodayG)} of ${proteinTarget} grams. Water: ${isMetric ? waterToday.ml.toLocaleString() : waterToday.oz} of ${isMetric ? targetWaterMl.toLocaleString() : targetWaterOz} ${isMetric ? 'ml' : 'oz'}.`}
         >
-          <Text style={[theme.typography.captionMedium, { color: theme.colors.primary, marginBottom: 12 }]}>
+          <Text style={[theme.typography.captionMedium, { color: theme.colors.primary, marginBottom: 4 }]}>
             PROTEIN & WATER
+          </Text>
+          <Text
+            style={[
+              theme.typography.caption,
+              { color: theme.colors.textMuted, marginBottom: 12, lineHeight: 18 },
+            ]}
+          >
+            {caloriesToday > 0
+              ? `Today · ${Math.round(caloriesToday).toLocaleString()} kcal · ${Math.round(proteinTodayG)}g protein`
+              : db.profile.hasSeenFoodSnapHomeTip
+                ? `Today · ${Math.round(proteinTodayG)}g protein`
+                : `Today · ${Math.round(proteinTodayG)}g protein — Snap meals on Fuel for calorie estimates`}
           </Text>
 
           <Pressable
@@ -996,19 +1073,19 @@ export function HomeScreen(): React.ReactElement {
           <Card
             style={{ marginBottom: theme.spacing.md }}
             onPress={() => navigation.navigate('Paywall')}
-            accessibilityLabel="Optional Shotday Pro. 14-day free trial via Apple when you subscribe."
+            accessibilityLabel="Optional Shotday Pro. 7-day free trial via Apple when you subscribe."
           >
             <Text style={[theme.typography.captionMedium, { color: theme.colors.primary }]}>
               OPTIONAL · PRO
             </Text>
             <Text style={[theme.typography.heading, { color: theme.colors.text, marginTop: 4 }]}>
-              Want active level & weekly insights?
+              Want weekly insights & unlimited Food Snap?
             </Text>
             <Text style={[theme.typography.caption, { color: theme.colors.textMuted, marginTop: 6, lineHeight: 18 }]}>
-              14-day free trial via Apple when you subscribe. Logging stays free.
+              7-day free trial via Apple when you subscribe. Logging stays free.
             </Text>
             <Text style={[theme.typography.bodyMedium, { color: theme.colors.primary, marginTop: 12 }]}>
-              Start free trial ›
+              Start 7-day free trial ›
             </Text>
           </Card>
         ) : null}

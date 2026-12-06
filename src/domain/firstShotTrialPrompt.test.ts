@@ -58,6 +58,18 @@ describe('shouldShowFirstShotTrialPrompt', () => {
     expect(shouldShowFirstShotTrialPrompt(db, false)).toBe(false);
   });
 
+  it('does not show if onboarding Paywall was already seen or skipped', () => {
+    const db = dbWith({
+      injections: [oneShot],
+      profile: {
+        lifetimeInjectionsCount: 1,
+        hasSeenFirstShotTrialPrompt: false,
+        hasSeenOnboardingPaywall: true,
+      },
+    });
+    expect(shouldShowFirstShotTrialPrompt(db, false)).toBe(false);
+  });
+
   it('does not show with zero shots', () => {
     const db = dbWith({
       injections: [],

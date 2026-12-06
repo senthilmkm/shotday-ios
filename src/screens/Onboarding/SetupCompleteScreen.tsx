@@ -5,37 +5,29 @@ import React, { useEffect } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button } from '../../components/Button';
-import { useShotdayDb } from '../../hooks/useShotdayDb';
+import { CircleBackButton } from '../../components/CircleBackButton';
 import { useTheme } from '../../theme/ThemeProvider';
 import type { OnboardingStackParamList } from './OnboardingNavigator';
 
 type Props = NativeStackScreenProps<OnboardingStackParamList, 'SetupComplete'>;
 
 /**
- * Explicit finish beat after Quick Setup.
- * One job only: send the user to Home to log the first shot.
- * Pro is never mentioned here — it appears on Home after that first shot.
+ * Celebrate setup, then soft Paywall (always skippable).
+ * onboardingComplete flips only after Paywall Skip / subscribe.
  */
-export function SetupCompleteScreen({}: Props): React.ReactElement {
+export function SetupCompleteScreen({ navigation }: Props): React.ReactElement {
   const theme = useTheme();
-  const { updateDb } = useShotdayDb();
 
   useEffect(() => {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
   }, []);
 
-  const onEnterHome = (): void => {
-    updateDb((prev) => ({
-      ...prev,
-      profile: {
-        ...prev.profile,
-        onboardingComplete: true,
-      },
-    }));
-  };
-
   return (
     <SafeAreaView style={[styles.flex, { backgroundColor: theme.colors.bg }]} edges={['top', 'bottom']}>
+      <View style={[styles.top, { paddingHorizontal: theme.spacing.lg }]}>
+        <CircleBackButton onPress={() => navigation.goBack()} />
+      </View>
+
       <View style={[styles.content, { paddingHorizontal: theme.spacing.lg }]}>
         <View
           style={[
@@ -49,8 +41,13 @@ export function SetupCompleteScreen({}: Props): React.ReactElement {
           <CheckCircle2 size={36} color={theme.colors.primary} strokeWidth={2} />
         </View>
 
-        <Text style={[theme.typography.hero, { color: theme.colors.text, textAlign: 'center', marginTop: 20 }]}>
-          You're all set
+        <Text
+          style={[
+            theme.typography.hero,
+            { color: theme.colors.text, textAlign: 'center', marginTop: 20 },
+          ]}
+        >
+          You’re all set
         </Text>
         <Text
           style={[
@@ -63,12 +60,17 @@ export function SetupCompleteScreen({}: Props): React.ReactElement {
             },
           ]}
         >
-          Next: log your first shot on Home. That starts your weekly rhythm.
+          Next you can try Pro — or skip and log your first shot free on Home.
         </Text>
       </View>
 
       <View style={{ paddingHorizontal: theme.spacing.lg, paddingBottom: theme.spacing.lg }}>
-        <Button label="Go to Home — log first shot" fullWidth size="lg" onPress={onEnterHome} />
+        <Button
+          label="Continue"
+          fullWidth
+          size="lg"
+          onPress={() => navigation.navigate('Paywall', { fromOnboarding: true })}
+        />
       </View>
     </SafeAreaView>
   );
@@ -76,10 +78,11 @@ export function SetupCompleteScreen({}: Props): React.ReactElement {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  top: { paddingBottom: 8 },
   content: {
     flex: 1,
-    justifyContent: 'center',
     alignItems: 'center',
+    justifyContent: 'center',
   },
   iconWrap: {
     width: 72,

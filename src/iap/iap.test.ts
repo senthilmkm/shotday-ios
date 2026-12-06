@@ -37,6 +37,12 @@ describe('fetchProducts', () => {
       expect(['MONTH', 'YEAR']).toContain(p.period);
     }
   });
+
+  it('fallback monthly price is $9.99 and yearly is $34.99', async () => {
+    const products = await fetchProducts();
+    expect(products.find((p) => p.period === 'MONTH')?.priceString).toBe('$9.99');
+    expect(products.find((p) => p.period === 'YEAR')?.priceString).toBe('$34.99');
+  });
 });
 
 describe('purchaseProduct', () => {

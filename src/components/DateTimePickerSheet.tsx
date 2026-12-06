@@ -3,6 +3,7 @@ import DateTimePicker, {
 } from '@react-native-community/datetimepicker';
 import React, { useState } from 'react';
 import { Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useBottomSafePad } from '../hooks/useBottomSafePad';
 import { useTheme } from '../theme/ThemeProvider';
 import { Button } from './Button';
 
@@ -43,6 +44,7 @@ type Props = TimeProps | DateProps | DateTimeProps;
  */
 export function DateTimePickerSheet(props: Props): React.ReactElement {
   const theme = useTheme();
+  const bottomPad = useBottomSafePad(20);
   const { visible, onClose, title, initialDate, onConfirm, mode, maximumDate, minimumDate } = props;
   const [draft, setDraft] = useState<Date>(initialDate);
 
@@ -70,7 +72,7 @@ export function DateTimePickerSheet(props: Props): React.ReactElement {
               backgroundColor: theme.colors.surface,
               borderTopLeftRadius: theme.radii.xl,
               borderTopRightRadius: theme.radii.xl,
-              paddingBottom: theme.spacing['2xl'],
+              paddingBottom: bottomPad,
             },
           ]}
         >

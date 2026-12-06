@@ -69,7 +69,7 @@ export function FirstShotTrialSheet({
               },
             ]}
           >
-            Optional: unlock active levels, weekly insights, and smart alerts with a{' '}
+            Optional: unlock weekly insights, smart alerts, and unlimited Food Snap with a{' '}
             {APPLE_TRIAL_LABEL} via Apple. Logging shots, food, and symptoms stays free.
           </Text>
 

@@ -31,7 +31,7 @@ After creating the group, add both products below to it.
 | Product ID | `com.senthil.shotday.monthly` |
 | Subscription Group | `Shotday Pro` |
 | Subscription Duration | 1 Month |
-| Price (USD) | $4.99 (Tier 5) |
+| Price (USD) | $9.99 (Tier 10) |
 | Family Sharing | Off |
 
 **Localization → English (U.S.)**
@@ -46,7 +46,7 @@ After creating the group, add both products below to it.
 | Field | Value |
 |---|---|
 | Type | Free |
-| Duration | 14 days |
+| Duration | 7 days |
 | Eligibility | New subscribers only |
 
 ---
@@ -60,7 +60,7 @@ After creating the group, add both products below to it.
 | Product ID | `com.senthil.shotday.yearly` |
 | Subscription Group | `Shotday Pro` |
 | Subscription Duration | 1 Year |
-| Price (USD) | $29.99 (Tier 30) |
+| Price (USD) | $34.99 (Tier 35) |
 | Family Sharing | Off |
 
 **Localization → English (U.S.)**
@@ -68,14 +68,14 @@ After creating the group, add both products below to it.
 | Field | Value |
 |---|---|
 | Display Name | `Shotday Pro` |
-| Description | `Track every part of your weekly GLP-1 routine. Cancel any time. Save 50% vs. monthly.` |
+| Description | `Track every part of your weekly GLP-1 routine. Cancel any time. Save 71% vs. monthly.` |
 
 **Introductory Offer → Free Trial**
 
 | Field | Value |
 |---|---|
 | Type | Free |
-| Duration | 14 days |
+| Duration | 7 days |
 | Eligibility | New subscribers only |
 
 ---
@@ -103,7 +103,7 @@ Track every part of your weekly GLP-1 routine. Cancel any time.
 **Yearly Description**
 
 ```
-Track every part of your weekly GLP-1 routine. Cancel any time. Save 50% vs. monthly.
+Track every part of your weekly GLP-1 routine. Cancel any time. Save 71% vs. monthly.
 ```
 
 ---
@@ -127,8 +127,8 @@ You can fill in the screenshot and review notes after the first EAS build is upl
   - `com.senthil.shotday.monthly`
   - `com.senthil.shotday.yearly`
 - [ ] Both belong to the same `Shotday Pro` subscription group
-- [ ] Free trial is 14 days, "Free" type, on both products
-- [ ] Yearly description includes the "Save 50% vs. monthly" copy
+- [ ] Free trial is 7 days, "Free" type, on both products
+- [ ] Yearly description includes the "Save 71% vs. monthly" copy
 - [ ] Family Sharing is off on both (you can toggle on later post-launch)
 
 ---
@@ -136,6 +136,6 @@ You can fill in the screenshot and review notes after the first EAS build is upl
 ## Why these specific values
 
 - **`com.senthil.shotday.*`** — fully-qualified reverse-DNS naming. Apple's recommended convention; survives future product expansion (e.g., `com.senthil.shotday.lifetime`).
-- **$4.99 / $29.99** — annual is 50% off effective ($2.50/mo vs $4.99/mo). The "Save 50%" claim in the yearly description requires this exact ratio.
-- **14-day trial** — the listing copy ("14-day free trial") and the marketing in `What's New` both promise 14 days. Mismatch = App Store rejection under Guideline 3.1.2 for misleading subscription terms.
+- **$9.99 / $34.99** — annual save = round(100×(1 − 34.99/(9.99×12))) = **71%** (~$2.92/mo effective). ASC yearly localization must match.
+- **7-day trial** — the listing copy ("7-day free trial") and the marketing in `What's New` both promise 7 days. Mismatch = App Store rejection under Guideline 3.1.2 for misleading subscription terms.
 - **Family Sharing off** — health data is personal; we shouldn't surface "share with family" for a GLP-1 tracker. Easy to flip on later if users ask.

@@ -175,7 +175,7 @@ A common pitfall — these are App Store Connect concerns, not RevenueCat's:
 
 - ❌ Bank account / tax forms — those stay in App Store Connect → Business
 - ❌ Subscription pricing — pricing is set in App Store Connect, RevenueCat just reads the prices via Apple's API
-- ❌ Free trial config — the 14-day intro offer is configured on the App Store Connect product, not in RevenueCat
+- ❌ Free trial config — the 7-day intro offer is configured on the App Store Connect product, not in RevenueCat
 
 So if you're on a RevenueCat page looking for where to set the price or trial, you're in the wrong place. Go back to App Store Connect.
 

@@ -4,8 +4,9 @@
  *
  * Priority:
  *   1. First-week calm (days 0–6 since first injection)
- *   2. Free-forever tip (after first-shot trial path, free only)
- *   3. Weekly wrap (shot-day eve only)
+ *   2. Food Snap one-time tip (§6b) — after week-1, before free-forever
+ *   3. Free-forever tip (after first-shot trial path, free only)
+ *   4. Weekly wrap (shot-day eve only)
  */
 
 import {
@@ -14,10 +15,11 @@ import {
   daysSinceLastShot,
   daysUntilNext,
 } from './dateMath';
+import { FOOD_SNAP_HOME_TIP, shouldShowFoodSnapHomeTip } from './foodSnapHomeTip';
 import { totalProteinForDay } from './food';
 import type { DayOfWeek, ShotdayDb } from '../types/domain';
 
-export type HomeComfortKind = 'FIRST_WEEK' | 'FREE_FOREVER' | 'WEEKLY_WRAP';
+export type HomeComfortKind = 'FIRST_WEEK' | 'FOOD_SNAP' | 'FREE_FOREVER' | 'WEEKLY_WRAP';
 
 export interface HomeComfortInsight {
   kind: HomeComfortKind;
@@ -26,6 +28,8 @@ export interface HomeComfortInsight {
   detail: string;
   /** When true, show a dismiss control that sets the matching profile flag. */
   dismissible: boolean;
+  /** Optional secondary CTA (Food Snap tip → Fuel). */
+  cta?: string;
 }
 
 const DAY_LABEL: Record<DayOfWeek, string> = {
@@ -156,6 +160,17 @@ export function buildHomeComfortInsight(
       headline: copy.headline,
       detail: copy.detail,
       dismissible: true,
+    };
+  }
+
+  if (shouldShowFoodSnapHomeTip(db)) {
+    return {
+      kind: 'FOOD_SNAP',
+      badge: FOOD_SNAP_HOME_TIP.badge,
+      headline: FOOD_SNAP_HOME_TIP.headline,
+      detail: FOOD_SNAP_HOME_TIP.detail,
+      dismissible: true,
+      cta: FOOD_SNAP_HOME_TIP.cta,
     };
   }
 

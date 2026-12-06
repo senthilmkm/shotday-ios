@@ -3,7 +3,7 @@
     "name": "Shotday",
     "slug": "shotday",
     "scheme": "shotday",
-    "version": "1.0.3",
+    "version": "1.1.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -19,6 +19,8 @@
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
         "NSUserNotificationsUsageDescription": "Shotday sends weekly injection-day reminders, post-shot side-effect prompts, and refill alerts so you never miss a dose. All scheduling happens on your device.",
+        "NSCameraUsageDescription": "Shotday uses the camera to estimate calories and protein from a meal photo.",
+        "NSPhotoLibraryUsageDescription": "Shotday lets you choose a meal photo to estimate nutrition.",
         "LSApplicationCategoryType": "public.app-category.healthcare-fitness"
       }
     },
@@ -31,7 +33,14 @@
           "color": "#0F766E"
         }
       ],
-      "@react-native-community/datetimepicker"
+      "@react-native-community/datetimepicker",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Shotday lets you choose a meal photo to estimate nutrition.",
+          "cameraPermission": "Shotday uses the camera to estimate calories and protein from a meal photo."
+        }
+      ]
     ],
     "android": {
       "adaptiveIcon": {

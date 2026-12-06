@@ -1,0 +1,1083 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Shotday — Food Snap UI Previews (design only)</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --muted: #f1f5f9;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --text-muted: #64748b;
+      --primary: #0e9f8e;
+      --primary-pressed: #0b8276;
+      --primary-soft: #cceeea;
+      --success: #059669;
+      --danger: #dc2626;
+      --phone: #0f172a;
+      --shadow: 0 18px 50px rgba(15, 23, 42, 0.12);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      background:
+        radial-gradient(1200px 600px at 10% -10%, #ccfbf1 0%, transparent 55%),
+        radial-gradient(900px 500px at 100% 0%, #e0f2fe 0%, transparent 50%),
+        var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+
+    header.doc {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 36px 24px 12px;
+    }
+    header.doc h1 {
+      margin: 0 0 8px;
+      font-size: 1.75rem;
+      letter-spacing: -0.02em;
+    }
+    header.doc p {
+      margin: 0;
+      max-width: 720px;
+      color: var(--text-muted);
+    }
+    .badge {
+      display: inline-block;
+      margin-bottom: 12px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--primary-soft);
+      color: var(--primary);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+    .nav {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 18px;
+    }
+    .nav a {
+      text-decoration: none;
+      color: var(--primary);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .nav a:hover { background: var(--primary-soft); }
+
+    main {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 12px 24px 64px;
+      display: grid;
+      gap: 40px;
+    }
+
+    section.screen {
+      scroll-margin-top: 24px;
+    }
+    section.screen h2 {
+      margin: 0 0 6px;
+      font-size: 1.25rem;
+    }
+    section.screen .meta {
+      margin: 0 0 18px;
+      color: var(--text-muted);
+      font-size: 0.95rem;
+      max-width: 640px;
+    }
+
+    .row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 28px;
+      align-items: flex-start;
+    }
+
+    .phone {
+      width: 320px;
+      background: var(--phone);
+      border-radius: 36px;
+      padding: 12px;
+      box-shadow: var(--shadow);
+      flex: 0 0 auto;
+    }
+    .phone-notch {
+      width: 120px;
+      height: 22px;
+      background: #020617;
+      border-radius: 0 0 14px 14px;
+      margin: 0 auto 8px;
+    }
+    .screen-body {
+      background: var(--bg);
+      border-radius: 26px;
+      min-height: 580px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+    }
+    .status {
+      display: flex;
+      justify-content: space-between;
+      padding: 10px 16px 4px;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .content {
+      padding: 8px 14px 14px;
+      flex: 1;
+    }
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      border-top: 1px solid var(--border);
+      background: var(--surface);
+      padding: 8px 4px 10px;
+      font-size: 9px;
+      text-align: center;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+    .tabs .on { color: var(--primary); }
+
+    .title-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+    .title-row h3 {
+      margin: 0;
+      font-size: 22px;
+      letter-spacing: -0.02em;
+    }
+    .icon-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      display: grid;
+      place-items: center;
+      color: var(--primary);
+      font-size: 16px;
+      font-weight: 700;
+    }
+    .plus-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 999px;
+      border: 0;
+      background: var(--primary);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-size: 22px;
+      font-weight: 500;
+      line-height: 1;
+      box-shadow: 0 4px 12px rgba(14, 159, 142, 0.35);
+    }
+    .fab {
+      position: absolute;
+      right: 16px;
+      bottom: 58px;
+      width: 56px;
+      height: 56px;
+      border-radius: 999px;
+      background: var(--primary);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-size: 30px;
+      font-weight: 400;
+      line-height: 1;
+      box-shadow: 0 10px 24px rgba(14, 159, 142, 0.4);
+      z-index: 5;
+    }
+    .compare-label {
+      text-align: center;
+      margin: 0 0 8px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .compare-label.good { color: var(--success); }
+    .compare-label.warn { color: #b45309; }
+    .sheet-list button,
+    .sheet-list .row-btn {
+      display: block;
+      width: 100%;
+      text-align: left;
+      border: 0;
+      background: var(--muted);
+      border-radius: 12px;
+      padding: 14px 14px;
+      margin-top: 8px;
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .sheet-list .row-btn span {
+      display: block;
+      margin-top: 2px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-muted);
+    }
+    .sheet-list .cancel {
+      background: transparent;
+      border: 1px solid var(--border);
+      text-align: center;
+      color: var(--text-muted);
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px;
+      margin-bottom: 10px;
+    }
+    .card.accent {
+      border-color: #99f6e4;
+      box-shadow: inset 3px 0 0 var(--primary);
+    }
+    .eyebrow {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--primary);
+      margin-bottom: 4px;
+    }
+    .eyebrow.muted { color: var(--text-muted); }
+    .eyebrow.success { color: var(--success); }
+    .headline {
+      font-size: 16px;
+      font-weight: 700;
+      margin: 0 0 4px;
+    }
+    .detail {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin: 0;
+      line-height: 1.4;
+    }
+    .cta {
+      margin-top: 8px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--primary);
+    }
+
+    .strip {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .stat {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 8px;
+      text-align: center;
+    }
+    .stat .label {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+      text-transform: uppercase;
+    }
+    .stat .value {
+      margin-top: 4px;
+      font-size: 16px;
+      font-weight: 800;
+      color: var(--text);
+    }
+    .stat .sub {
+      font-size: 10px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+    .stat.hero {
+      border-color: #99f6e4;
+      background: linear-gradient(180deg, #f0fdfa, #fff);
+    }
+    .stat.hero .value { color: var(--primary); }
+
+    .seg {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      margin-bottom: 12px;
+      background: var(--muted);
+      padding: 4px;
+      border-radius: 999px;
+    }
+    .seg span {
+      text-align: center;
+      padding: 7px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+    .seg .active {
+      background: var(--surface);
+      color: var(--text);
+      box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+    }
+
+    .tiles {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .tile {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      font-size: 13px;
+      font-weight: 650;
+    }
+    .tile small {
+      display: block;
+      margin-top: 4px;
+      color: var(--text-muted);
+      font-weight: 500;
+      font-size: 11px;
+    }
+
+    .list-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 13px;
+    }
+    .list-row:last-child { border-bottom: 0; }
+    .list-row .right {
+      text-align: right;
+      color: var(--text-muted);
+      font-size: 12px;
+      white-space: nowrap;
+    }
+    .chip {
+      display: inline-block;
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--primary);
+      background: var(--primary-soft);
+      border-radius: 6px;
+      padding: 2px 6px;
+      margin-left: 6px;
+      vertical-align: middle;
+    }
+
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.45);
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      padding: 14px;
+    }
+    .sheet {
+      width: 100%;
+      background: var(--surface);
+      border-radius: 20px;
+      padding: 16px;
+      box-shadow: var(--shadow);
+    }
+    .sheet h4 {
+      margin: 0 0 8px;
+      font-size: 18px;
+    }
+    .actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 14px;
+    }
+    .btn {
+      border: 0;
+      border-radius: 999px;
+      padding: 11px 12px;
+      font-weight: 700;
+      font-size: 13px;
+      text-align: center;
+    }
+    .btn.primary { background: var(--primary); color: #fff; }
+    .btn.secondary {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .btn.ghost {
+      grid-column: 1 / -1;
+      background: transparent;
+      color: var(--text-muted);
+      border: 0;
+      padding-top: 4px;
+    }
+
+    .macros {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      margin-top: 10px;
+    }
+    .macro {
+      background: var(--muted);
+      border-radius: 10px;
+      padding: 8px 4px;
+      text-align: center;
+    }
+    .macro b { display: block; font-size: 14px; }
+    .macro span { font-size: 10px; color: var(--text-muted); }
+
+    .photo {
+      height: 110px;
+      border-radius: 12px;
+      background:
+        linear-gradient(135deg, rgba(15,118,110,0.2), rgba(14,165,233,0.25)),
+        repeating-linear-gradient(45deg, #f8fafc, #f8fafc 8px, #e2e8f0 8px, #e2e8f0 16px);
+      border: 1px dashed #94a3b8;
+      display: grid;
+      place-items: center;
+      color: var(--text-muted);
+      font-size: 12px;
+      font-weight: 650;
+      margin-bottom: 10px;
+    }
+
+    .legend {
+      flex: 1;
+      min-width: 240px;
+      max-width: 420px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+    }
+    .legend h4 {
+      margin: 0 0 8px;
+      font-size: 14px;
+    }
+    .legend ul {
+      margin: 0;
+      padding-left: 18px;
+      color: var(--text-muted);
+      font-size: 13px;
+    }
+    .legend li { margin-bottom: 6px; }
+    .impact {
+      display: inline-block;
+      margin-top: 10px;
+      font-size: 11px;
+      font-weight: 700;
+      color: #b45309;
+      background: #fffbeb;
+      border: 1px solid #fde68a;
+      border-radius: 8px;
+      padding: 6px 8px;
+    }
+
+    footer {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 0 24px 48px;
+      color: var(--text-muted);
+      font-size: 13px;
+    }
+    footer code {
+      background: var(--muted);
+      padding: 1px 5px;
+      border-radius: 4px;
+    }
+  </style>
+</head>
+<body>
+  <header class="doc">
+    <div class="badge">Design preview · not implemented</div>
+    <h1>Food Snap — impacted screens</h1>
+    <p>
+      Static UI previews for Shotday <strong>1.1.0</strong> surfaces touched by Food Snap.
+      Protein stays primary; calories are optional AI estimates (edit before save).
+      Home markets Snap with copy; Fuel owns ⊕.
+      Visual tokens match Shotday theme (<code>#0E9F8E</code> teal — see design §10).
+      Spec: <code>docs/design/food-snap.md</code> (§6b, §10). Hosted legal/marketing: <code>docs/legal/</code>.
+    </p>
+    <nav class="nav">
+      <a href="#fuel">Fuel + ⊕</a>
+      <a href="#fab-compare">FAB vs header</a>
+      <a href="#chooser">⊕ action sheet</a>
+      <a href="#consent">Consent</a>
+      <a href="#review">Review sheet</a>
+      <a href="#home">Home discovery</a>
+      <a href="#home-tip">Home one-time tip</a>
+      <a href="#history">History</a>
+      <a href="#wrap">Weekly wrap</a>
+      <a href="#settings">Settings note</a>
+    </nav>
+  </header>
+
+  <main>
+    <!-- FUEL -->
+    <section class="screen" id="fuel">
+      <h2>1. Fuel tab — ⊕ in header + today strip</h2>
+      <p class="meta">Best pattern: teal <strong>⊕</strong> top-right on Fuel only. Tap opens chooser (not camera immediately). Home has no ⊕.</p>
+      <div class="row">
+        <div class="phone">
+          <div class="phone-notch"></div>
+          <div class="screen-body">
+            <div class="status"><span>9:41</span><span>●●●</span></div>
+            <div class="content">
+              <div class="title-row">
+                <h3>Fuel</h3>
+                <div class="plus-btn" title="Add food snap">+</div>
+              </div>
+              <div class="strip">
+                <div class="stat">
+                  <div class="label">Calories</div>
+                  <div class="value">1,240</div>
+                  <div class="sub">guide</div>
+                </div>
+                <div class="stat hero">
+                  <div class="label">Protein</div>
+                  <div class="value">82g</div>
+                  <div class="sub">of 140g</div>
+                </div>
+                <div class="stat">
+                  <div class="label">Water</div>
+                  <div class="value">40oz</div>
+                  <div class="sub">of 80oz</div>
+                </div>
+              </div>
+              <div class="seg">
+                <span class="active">Protein</span>
+                <span>Water</span>
+              </div>
+              <div class="tiles">
+                <div class="tile">Greek yogurt<small>+18g</small></div>
+                <div class="tile">Eggs<small>+12g</small></div>
+                <div class="tile">Chicken<small>+32g</small></div>
+                <div class="tile">Whey<small>+25g</small></div>
+              </div>
+              <div class="card">
+                <div class="eyebrow muted">Today</div>
+                <div class="list-row">
+                  <div>Lunch bowl <span class="chip">SNAP</span></div>
+                  <div class="right">520 kcal · 38g</div>
+                </div>
+                <div class="list-row">
+                  <div>Greek yogurt</div>
+                  <div class="right">18g protein</div>
+                </div>
+              </div>
+            </div>
+            <div class="tabs">
+              <div>Home</div>
+              <div>Shot</div>
+              <div class="on">Fuel</div>
+              <div>Symptoms</div>
+              <div>Settings</div>
+            </div>
+          </div>
+        </div>
+        <aside class="legend">
+          <h4>Impact</h4>
+          <ul>
+            <li><strong>⊕ in Fuel header</strong> — only place for the plus control.</li>
+            <li>Today strip gains calories without demoting protein.</li>
+            <li>Snap rows tagged and show kcal + protein.</li>
+            <li>No new bottom tab · no Home FAB.</li>
+          </ul>
+          <div class="impact">Listing copy must stop saying “no calories / no macros” when this ships.</div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- FAB COMPARE -->
+    <section class="screen" id="fab-compare">
+      <h2>1b. Do we need a floating ⊕ bottom-right?</h2>
+      <p class="meta"><strong>Recommendation: No.</strong> Header ⊕ is enough. A FAB sits on top of today’s log and near the tab bar — easy to mis-tap and visually heavier.</p>
+      <div class="row">
+        <div>
+          <p class="compare-label good">Recommended — header ⊕</p>
+          <div class="phone">
+            <div class="phone-notch"></div>
+            <div class="screen-body">
+              <div class="status"><span>9:41</span><span>●●●</span></div>
+              <div class="content">
+                <div class="title-row">
+                  <h3>Fuel</h3>
+                  <div class="plus-btn">+</div>
+                </div>
+                <div class="strip">
+                  <div class="stat"><div class="label">Calories</div><div class="value">1,240</div></div>
+                  <div class="stat hero"><div class="label">Protein</div><div class="value">82g</div></div>
+                  <div class="stat"><div class="label">Water</div><div class="value">40oz</div></div>
+                </div>
+                <div class="card">
+                  <div class="list-row"><div>Lunch bowl <span class="chip">SNAP</span></div><div class="right">520 kcal</div></div>
+                  <div class="list-row"><div>Greek yogurt</div><div class="right">18g</div></div>
+                  <div class="list-row"><div>Eggs</div><div class="right">12g</div></div>
+                </div>
+              </div>
+              <div class="tabs">
+                <div>Home</div><div>Shot</div><div class="on">Fuel</div><div>Symptoms</div><div>Settings</div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div>
+          <p class="compare-label warn">Alternative — floating FAB (not preferred)</p>
+          <div class="phone">
+            <div class="phone-notch"></div>
+            <div class="screen-body">
+              <div class="status"><span>9:41</span><span>●●●</span></div>
+              <div class="content">
+                <div class="title-row">
+                  <h3>Fuel</h3>
+                </div>
+                <div class="strip">
+                  <div class="stat"><div class="label">Calories</div><div class="value">1,240</div></div>
+                  <div class="stat hero"><div class="label">Protein</div><div class="value">82g</div></div>
+                  <div class="stat"><div class="label">Water</div><div class="value">40oz</div></div>
+                </div>
+                <div class="card">
+                  <div class="list-row"><div>Lunch bowl <span class="chip">SNAP</span></div><div class="right">520 kcal</div></div>
+                  <div class="list-row"><div>Greek yogurt</div><div class="right">18g</div></div>
+                  <div class="list-row"><div>Eggs</div><div class="right">12g</div></div>
+                  <div class="list-row"><div>Water</div><div class="right">8 oz</div></div>
+                </div>
+                <p class="detail" style="margin-top:8px;">FAB covers the lower list and sits above the tab bar.</p>
+              </div>
+              <div class="fab">+</div>
+              <div class="tabs">
+                <div>Home</div><div>Shot</div><div class="on">Fuel</div><div>Symptoms</div><div>Settings</div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <aside class="legend">
+          <h4>Verdict</h4>
+          <ul>
+            <li><strong>Do not use both</strong> header ⊕ and FAB.</li>
+            <li><strong>Prefer header ⊕</strong> — clear, out of the way, matches Settings-style actions.</li>
+            <li>FAB only if testing shows people miss the header control.</li>
+          </ul>
+          <div class="impact">Design decision: Ship header ⊕ only for v1.</div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- CHOOSER -->
+    <section class="screen" id="chooser">
+      <h2>2. After ⊕ — action sheet (not instant camera)</h2>
+      <p class="meta">⊕ never jumps straight into the camera. User picks Take photo or Choose from library (Cancel always available).</p>
+      <div class="row">
+        <div class="phone">
+          <div class="phone-notch"></div>
+          <div class="screen-body">
+            <div class="status"><span>9:41</span><span>●●●</span></div>
+            <div class="content" style="filter: blur(1px); opacity: 0.5;">
+              <div class="title-row"><h3>Fuel</h3><div class="plus-btn">+</div></div>
+              <div class="strip">
+                <div class="stat"><div class="label">Calories</div><div class="value">1,240</div></div>
+                <div class="stat hero"><div class="label">Protein</div><div class="value">82g</div></div>
+                <div class="stat"><div class="label">Water</div><div class="value">40oz</div></div>
+              </div>
+            </div>
+            <div class="overlay">
+              <div class="sheet sheet-list">
+                <h4>Add meal snap</h4>
+                <p class="detail" style="margin-bottom: 8px;">AI estimate — you can edit before saving.</p>
+                <div class="row-btn">Take photo<span>Use the camera</span></div>
+                <div class="row-btn">Choose from library<span>Pick an existing meal photo</span></div>
+                <div class="row-btn cancel">Cancel</div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <aside class="legend">
+          <h4>Flow</h4>
+          <ul>
+            <li>Fuel ⊕ → this sheet</li>
+            <li>First time: consent may appear before or after this (product choice; consent before upload is required)</li>
+            <li>Then camera/library → Review → Save</li>
+          </ul>
+        </aside>
+      </div>
+    </section>
+
+    <!-- CONSENT -->
+    <section class="screen" id="consent">
+      <h2>3. AI Data Sharing modal (CalSnap-style)</h2>
+      <p class="meta">Required before first camera/library use. Discloses Google Gemini. Allow → chooser. Decline → Fuel only (manual logging).</p>
+      <div class="row">
+        <div class="phone">
+          <div class="phone-notch"></div>
+          <div class="screen-body">
+            <div class="status"><span>9:41</span><span>●●●</span></div>
+            <div class="content" style="overflow:auto;">
+              <div style="font-size:10px;font-weight:700;color:var(--primary);background:var(--primary-soft);display:inline-block;padding:4px 8px;border-radius:999px;margin-bottom:8px;">DATA PRIVACY &amp; PROTECTION</div>
+              <h3 style="margin:0 0 6px;font-size:20px;">AI Data Sharing Disclosure</h3>
+              <p class="detail" style="margin-bottom:10px;">Before analyzing a meal photo, review how data is processed.</p>
+              <div class="card">
+                <div class="eyebrow">1. What is sent</div>
+                <p class="detail">Meal photos from camera or photo library.</p>
+              </div>
+              <div class="card">
+                <div class="eyebrow">2. Third-party AI</div>
+                <p class="detail">Photo sent securely to <strong>Google Gemini AI</strong> (via Shotday Cloud Function) to estimate calories &amp; macros.</p>
+              </div>
+              <div class="card">
+                <div class="eyebrow">3. Privacy</div>
+                <p class="detail">HTTPS · Not sold · Journal stays on this iPhone · Estimates aren’t medical advice.</p>
+              </div>
+              <p class="cta" style="margin:8px 0 12px;">Read Shotday Privacy Policy ›</p>
+              <div class="btn primary" style="margin-bottom:8px;">Allow &amp; continue</div>
+              <div class="btn secondary">Decline</div>
+            </div>
+          </div>
+        </div>
+        <aside class="legend">
+          <h4>§7.1a Impact</h4>
+          <ul>
+            <li>Flag: <code>hasConsentedAiMealAnalysis</code></li>
+            <li>Component: <code>FoodSnapAIConsentModal</code></li>
+            <li>Settings toggle can revoke / re-prompt</li>
+            <li>Must not open camera until Allow</li>
+            <li>Parity with CalSnap <code>AIDataConsentModal</code></li>
+          </ul>
+          <div class="impact">Only claim “no AI training” / ephemeral processing if GCP + Gemini terms actually match.</div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- REVIEW -->
+    <section class="screen" id="review">
+      <h2>4. Snap review sheet (edit before save)</h2>
+      <p class="meta">Never auto-save. User confirms name + macros after <code>analyzeMeal</code>.</p>
+      <div class="row">
+        <div class="phone">
+          <div class="phone-notch"></div>
+          <div class="screen-body">
+            <div class="status"><span>9:41</span><span>●●●</span></div>
+            <div class="content">
+              <div class="title-row"><h3>Review</h3><span style="color:var(--text-muted);font-size:12px;">Edit</span></div>
+              <div class="photo">Meal photo preview</div>
+              <div class="card">
+                <div class="eyebrow">AI estimate</div>
+                <div class="headline">Chicken rice bowl</div>
+                <p class="detail">Adjust if the portion looks off.</p>
+                <div class="macros">
+                  <div class="macro"><b>520</b><span>kcal</span></div>
+                  <div class="macro"><b>38</b><span>protein</span></div>
+                  <div class="macro"><b>48</b><span>carbs</span></div>
+                  <div class="macro"><b>14</b><span>fat</span></div>
+                </div>
+              </div>
+              <div class="actions">
+                <div class="btn secondary">Discard</div>
+                <div class="btn primary">Save to log</div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <aside class="legend">
+          <h4>Impact</h4>
+          <ul>
+            <li>New modal / stack screen after analysis.</li>
+            <li>Editable kcal + P/C/F (fiber optional).</li>
+            <li>Save writes extended local <code>FoodEntry</code>.</li>
+            <li>Comfort toast on return to Fuel/Home.</li>
+          </ul>
+        </aside>
+      </div>
+    </section>
+
+    <!-- HOME -->
+    <section class="screen" id="home">
+      <h2>5. Home discovery — market Snap with words (§6b)</h2>
+      <p class="meta">Best approach: secondary link on fuel next-step + Fuel today line. No ⊕ on Home or on the bottom Fuel tab. Tap navigates to Fuel only.</p>
+      <div class="row">
+        <div class="phone">
+          <div class="phone-notch"></div>
+          <div class="screen-body">
+            <div class="status"><span>9:41</span><span>●●●</span></div>
+            <div class="content">
+              <div class="title-row"><h3>Good afternoon</h3></div>
+              <div class="card" style="height:72px;display:grid;place-items:center;color:var(--text-muted);font-size:12px;">
+                Trough Day ring (unchanged)
+              </div>
+              <div class="card accent">
+                <div class="eyebrow">Today</div>
+                <div class="headline">Log protein next</div>
+                <p class="detail">Hit protein while appetite is quiet. Muscle needs the fuel.</p>
+                <div class="cta">Log protein ›</div>
+                <div class="cta" style="font-weight:600; margin-top:6px; opacity:0.9;">Or snap a meal on Fuel ›</div>
+              </div>
+              <div class="card">
+                <div class="eyebrow muted">Fuel today</div>
+                <div class="headline" style="font-size:15px;">1,240 kcal · 82g protein</div>
+                <p class="detail">Estimate calories from a meal photo on Fuel.</p>
+              </div>
+              <div class="card" style="opacity:0.85;">
+                <div class="eyebrow muted">Dose · Weight</div>
+                <p class="detail">Unchanged treatment strip</p>
+              </div>
+            </div>
+            <div class="tabs">
+              <div class="on">Home</div>
+              <div>Shot</div>
+              <div>Fuel</div>
+              <div>Symptoms</div>
+              <div>Settings</div>
+            </div>
+          </div>
+        </div>
+        <aside class="legend">
+          <h4>§6b on this screen</h4>
+          <ul>
+            <li><strong>A.</strong> Next-step primary = Log protein; secondary = Or snap a meal on Fuel ›</li>
+            <li><strong>C.</strong> Fuel today kcal · protein line</li>
+            <li><strong>No ⊕</strong> on Home or tab bar — action lives on Fuel header</li>
+          </ul>
+          <div class="impact">Store markets Snap loudly; Home only discovers; Fuel executes.</div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- HOME ONE-TIME TIP -->
+    <section class="screen" id="home-tip">
+      <h2>5b. Home — one-time Food Snap tip</h2>
+      <p class="meta">Uses the existing single comfort insight slot. Show once, then never nag. Navigates to Fuel — does not open camera.</p>
+      <div class="row">
+        <div class="phone">
+          <div class="phone-notch"></div>
+          <div class="screen-body">
+            <div class="status"><span>9:41</span><span>●●●</span></div>
+            <div class="content">
+              <div class="title-row"><h3>Good afternoon</h3></div>
+              <div class="card accent">
+                <div class="eyebrow">Today</div>
+                <div class="headline">Log protein next</div>
+                <div class="cta">Log protein ›</div>
+              </div>
+              <div class="card">
+                <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
+                  <div>
+                    <div class="eyebrow">New</div>
+                    <div class="headline">Food Snap</div>
+                    <p class="detail">Estimate calories from a meal photo on Fuel. Protein stays first.</p>
+                    <div class="cta">Try on Fuel ›</div>
+                  </div>
+                  <div style="font-size:12px; font-weight:700; color:var(--text-muted); white-space:nowrap;">Got it</div>
+                </div>
+              </div>
+              <div class="card">
+                <div class="eyebrow muted">Fuel today</div>
+                <div class="headline" style="font-size:15px;">— kcal · 0g protein</div>
+                <p class="detail">Snap meals on Fuel for calorie estimates.</p>
+              </div>
+            </div>
+            <div class="tabs">
+              <div class="on">Home</div>
+              <div>Shot</div>
+              <div>Fuel</div>
+              <div>Symptoms</div>
+              <div>Settings</div>
+            </div>
+          </div>
+        </div>
+        <aside class="legend">
+          <h4>§6b tip rules</h4>
+          <ul>
+            <li>Flag: <code>hasSeenFoodSnapHomeTip</code></li>
+            <li>Same comfort mutex as first-week / free-forever / weekly wrap</li>
+            <li><strong>Got it</strong> dismisses · <strong>Try on Fuel ›</strong> opens Fuel</li>
+            <li>Never stacks with trial/reminder sheets</li>
+          </ul>
+        </aside>
+      </div>
+    </section>
+
+    <!-- HISTORY -->
+    <section class="screen" id="history">
+      <h2>6. History timeline</h2>
+      <p class="meta">Snap meals appear as timeline rows with kcal + protein. Day total when any kcal exists.</p>
+      <div class="row">
+        <div class="phone">
+          <div class="phone-notch"></div>
+          <div class="screen-body">
+            <div class="status"><span>9:41</span><span>●●●</span></div>
+            <div class="content">
+              <div class="title-row"><h3>History</h3></div>
+              <div class="card">
+                <div class="eyebrow muted">Optional Pro</div>
+                <p class="detail">Levels, alerts & reports — logging stays free.</p>
+              </div>
+              <p class="eyebrow muted" style="margin:12px 0 6px;">Today · 1,240 kcal</p>
+              <div class="card">
+                <div class="list-row">
+                  <div>Chicken bowl <span class="chip">SNAP</span></div>
+                  <div class="right">520 kcal · 38g</div>
+                </div>
+                <div class="list-row">
+                  <div>Shot · belly UL</div>
+                  <div class="right">0.5 mg</div>
+                </div>
+                <div class="list-row">
+                  <div>Greek yogurt</div>
+                  <div class="right">18g protein</div>
+                </div>
+              </div>
+            </div>
+            <div class="tabs">
+              <div>Home</div>
+              <div>Shot</div>
+              <div>Fuel</div>
+              <div>Symptoms</div>
+              <div>Settings</div>
+            </div>
+          </div>
+        </div>
+        <aside class="legend">
+          <h4>Impact</h4>
+          <ul>
+            <li>Timeline builder includes kcal subtitle for Snap/custom.</li>
+            <li>Optional day kcal header.</li>
+            <li>Preset-only protein rows can omit kcal.</li>
+          </ul>
+        </aside>
+      </div>
+    </section>
+
+    <!-- WEEKLY WRAP -->
+    <section class="screen" id="wrap">
+      <h2>7. Home weekly wrap (shot-day eve)</h2>
+      <p class="meta">Existing single comfort slot gains avg kcal when data exists — still one insight, not a new card stack.</p>
+      <div class="row">
+        <div class="phone">
+          <div class="phone-notch"></div>
+          <div class="screen-body">
+            <div class="status"><span>9:41</span><span>●●●</span></div>
+            <div class="content">
+              <div class="title-row"><h3>Good evening</h3></div>
+              <div class="card accent">
+                <div class="eyebrow">Shot window</div>
+                <div class="headline">Time for your weekly shot</div>
+                <div class="cta">Log shot ›</div>
+              </div>
+              <div class="card">
+                <div class="eyebrow muted">Weekly wrap</div>
+                <div class="headline">Quiet look at your week</div>
+                <p class="detail">
+                  1 shot · protein on 5/7 days · avg ~1,480 kcal on logged days · next shot tomorrow (Sunday).
+                </p>
+              </div>
+            </div>
+            <div class="tabs">
+              <div class="on">Home</div>
+              <div>Shot</div>
+              <div>Fuel</div>
+              <div>Symptoms</div>
+              <div>Settings</div>
+            </div>
+          </div>
+        </div>
+        <aside class="legend">
+          <h4>Impact</h4>
+          <ul>
+            <li>Extend <code>buildWeeklyWrapStats</code> with avg kcal.</li>
+            <li>Only show kcal clause when ≥1 day has calories.</li>
+            <li>Still respects first-week / free-tip priority.</li>
+          </ul>
+        </aside>
+      </div>
+    </section>
+
+    <!-- SETTINGS -->
+    <section class="screen" id="settings">
+      <h2>8. Settings — privacy / goal (v1.1+)</h2>
+      <p class="meta">Not required for Phase A. Shown so privacy and optional calorie guide have a home.</p>
+      <div class="row">
+        <div class="phone">
+          <div class="phone-notch"></div>
+          <div class="screen-body">
+            <div class="status"><span>9:41</span><span>●●●</span></div>
+            <div class="content">
+              <div class="title-row"><h3>Settings</h3></div>
+              <p class="eyebrow muted">Fuel</p>
+              <div class="card">
+                <div class="list-row">
+                  <div>Calorie guide</div>
+                  <div class="right">Off</div>
+                </div>
+                <div class="list-row">
+                  <div>Food Snap</div>
+                  <div class="right">On · privacy</div>
+                </div>
+              </div>
+              <p class="eyebrow muted">Subscription</p>
+              <div class="card">
+                <div class="list-row">
+                  <div>Shotday Pro</div>
+                  <div class="right">Subscribe ›</div>
+                </div>
+                <p class="detail" style="margin-top:6px;">Higher Snap limits can sit with Pro later.</p>
+              </div>
+            </div>
+            <div class="tabs">
+              <div>Home</div>
+              <div>Shot</div>
+              <div>Fuel</div>
+              <div>Symptoms</div>
+              <div class="on">Settings</div>
+            </div>
+          </div>
+        </div>
+        <aside class="legend">
+          <h4>Impact</h4>
+          <ul>
+            <li>Phase B/C: calorie guide toggle, Snap privacy link.</li>
+            <li>Pro upsell for Snap quota — optional.</li>
+          </ul>
+        </aside>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    Design-only previews. No Shotday app code. Open this file in a browser:
+    <code>docs/design/food-snap-previews.html</code>
+  </footer>
+</body>
+</html>

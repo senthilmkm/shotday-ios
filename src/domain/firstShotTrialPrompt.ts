@@ -20,6 +20,8 @@ export function shouldShowFirstShotTrialPrompt(
   if (hasProAccess) return false;
   if (!db.profile.onboardingComplete) return false;
   if (db.profile.hasSeenFirstShotTrialPrompt) return false;
+  // Already saw/skipped the end-of-onboarding Paywall — don't nag again.
+  if (db.profile.hasSeenOnboardingPaywall) return false;
 
   const lifetime = Math.max(
     db.profile.lifetimeInjectionsCount ?? 0,

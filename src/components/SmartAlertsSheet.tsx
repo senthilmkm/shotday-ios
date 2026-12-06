@@ -20,6 +20,7 @@ import {
   View,
 } from 'react-native';
 import type { SmartAlert, SmartAlertAction, SmartAlertIcon } from '../domain/smartAlerts';
+import { useBottomSafePad } from '../hooks/useBottomSafePad';
 import { useTheme } from '../theme/ThemeProvider';
 
 interface SmartAlertsSheetProps {
@@ -47,6 +48,7 @@ export function SmartAlertsSheet({
   onAction,
 }: SmartAlertsSheetProps): React.ReactElement {
   const theme = useTheme();
+  const bottomPad = useBottomSafePad(16);
 
   return (
     <Modal
@@ -70,6 +72,7 @@ export function SmartAlertsSheet({
               backgroundColor: theme.colors.bg,
               borderTopLeftRadius: theme.radii.xl,
               borderTopRightRadius: theme.radii.xl,
+              paddingBottom: bottomPad,
             },
           ]}
         >

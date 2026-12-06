@@ -133,6 +133,45 @@ describe('loadDb', () => {
     ]);
   });
 
+  it('1.0.3 → 1.1.0 additive migrate preserves Pro and journal data', async () => {
+    const legacy = {
+      schemaVersion: CURRENT_SCHEMA_VERSION,
+      profile: {
+        ...EMPTY_DB.profile,
+        onboardingComplete: true,
+        proUntil: '2099-01-01T00:00:00.000Z',
+        // pre–Food Snap: no Snap flags on disk
+      },
+      injections: [
+        { id: 'inj-1', takenAt: '2026-06-01T00:00:00.000Z', zone: 'BELLY_UL' as const, doseMg: 0.5 },
+      ],
+      sideEffects: [],
+      foods: [
+        {
+          id: 'food-1',
+          loggedAt: '2026-06-01T12:00:00.000Z',
+          name: 'Greek yogurt',
+          proteinGrams: 15,
+          preset: true,
+        },
+      ],
+      waterEntries: [],
+      weightEntries: [],
+      doseHistory: [],
+      refill: null,
+      refillHistory: [],
+    };
+    const store = createMemoryStore({ [STORAGE_KEY]: JSON.stringify(legacy) });
+    const db = await loadDb(store);
+    expect(db.profile.proUntil).toBe('2099-01-01T00:00:00.000Z');
+    expect(db.injections).toHaveLength(1);
+    expect(db.foods).toHaveLength(1);
+    expect(db.foods[0]?.name).toBe('Greek yogurt');
+    expect(db.profile.hasConsentedAiMealAnalysis).toBe(false);
+    expect(db.profile.hasSeenFoodSnapHomeTip).toBe(false);
+    expect(db.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
+  });
+
   it('backfills lifetimeInjectionsCount from existing injections on legacy blobs', async () => {
     const legacy = {
       schemaVersion: CURRENT_SCHEMA_VERSION,

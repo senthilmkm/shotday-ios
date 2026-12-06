@@ -116,6 +116,30 @@ describe('buildCsv', () => {
     );
     expect(csv).toContain('2026-06-01,10:30,16,Bottle,wat-1');
   });
+
+  it('exports SNAP food macros and source columns', () => {
+    const csv = buildCsv(
+      db({
+        foods: [
+          {
+            id: 'snap-1',
+            loggedAt: '2026-06-01T12:00:00',
+            name: 'Salmon bowl',
+            proteinGrams: 40,
+            preset: false,
+            calories: 520,
+            carbsGrams: 35,
+            fatGrams: 18,
+            fiberGrams: 6,
+            source: 'SNAP',
+            snapMeta: { analyzedAt: '2026-06-01T12:00:00.000Z', hadPhoto: true },
+          },
+        ],
+      }),
+    );
+    expect(csv).toMatch(/calories,carbs_g,fat_g,fiber_g,source,preset,id/);
+    expect(csv).toContain('Salmon bowl,40,520,35,18,6,SNAP,false,snap-1');
+  });
 });
 
 describe('buildJson', () => {

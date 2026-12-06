@@ -19,7 +19,7 @@ import type { UserProfile } from '../types/domain';
 export type EntitlementState = 'FREE' | 'PRO';
 
 /** Display copy for Apple’s intro when present on the product. */
-export const APPLE_TRIAL_LABEL = '14-day free trial';
+export const APPLE_TRIAL_LABEL = '7-day free trial';
 
 /**
  * Computes the current entitlement state. Pure: same inputs → same output.
@@ -69,6 +69,9 @@ export function withTrialStarted(profile: UserProfile, _now?: Date): UserProfile
   return profile;
 }
 
-/** Legacy constant; Apple intro length is configured in App Store Connect. */
-export const TRIAL_DAYS = 14;
+/**
+ * Legacy constant kept for older imports. Apple intro length is configured in
+ * App Store Connect (locked to 7-day — see food-snap.md §13.1). Not used for access.
+ */
+export const TRIAL_DAYS = 7;
 export const TRIAL_WARNING_DAYS = 3;

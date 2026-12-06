@@ -83,68 +83,90 @@
   </div>
 
   <h1>Privacy Policy</h1>
-  <p class="updated">Last updated: June 2, 2026</p>
+  <p class="updated">Last updated: December 6, 2026 · App version 1.1.0</p>
 
   <p>
     Shotday (&ldquo;the App&rdquo;, &ldquo;we&rdquo;, &ldquo;our&rdquo;, &ldquo;us&rdquo;) is a personal
-    GLP-1 medication tracker built around a single privacy commitment:
-    <strong>your health data stays on your device</strong>. We do not run a server. We do not collect,
-    store, or transmit your information. This page exists to comply with App Store requirements and to
-    explain &mdash; in plain language &mdash; what that means for you.
+    GLP-1 medication tracker. Our default is simple:
+    <strong>your shot journal stays on your device</strong>.
+    Optional <strong>Food Snap</strong> is the deliberate exception: when you choose to analyze a meal photo,
+    that photo is sent securely for AI nutrition estimates and is <strong>not retained</strong> after analysis in this version.
   </p>
 
   <h2>1. The short version</h2>
   <ul>
-    <li>We do not collect personal information.</li>
-    <li>We do not have an account system. There is nothing to sign up for.</li>
-    <li>We do not sell, share, or transmit your data anywhere.</li>
-    <li>Everything you log &mdash; injections, side effects, foods, doses, refill data &mdash; lives only in your phone&rsquo;s local storage.</li>
-    <li>If you delete the app, that data is gone with it.</li>
+    <li>No Shotday account. Nothing to sign up for.</li>
+    <li>Shots, symptoms, protein, water, dose, refill, weight, and history live in on-device storage.</li>
+    <li>We do not sell your health data. We do not run ads. We do not use analytics SDKs.</li>
+    <li>Optional Food Snap: a meal photo may be sent to Shotday&rsquo;s secure servers, then to Google Gemini, for calorie and macro <em>estimates</em>. Photos are processed for that request and not kept as a photo archive in v1.</li>
+    <li>If you delete the app (and have not exported), local journal data is gone with it.</li>
   </ul>
 
-  <h2>2. What data we handle</h2>
-  <p>The App lets you record:</p>
+  <h2>2. What data we handle on your device</h2>
+  <p>The App lets you record locally:</p>
   <ul>
     <li>Drug name and dose</li>
-    <li>Body weight (used only to compute a daily protein target)</li>
+    <li>Body weight (used to compute a daily protein target)</li>
     <li>Injection date, time, and body site</li>
     <li>Side-effect intensity ratings and free-text notes</li>
-    <li>Food / protein intake entries</li>
+    <li>Food / protein / water entries (including macros you save from Food Snap)</li>
     <li>Refill setup (doses per pen, last-filled date)</li>
-    <li>Reminder time preferences</li>
+    <li>Reminder preferences and AI meal-analysis consent flag</li>
   </ul>
   <p>
-    All of this is written to local on-device storage (iOS: Keychain-isolated app sandbox via
-    AsyncStorage). It never leaves your device unless you explicitly export it (export feature is
-    not available in this version).
+    Journal data is written to local on-device storage on your iPhone.
+    It is not uploaded as a Shotday cloud backup. You can export or share data yourself from Settings
+    (for example a spreadsheet export or a doctor report).
   </p>
 
-  <h2>3. What we do NOT do</h2>
+  <h2>3. Food Snap (optional AI meal estimates) — version 1.1.0+</h2>
+  <p>
+    Food Snap is optional. Manual protein and water logging stay free and on-device.
+    Before the first camera or photo-library use, the App shows an AI data-sharing disclosure.
+    You can allow or decline. You can turn AI meal analysis off later in Settings.
+  </p>
+  <p>When you Allow and take or choose a meal photo:</p>
   <ul>
-    <li><strong>No analytics SDKs.</strong> No Firebase, Mixpanel, Amplitude, Segment, or similar.</li>
+    <li>The photo is sent securely (HTTPS) to Shotday&rsquo;s meal-analysis servers.</li>
+    <li>That function forwards the image to <strong>Google Gemini</strong> to estimate calories, protein, carbs, fat, and related macros.</li>
+    <li>Estimates are returned to the App for you to edit before saving. Saved values are macros and meal name only — <strong>the photo is not stored</strong> in your journal in v1.</li>
+    <li>We do not keep a Shotday photo library of your meals after the analysis request completes.</li>
+  </ul>
+  <p>
+    Free users get <strong>one lifetime</strong> Food Snap estimate (limited per device so reinstalling does not freely reset it).
+    An active Apple trial or Shotday Pro subscription unlocks unlimited Food Snap estimates (with a daily safety limit to prevent abuse).
+  </p>
+  <p>
+    Food Snap estimates are informational only — not medical or dietary advice.
+    See Google&rsquo;s policies for Gemini processing:
+    <a href="https://policies.google.com/privacy">Google Privacy Policy</a>.
+  </p>
+
+  <h2>4. What we do NOT do</h2>
+  <ul>
+    <li><strong>No analytics SDKs.</strong> No Firebase Analytics, Mixpanel, Amplitude, Segment, or similar.</li>
     <li><strong>No advertising SDKs.</strong> No Meta, Google Ads, AppLovin, or similar.</li>
-    <li><strong>No crash-reporting SDKs that send data off-device.</strong></li>
+    <li><strong>No crash-reporting SDKs that send health journals off-device.</strong></li>
     <li><strong>No tracking across other apps or websites.</strong> We do not call Apple&rsquo;s App Tracking Transparency API because we have no need.</li>
-    <li><strong>No accounts, no email, no phone numbers, no demographics.</strong></li>
+    <li><strong>No accounts, no email capture, no phone numbers, no demographics required.</strong></li>
   </ul>
 
-  <h2>4. Local notifications</h2>
+  <h2>5. Local notifications</h2>
   <p>
     The App schedules local notifications on your device for shot-day reminders, post-shot side-effect
-    prompts, and refill nudges. These are scheduled through Apple&rsquo;s
-    <code>UNUserNotificationCenter</code> and never leave your device. We do not use push
-    notifications and we do not have a server to send them from.
+    prompts, and refill nudges. These stay on your iPhone — we do not send remote push notifications for them.
   </p>
 
-  <h2>5. Subscriptions and in-app purchases</h2>
+  <h2>6. Subscriptions and in-app purchases</h2>
   <p>
     Shotday Pro is an optional subscription processed exclusively through Apple&rsquo;s App Store.
     Core logging (shots, food, symptoms, dose, refill, history, and weight) remains available
     without a subscription. Pro unlocks Cycle Concierge, smart alerts, weekly milestones,
-    doctor-ready reports, and medication-level curves. We
+    doctor-ready reports, medication-level curves, and unlimited Food Snap estimates
+    (after any free lifetime Snap is used). We
     use RevenueCat as a thin wrapper around Apple&rsquo;s <code>StoreKit</code> to verify the
-    entitlement on your Apple ID. RevenueCat receives an anonymous installation ID (no name, no email,
-    no health data) so that subscriptions can be restored on the same Apple ID across devices. See
+    entitlement on your Apple ID. RevenueCat receives an anonymous installation / app-user ID (no name, no email,
+    no health journal contents) so that subscriptions can be restored on the same Apple ID across devices. See
     <a href="https://www.revenuecat.com/privacy/">RevenueCat&rsquo;s privacy policy</a> for details.
   </p>
   <p>
@@ -152,47 +174,60 @@
     password.
   </p>
 
-  <h2>6. Children</h2>
+  <h2>7. Device integrity for free Food Snap</h2>
+  <p>
+    To enforce the one free Food Snap fairly across reinstalls, the App may use Apple&rsquo;s
+    <strong>DeviceCheck</strong> APIs. Apple receives a device token so Shotday can store two small
+    device bits (for example whether the free Snap was used). This does not give us your name or meal photos.
+  </p>
+
+  <h2>8. Children</h2>
   <p>
     Shotday is intended for adults managing their own GLP-1 prescription. The App is not directed to
     children under 13 and we do not knowingly collect any data from children.
   </p>
 
-  <h2>7. Permissions we ask for</h2>
+  <h2>9. Permissions we ask for</h2>
   <ul>
     <li>
       <strong>Notifications.</strong> Required to deliver the weekly shot-day reminder, the post-shot
       side-effect prompt, and refill alerts. You can deny this permission and the App still works &mdash;
-      the cards on the home screen continue to remind you, you just won&rsquo;t get push-style alerts.
+      the cards on the home screen continue to remind you.
+    </li>
+    <li>
+      <strong>Camera</strong> (optional). Only if you use Food Snap to take a meal photo.
+    </li>
+    <li>
+      <strong>Photo library</strong> (optional). Only if you use Food Snap to choose an existing meal photo.
     </li>
   </ul>
   <p>
-    The App does <strong>not</strong> request: contacts, photos, location, microphone, camera,
-    HealthKit, calendar, or motion data.
+    The App does <strong>not</strong> request: contacts, location, microphone, HealthKit, calendar, or motion data.
   </p>
 
-  <h2>8. Your rights</h2>
+  <h2>10. Your rights</h2>
   <p>
-    Because we do not store or transmit your data, there is nothing for us to delete or hand over on
-    request. To delete every record Shotday has about you: open the App, go to
-    <em>Settings &rarr; Reset all data</em>, or simply delete the App from your device.
+    Local journal data can be cleared in the App via
+    <em>Settings &rarr; Reset all data</em>, or by deleting the App from your device.
+    For Food Snap analysis requests already completed, there is no Shotday photo archive to delete
+    in v1. Subscriptions are managed in your Apple ID settings.
   </p>
 
-  <h2>9. Changes to this policy</h2>
+  <h2>11. Changes to this policy</h2>
   <p>
-    If we materially change how the App handles data &mdash; for example, if a future version adds an
-    optional cloud-sync feature &mdash; we will update this page and bump the &ldquo;Last updated&rdquo;
-    date above. Material changes will also be flagged inside the App before they take effect.
+    If we materially change how the App handles data, we will update this page and bump the
+    &ldquo;Last updated&rdquo; date above. Material changes will also be flagged inside the App when practical.
   </p>
 
-  <h2>10. Health disclaimer</h2>
+  <h2>12. Health disclaimer</h2>
   <p>
     Shotday is a tracking tool, not a medical device. It does not provide medical advice, diagnosis,
-    or treatment. Always consult your prescribing physician before starting, stopping, or changing
+    or treatment. Food Snap values are AI estimates only — not lab measurements or dietitian advice.
+    Always consult your prescribing physician before starting, stopping, or changing
     your dose. In an emergency, call your local emergency number.
   </p>
 
-  <h2>11. Contact</h2>
+  <h2>13. Contact</h2>
   <p>
     Questions about privacy?
     Email <a href="mailto:senthil930@gmail.com">senthil930@gmail.com</a>.
@@ -202,7 +237,7 @@
 
   <p style="font-size: 14px; color: var(--muted);">
     This Privacy Policy is provided for the iOS app &ldquo;Shotday&rdquo;
-    (App Store ID forthcoming). Bundle identifier: <code>com.senthil.shotday</code>.
+    (App Store ID 6775780888). Bundle identifier: <code>com.senthil.shotday</code>.
   </p>
 </main>
 </body>

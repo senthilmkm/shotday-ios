@@ -39,32 +39,37 @@ export type ProOnlyFeature = (typeof PRO_ONLY_FEATURES)[number];
 
 /** What the free tier already includes — shown on Paywall for contrast. */
 export const FREE_FOREVER_SUMMARY = [
-  'Trough Day cycle ring',
-  'Shot, food, and symptom logging',
-  'Dose ladder, refill countdown, weight',
-  'History, export, local reminders',
+  'Your shot-week ring on Home',
+  'Log shots, food, and how you feel',
+  'One free Food Snap meal estimate',
+  'Dose steps, refill countdown, and weight',
+  'History, export, and reminders on this iPhone',
 ] as const;
 
 export const PRO_PAYWALL_BENEFITS = [
   {
-    title: 'See when your medication peaks & fades',
-    body: 'Track your live GLP-1 concentration curve and simulate dose changes before your next titration.',
+    title: 'See how your dose rides through the week',
+    body: 'A simple curve shows when levels tend to peak and when appetite may creep back.',
   },
   {
-    title: 'Catch appetite-return days early',
-    body: 'Cycle Concierge adapts daily guidance to where you are in your 7-day shot cycle.',
+    title: 'Daily tips that match your shot week',
+    body: 'Gentle guidance that changes with the day after your shot — not generic advice.',
   },
   {
-    title: 'Smart alerts that keep you on track',
-    body: 'Timely nudges when a shot, symptom check-in, protein target, or pharmacy refill needs attention.',
+    title: 'Helpful reminders at the right time',
+    body: 'Nudges for shot day, check-ins, protein, or refill — without noisy spam.',
   },
   {
-    title: 'Weekly milestones & progress score',
-    body: '8-week adherence rhythm and weight-loss milestones that make consistency visible.',
+    title: 'Weekly progress you can see',
+    body: 'A clear look at how consistent you’ve been — and weight trends when you log them.',
   },
   {
-    title: '1-tap doctor-ready report',
-    body: 'Walk into every appointment with shots, symptoms, weight, protein, and refills in one summary.',
+    title: 'A report ready for your doctor visit',
+    body: 'Shots, symptoms, weight, protein, and refills in one summary you can share.',
+  },
+  {
+    title: 'Unlimited Food Snap estimates',
+    body: 'Snap a meal photo for calorie and protein estimates. Edit before you save. Logging food by hand stays free.',
   },
 ] as const;
 

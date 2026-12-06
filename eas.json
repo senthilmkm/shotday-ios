@@ -10,7 +10,8 @@
       "distribution": "internal",
       "channel": "development",
       "env": {
-        "EXPO_PUBLIC_REVENUECAT_IOS_KEY": "appl_dYpfGsFJrfcbKgJoGOekdqfoUhz"
+        "EXPO_PUBLIC_REVENUECAT_IOS_KEY": "appl_dYpfGsFJrfcbKgJoGOekdqfoUhz",
+        "EXPO_PUBLIC_FOOD_SNAP_PROXY_URL": "https://us-central1-shotday-ios.cloudfunctions.net/foodSnapAnalyze"
       },
       "ios": {
         "resourceClass": "large",
@@ -24,7 +25,8 @@
       "distribution": "internal",
       "channel": "preview",
       "env": {
-        "EXPO_PUBLIC_REVENUECAT_IOS_KEY": "appl_dYpfGsFJrfcbKgJoGOekdqfoUhz"
+        "EXPO_PUBLIC_REVENUECAT_IOS_KEY": "appl_dYpfGsFJrfcbKgJoGOekdqfoUhz",
+        "EXPO_PUBLIC_FOOD_SNAP_PROXY_URL": "https://us-central1-shotday-ios.cloudfunctions.net/foodSnapAnalyze"
       },
       "ios": {
         "resourceClass": "m-medium",
@@ -34,7 +36,8 @@
     "production": {
       "channel": "production",
       "env": {
-        "EXPO_PUBLIC_REVENUECAT_IOS_KEY": "appl_dYpfGsFJrfcbKgJoGOekdqfoUhz"
+        "EXPO_PUBLIC_REVENUECAT_IOS_KEY": "appl_dYpfGsFJrfcbKgJoGOekdqfoUhz",
+        "EXPO_PUBLIC_FOOD_SNAP_PROXY_URL": "https://us-central1-shotday-ios.cloudfunctions.net/foodSnapAnalyze"
       },
       "ios": {
         "resourceClass": "m-medium",

@@ -90,7 +90,21 @@ export function buildCsv(db: ShotdayDb): string {
 
   out.push('');
   out.push('## Food / protein log');
-  out.push(['date', 'time', 'name', 'protein_g', 'preset', 'id'].join(','));
+  out.push(
+    [
+      'date',
+      'time',
+      'name',
+      'protein_g',
+      'calories',
+      'carbs_g',
+      'fat_g',
+      'fiber_g',
+      'source',
+      'preset',
+      'id',
+    ].join(','),
+  );
   for (const f of [...db.foods].sort(byDateAsc((x) => x.loggedAt))) {
     const d = new Date(f.loggedAt);
     out.push(
@@ -99,6 +113,11 @@ export function buildCsv(db: ShotdayDb): string {
         csvField(localTime(d)),
         csvField(f.name),
         csvField(String(f.proteinGrams)),
+        csvField(f.calories != null && Number.isFinite(f.calories) ? String(f.calories) : ''),
+        csvField(f.carbsGrams != null && Number.isFinite(f.carbsGrams) ? String(f.carbsGrams) : ''),
+        csvField(f.fatGrams != null && Number.isFinite(f.fatGrams) ? String(f.fatGrams) : ''),
+        csvField(f.fiberGrams != null && Number.isFinite(f.fiberGrams) ? String(f.fiberGrams) : ''),
+        csvField(f.source ?? (f.preset ? 'PRESET' : 'CUSTOM')),
         csvField(String(f.preset)),
         csvField(f.id),
       ].join(','),

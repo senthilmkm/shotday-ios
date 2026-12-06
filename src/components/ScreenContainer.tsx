@@ -15,8 +15,13 @@ export function ScreenContainer({ children, scroll = false, contentStyle }: Scre
 
   const inner = scroll ? (
     <ScrollView
-      contentContainerStyle={[styles.content, { padding: theme.spacing.lg }, contentStyle]}
+      contentContainerStyle={[
+        styles.content,
+        { padding: theme.spacing.lg, paddingBottom: theme.spacing['2xl'] },
+        contentStyle,
+      ]}
       showsVerticalScrollIndicator={false}
+      keyboardShouldPersistTaps="handled"
     >
       {children}
     </ScrollView>

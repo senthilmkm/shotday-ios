@@ -30,7 +30,7 @@ Weekly dose & refill tracker
 *(can be edited any time without re-submitting; great for launch / sales / holidays)*
 
 ```
-Logging is free forever. Start a 14-day Apple trial of Pro for coach, reports, and alerts — cancel anytime.
+Logging is free forever. Start a 7-day Apple trial of Pro for coach, reports, and alerts — cancel anytime.
 ```
 
 ## Keywords (100, comma-separated, no spaces after commas)
@@ -44,19 +44,22 @@ semaglutide,tirzepatide,ozempic,wegovy,mounjaro,zepbound,calendar,reminder,sympt
 ## Description (4000)
 
 ```
-Shotday is a private, on-device tracker for people on GLP-1 medications like Ozempic, Wegovy, Mounjaro, and Zepbound. It's designed for the five things that actually matter on a weekly shot routine — and nothing else.
+Shotday is a private tracker for people on GLP-1 medications like Ozempic, Wegovy, Mounjaro, and Zepbound. It's designed for the five things that actually matter on a weekly shot routine — and nothing else.
 
 ▸ ROTATE INJECTION SITES
 Tap a stylized body diagram to log where you injected. Shotday automatically suggests next week's site so you don't bruise the same spot twice. The "last week" zone is greyed out. The recommended next zone pulses gently. That's it — no scrolling, no menus.
 
 ▸ A 20-SECOND SIDE-EFFECT LOG
-On the day after your shot, the home screen replaces the countdown with a one-tap "How are you feeling?" card. Rate nausea, fatigue, constipation, and appetite suppression on a clean 1-5 scale. Tap chips for headaches, heartburn, sulfur burps, dizziness. Add anything else as a custom symptom. Done.
+After your shot, Home points you to a quick "How are you feeling?" check-in when it's time. Rate nausea, fatigue, constipation, and appetite suppression on a clean 1-5 scale. Tap chips for headaches, heartburn, sulfur burps, dizziness. Add anything else as a custom symptom. Done.
 
 ▸ PROTEIN-FIRST FOOD LOG
-GLP-1 drugs work by killing your appetite. That's the problem. If you don't eat enough protein you lose muscle along with the fat. Shotday computes a daily target from your weight (0.7g per pound of bodyweight) and gives you tiles for the protein staples — Greek yogurt, eggs, chicken, cottage cheese, whey, salmon, tofu, beef. One tap to log. No calories, no macros, no guilt.
+GLP-1 drugs work by killing your appetite. That's the problem. If you don't eat enough protein you lose muscle along with the fat. Shotday computes a daily target from your weight (0.7g per pound of bodyweight) and gives you tiles for the protein staples — Greek yogurt, eggs, chicken, cottage cheese, whey, salmon, tofu, beef. One tap to log. Protein stays first — no shame, no diet-diary pressure.
+
+▸ FOOD SNAP (OPTIONAL)
+New in 1.1.0: take or choose a meal photo and get an AI estimate of calories and protein. Adjust anything before it lands in your Fuel log. Manual protein and water stay one-tap and free forever. Estimates only — not medical or dietary advice. Free users get 1 Food Snap; unlimited estimates with the Apple Pro trial or Shotday Pro.
 
 ▸ DOSE ESCALATION LADDER
-Standard escalation for semaglutide and tirzepatide is built in. The ladder shows where you are, when you'll be eligible to bump (4 weeks per rung, the standard practice), and what the next dose looks like. Bump up, step down, or enter a custom compounded dose — all logged with a timestamp.
+Standard escalation for semaglutide and tirzepatide is built in. The ladder shows where you are, typical 4-week spacing between increases, and what the next dose looks like — change when you and your clinician are ready. Step up, step down, or enter a custom compounded dose — all logged with a timestamp.
 
 ▸ REFILL ALARM
 Tell Shotday how many doses your pen holds (4 for Ozempic/Wegovy, 1 for Mounjaro/Zepbound vials) and when you last filled. It counts down each time you log a shot and warns you 7 days before you'd run out — early enough to actually call the pharmacy.
@@ -64,7 +67,7 @@ Tell Shotday how many doses your pen holds (4 for Ozempic/Wegovy, 1 for Mounjaro
 ————————
 
 ▸ PRIVATE BY DESIGN
-Shotday has no account system. No email. No cloud. Your data is written to your device's encrypted local storage and never leaves — there is no server to send it to. We don't run analytics. We don't track you. We don't have ads. If you delete the app, your data is gone with it. That's the whole story.
+Shotday has no account system, no email, no analytics, and no ads. Your journal (shots, protein, symptoms, dose, refill, weight, history) is stored on your device. Optional Food Snap is the deliberate exception: when you choose to analyze a meal photo, that photo is sent to Shotday’s secure servers and Google Gemini for an estimate, then discarded (not kept as a photo archive in this version). If you delete the app, your on-device journal is gone with it.
 
 ▸ NOTIFICATIONS
 Optional local reminders for shot day, the post-shot side-effect prompt, and refill alerts. Quiet hours are honored. You can deny notification permission and the app still works — the home screen always shows what's coming up.
@@ -75,10 +78,10 @@ Full dark and light themes that follow iOS system settings, or pick one manually
 ————————
 
 ▸ HONEST DISCLAIMER
-Shotday is a tracking tool, not medical advice. It's built from publicly available manufacturer guidance and standard nutrition science. Always consult your prescribing physician before starting, stopping, or changing any medication. In an emergency, call your local emergency number.
+Shotday is a tracking tool, not medical advice. It's built from publicly available manufacturer guidance and standard nutrition science. Food Snap estimates are informational only. Always consult your prescribing physician before starting, stopping, or changing any medication. In an emergency, call your local emergency number.
 
 ▸ SHOTDAY PRO
-The log is free forever. Shot, food, symptom, dose, refill, history, and weight tracking never require a subscription. Optional Shotday Pro adds Cycle Concierge, estimated medication levels, doctor-ready reports, milestones, and smart alerts — $4.99/month or $29.99/year (auto-renewable via your Apple ID), with a 14-day free trial through Apple when you subscribe. Cancel any time in your Apple ID Account Settings. Your data stays on your device whether or not you subscribe.
+The log is free forever. Shot, food, symptom, dose, refill, history, and weight tracking never require a subscription. Optional Shotday Pro adds weekly insights, estimated medication levels, doctor-ready reports, milestones, smart alerts, and unlimited Food Snap — $9.99/month or $34.99/year (Save 71% vs monthly; auto-renewable via your Apple ID), with a 7-day free trial through Apple when you subscribe. Cancel any time in your Apple ID Account Settings.
 
 ————————
 
@@ -88,18 +91,21 @@ Terms: https://www.spinwheelgo.com/shotday/terms.html
 
 ---
 
-## What's New (4000) — v1.0.3
+## What's New (4000) — v1.1.0
 
 ```
-Shotday 1.0.3 — calmer weekly rhythm, same free logging.
+Shotday 1.1.0 — Food Snap
 
-• Clearer next step after your first shot, with an optional 14-day Apple Pro trial
-• First-week guidance and a quiet weekly wrap before shot day
-• Soft shot-day reminder opt-in (local notifications only)
-• Friendlier empty states, dose ladder wording, and Restore purchases in Settings
-• Logging shots, food, and symptoms stays free forever
+• Food Snap: snap a meal to estimate calories and protein — edit before you save
+• Protein and water logging stay one-tap and free forever
+• AI consent before first photo; optional Settings control for meal analysis
+• Free users get 1 Food Snap; unlimited estimates during the 7-day Apple Pro trial and with Pro
+• Estimates only — not medical or dietary advice
 
-Private by design — no account, no cloud, no ads. Questions: senthil930@gmail.com
+Your journal stays on your device. Meal photos for Food Snap are analyzed securely and discarded (not kept as a photo archive in this version).
+
+Privacy: https://www.spinwheelgo.com/shotday/privacy.html
+Questions: senthil930@gmail.com
 ```
 
 ---
@@ -135,22 +141,35 @@ https://www.spinwheelgo.com/shotday/privacy.html
 **App Review Information → Notes**:
 
 ```
-Shotday is a private GLP-1 medication tracker for adults. All data is stored locally on the device using AsyncStorage; there is no backend server, no account system, no analytics SDK, and no advertising. The app is not a medical device and does not provide medical advice — this is stated explicitly in the welcome screen, settings, and on every dose-related action.
+Shotday is a private GLP-1 medication tracker for adults. Core journal data (shots, protein, symptoms, dose, refill, weight, history) stays on-device. There is no user account system and no ads. The app is not a medical device and does not provide medical advice.
 
-Test account: not applicable (no account system).
+NEW in 1.1.0 — Food Snap (optional AI meal estimates):
+• On Fuel, tap ⊕ → allow AI consent (names Google Gemini) → Take photo or Choose from library.
+• Photo is sent to Shotday’s secure servers, then Google Gemini, for calorie/protein estimates.
+• User edits/confirms before save. Photos are not kept as an archive in this version.
+• Free: 1 lifetime Food Snap. Trial/Pro: unlimited Food Snap.
+• Manual protein/water logging remains fully free without Snap or Pro.
 
-To test the subscription flow:
-1. Open the app and complete onboarding (any drug, any dose, any weight, any shot day).
-2. The 14-day trial starts automatically.
-3. Tap Settings (bottom tab) → Subscription → Subscribe to open the paywall.
-4. Use a sandbox tester to purchase the monthly or yearly plan.
+Test account: not applicable (no accounts). Use a Sandbox Apple ID for purchases.
 
-To preview an expired-trial state without waiting 14 days:
-1. Open Settings → scroll to "Dev tools" (only visible in TestFlight builds with __DEV__ flag).
-2. Tap "Set trial: expired".
-3. Return to Home — the red banner appears. Shot, Food, and Symptoms tabs still work. Coach, doctor reports, milestones, and smart alerts stay behind the paywall.
+How to test Food Snap:
+1. Complete onboarding → Home → Fuel tab.
+2. Tap ⊕ on Fuel → Allow AI meal analysis when prompted.
+3. Take or choose a meal photo → wait for estimate → edit → Save to Fuel.
+4. After free Snap is used, ⊕ should offer Pro / 7-day trial.
 
-The body-diagram screen (Injection logging) and the side-effect log are the two features that may benefit from VoiceOver review — every tappable injection zone has an accessibility label naming the body part.
+How to test Pro / trial:
+1. Settings → Subscription (or Paywall) → start 7-day Apple intro / subscribe with Sandbox.
+2. Restore purchases works for an existing Sandbox subscription.
+3. Core tabs (Shot, Fuel, Symptoms) remain usable without Pro.
 
-If anything is unclear, please email senthil930@gmail.com — we monitor the inbox during business hours US Pacific.
+Subscriptions: 7-day free trial when eligible, then $9.99/month or $34.99/year (Save 71% vs monthly).
+
+Privacy / support:
+• Privacy: https://www.spinwheelgo.com/shotday/privacy.html
+• Terms: https://www.spinwheelgo.com/shotday/terms.html
+• Support: https://www.spinwheelgo.com/shotday/
+• Contact: senthil930@gmail.com (US Pacific business hours)
+
+Camera / Photos: meal photo for optional Food Snap nutrition estimates only.
 ```

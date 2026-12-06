@@ -17,15 +17,18 @@
 // talking to a real RC instance, a no-op stub, or a dev-mode stand-in.
 
 import Constants from 'expo-constants';
+import { FALLBACK_MONTHLY_USD, FALLBACK_YEARLY_USD } from './pricing';
 
 export interface SubscriptionProduct {
   id: string;
   title: string;
-  /** Pre-formatted price string like "$4.99". */
+  /** Pre-formatted price string like "$9.99". */
   priceString: string;
+  /** Numeric price in the product’s currency when StoreKit/RC provides it. */
+  price?: number | null;
   /** Period in App Store terms: "MONTH" or "YEAR". */
   period: 'MONTH' | 'YEAR';
-  /** Human-readable introductory offer from StoreKit/RevenueCat when present (e.g. "14 days free"). */
+  /** Human-readable introductory offer from StoreKit/RevenueCat when present (e.g. "7 days free"). */
   introLabel?: string | null;
   /** True when returning placeholder products because live offerings were unavailable. */
   isFallback?: boolean;
@@ -78,6 +81,7 @@ interface PurchasesLike {
   purchasePackage?: (pkg: unknown) => Promise<unknown>;
   restorePurchases?: () => Promise<unknown>;
   getCustomerInfo?: () => Promise<unknown>;
+  getAppUserID?: () => Promise<string> | string;
 }
 
 function asPurchases(): PurchasesLike | null {
@@ -97,6 +101,22 @@ export async function configureIap(apiKey: string): Promise<void> {
 }
 
 /**
+ * RevenueCat anonymous / identified App User ID after configureIap.
+ * Null when Purchases is unavailable — callers should fall back locally.
+ */
+export async function getRevenueCatAppUserId(): Promise<string | null> {
+  const p = asPurchases();
+  if (!p?.getAppUserID) return null;
+  try {
+    const id = await Promise.resolve(p.getAppUserID());
+    return typeof id === 'string' && id.trim().length > 0 ? id.trim() : null;
+  } catch (e) {
+    console.warn('[shotday] getAppUserID failed', e);
+    return null;
+  }
+}
+
+/**
  * Returns the available products (monthly + yearly). When IAP is
  * unavailable (Expo Go, simulator without StoreKit) we return mock
  * products so the paywall UI still renders. Mock prices are placeholders
@@ -104,8 +124,24 @@ export async function configureIap(apiKey: string): Promise<void> {
  */
 export async function fetchProducts(): Promise<SubscriptionProduct[]> {
   const mock: SubscriptionProduct[] = [
-    { id: PRODUCT_IDS.monthly, title: 'Monthly', priceString: '$4.99', period: 'MONTH', introLabel: '14 days free', isFallback: true },
-    { id: PRODUCT_IDS.yearly, title: 'Yearly', priceString: '$29.99', period: 'YEAR', introLabel: '14 days free', isFallback: true },
+    {
+      id: PRODUCT_IDS.monthly,
+      title: 'Monthly',
+      priceString: `$${FALLBACK_MONTHLY_USD.toFixed(2)}`,
+      price: FALLBACK_MONTHLY_USD,
+      period: 'MONTH',
+      introLabel: '7 days free',
+      isFallback: true,
+    },
+    {
+      id: PRODUCT_IDS.yearly,
+      title: 'Yearly',
+      priceString: `$${FALLBACK_YEARLY_USD.toFixed(2)}`,
+      price: FALLBACK_YEARLY_USD,
+      period: 'YEAR',
+      introLabel: '7 days free',
+      isFallback: true,
+    },
   ];
   if (!isIapAvailable()) return mock;
 
@@ -119,6 +155,7 @@ export async function fetchProducts(): Promise<SubscriptionProduct[]> {
           product?: {
             identifier?: string;
             title?: string;
+            price?: number;
             priceString?: string;
             subscriptionPeriod?: string;
             introPrice?: {
@@ -144,10 +181,15 @@ export async function fetchProducts(): Promise<SubscriptionProduct[]> {
           introLabel = intro.priceString;
         }
       }
+      const numeric =
+        typeof pkg.product?.price === 'number' && Number.isFinite(pkg.product.price)
+          ? pkg.product.price
+          : null;
       return {
         id: pkg.identifier ?? pkg.product?.identifier ?? PRODUCT_IDS.monthly,
         title: pkg.product?.title ?? 'Subscription',
-        priceString: pkg.product?.priceString ?? '$4.99',
+        priceString: pkg.product?.priceString ?? `$${FALLBACK_MONTHLY_USD.toFixed(2)}`,
+        price: numeric,
         period: (pkg.product?.subscriptionPeriod ?? 'P1M').includes('Y') ? 'YEAR' : 'MONTH',
         introLabel,
         isFallback: false,

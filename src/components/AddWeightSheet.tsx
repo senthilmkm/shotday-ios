@@ -10,10 +10,11 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { Button } from './Button';
-import { Chip } from './Chip';
+import { useBottomSafePad } from '../hooks/useBottomSafePad';
 import { useTheme } from '../theme/ThemeProvider';
 import type { WeightUnit } from '../types/domain';
+import { Button } from './Button';
+import { Chip } from './Chip';
 
 interface AddWeightSheetProps {
   visible: boolean;
@@ -31,6 +32,7 @@ export function AddWeightSheet({
   onSave,
 }: AddWeightSheetProps): React.ReactElement {
   const theme = useTheme();
+  const bottomPad = useBottomSafePad(20);
   const [weightStr, setWeightStr] = useState('');
   const [unit, setUnit] = useState<WeightUnit>(initialUnit);
   const [note, setNote] = useState('');
@@ -70,6 +72,7 @@ export function AddWeightSheet({
               backgroundColor: theme.colors.bg,
               borderTopLeftRadius: theme.radii.xl,
               borderTopRightRadius: theme.radii.xl,
+              paddingBottom: bottomPad,
             },
           ]}
           accessibilityViewIsModal
@@ -151,7 +154,6 @@ const styles = StyleSheet.create({
   },
   sheet: {
     padding: 20,
-    paddingBottom: 28,
   },
   weightRow: {
     flexDirection: 'row',

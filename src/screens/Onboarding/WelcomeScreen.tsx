@@ -1,5 +1,5 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { Bell, Flame, HeartPulse, ShieldCheck, Syringe, Utensils } from 'lucide-react-native';
+import { Flame, ShieldCheck, Syringe, Utensils } from 'lucide-react-native';
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Button } from '../../components/Button';
@@ -17,26 +17,14 @@ export function WelcomeScreen({ navigation }: Props): React.ReactElement {
     {
       Icon: Syringe,
       iconColor: theme.colors.primary,
-      title: 'Rotate injection sites',
-      body: 'Smart body map suggests your next fresh spot so you avoid tissue build-up.',
-    },
-    {
-      Icon: HeartPulse,
-      iconColor: '#EC4899',
-      title: '20-second symptom check-ins',
-      body: 'Quickly log how you feel after your shot — free forever.',
+      title: 'Stay on your shot week',
+      body: 'Log shots and rotate sites so your weekly rhythm stays clear.',
     },
     {
       Icon: Utensils,
       iconColor: '#10B981',
-      title: 'Protein & hydration targets',
-      body: '1-tap habit logging to protect lean muscle mass and stay energized.',
-    },
-    {
-      Icon: Bell,
-      iconColor: '#F59E0B',
-      title: 'Shot-day reminders',
-      body: 'Optional local reminders for shot day and refill windows — on this iPhone only.',
+      title: 'Protein & how you feel',
+      body: 'Quick food and symptom logs — free forever, on this iPhone.',
     },
   ];
 
@@ -44,15 +32,30 @@ export function WelcomeScreen({ navigation }: Props): React.ReactElement {
     <ScreenContainer scroll>
       <View style={styles.flex}>
         <View style={styles.hero}>
-          <View style={[styles.brandPill, { backgroundColor: theme.colors.primary + '18', borderColor: theme.colors.primary + '40' }]}>
+          <View
+            style={[
+              styles.brandPill,
+              {
+                backgroundColor: theme.colors.primary + '18',
+                borderColor: theme.colors.primary + '40',
+              },
+            ]}
+          >
             <Flame size={14} color={theme.colors.primary} />
-            <Text style={[theme.typography.captionMedium, { color: theme.colors.primary, marginLeft: 6 }]}>
+            <Text
+              style={[
+                theme.typography.captionMedium,
+                { color: theme.colors.primary, marginLeft: 6 },
+              ]}
+            >
               SHOTDAY · GLP-1 COMPANION
             </Text>
           </View>
 
-          <Text style={[theme.typography.hero, { color: theme.colors.text, fontSize: 32, marginTop: 12 }]}>
-            Your Weekly GLP-1 Companion
+          <Text
+            style={[theme.typography.hero, { color: theme.colors.text, fontSize: 32, marginTop: 12 }]}
+          >
+            Your weekly GLP-1 companion
           </Text>
           <Text
             style={[
@@ -60,7 +63,7 @@ export function WelcomeScreen({ navigation }: Props): React.ReactElement {
               { color: theme.colors.textMuted, marginTop: theme.spacing.xs, lineHeight: 22 },
             ]}
           >
-            Log shots, symptoms, protein, dose, and refills on this iPhone. Simple weekly tracking — private by design.
+            Log shots, symptoms, and protein on this iPhone — private by design.
           </Text>
         </View>
 
@@ -104,15 +107,15 @@ export function WelcomeScreen({ navigation }: Props): React.ReactElement {
                 { color: theme.colors.textMuted, marginLeft: 6 },
               ]}
             >
-              100% On-Device · Logging stays free · No accounts
+              On this iPhone · Logging stays free · No accounts
             </Text>
           </View>
 
           <Button
-            label="Get Started (45s setup)"
+            label="Get started"
             fullWidth
             size="lg"
-            onPress={() => navigation.navigate('QuickSetup')}
+            onPress={() => navigation.navigate('OnboardingMedication')}
           />
           <Text
             style={[
@@ -125,7 +128,7 @@ export function WelcomeScreen({ navigation }: Props): React.ReactElement {
               },
             ]}
           >
-            Logging stays free forever. Optional Pro is available later with a 14-day Apple trial.
+            Logging stays free forever. Optional Pro comes with a 7-day Apple trial — you can skip.
           </Text>
 
           <Text

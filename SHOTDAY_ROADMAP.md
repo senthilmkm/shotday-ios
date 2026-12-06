@@ -130,7 +130,7 @@ What does NOT work yet (intentionally — see Phase C):
 
 ### E1. Entitlement state machine ✅
 - New module: `src/domain/entitlement.ts` — pure function `(profile, now) → 'NEW_USER' | 'TRIAL' | 'EXPIRED' | 'PRO'`
-- 14-day trial; 3-day warning window for the home banner
+- 7-day trial (was 14; Food Snap / store copy locked to 7); 3-day warning window for the home banner
 - Priority: `devProOverride > proUntil > trialStartedAt`
 - `trialDaysRemaining`, `hasAccess`, `shouldShowTrialBanner` helpers
 - 18 unit tests covering every state transition
@@ -145,9 +145,9 @@ What does NOT work yet (intentionally — see Phase C):
 
 ### E3. PaywallScreen ✅
 - `src/screens/Paywall/PaywallScreen.tsx` — modal slide-up
-- Headline adapts to entitlement: "14-day trial included" → "N days left" → "Trial ends today" → "Trial ended"
+- Headline adapts to entitlement: "7-day trial included" → "N days left" → "Trial ends today" → "Trial ended"
 - 3 benefit cards (rotation, side-effect timeline, protein-first)
-- Plan picker: monthly + annual; annual shows "save ~50%" badge; defaults to annual
+- Plan picker: monthly + annual; annual shows computed Save % (71% at $9.99/$34.99); defaults to annual
 - Big "Subscribe" CTA with loading spinner, haptic feedback on success
 - "Restore purchases" link (Apple-required)
 - "Manage subscription" link to Apple ID page when already PRO
@@ -252,7 +252,7 @@ Connect dashboard work + EAS credentials + hosting the policies).
 - [ ] Enroll / verify Apple Developer Program membership
 - [ ] Create `Shotday` app record in App Store Connect with bundle id `com.senthil.shotday`
 - [ ] Host `privacy.html` and `terms.html` at the URLs hard-coded in `src/copy/subscription.ts` (`https://www.spinwheelgo.com/shotday/{privacy,terms}.html`)
-- [ ] Configure IAP products in App Store Connect (`com.senthil.shotday.monthly`, `com.senthil.shotday.yearly`) with 14-day intro offer
+- [ ] Configure IAP products in App Store Connect (`com.senthil.shotday.monthly`, `com.senthil.shotday.yearly`) with 7-day intro offer
 - [ ] Configure RevenueCat project + paste public iOS API key into `.env.local`
 - [ ] Submit Privacy Nutrition Labels (answer "No" to data collection)
 - [ ] Submit Age Rating questionnaire (Medical/Treatment + Drug Use → 17+)

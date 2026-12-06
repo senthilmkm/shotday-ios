@@ -1,0 +1,44 @@
+import {
+  FALLBACK_MONTHLY_USD,
+  FALLBACK_YEARLY_USD,
+  parsePriceAmount,
+  savingsLabelForProducts,
+  yearlySavingsLabel,
+  yearlySavingsPercent,
+} from './pricing';
+
+describe('parsePriceAmount', () => {
+  it('parses USD display strings', () => {
+    expect(parsePriceAmount('$9.99')).toBe(9.99);
+    expect(parsePriceAmount('$34.99')).toBe(34.99);
+    expect(parsePriceAmount('US$9.99')).toBe(9.99);
+  });
+
+  it('returns null for garbage', () => {
+    expect(parsePriceAmount('')).toBeNull();
+    expect(parsePriceAmount('free')).toBeNull();
+  });
+});
+
+describe('yearlySavingsPercent', () => {
+  it('computes 71% for locked 1.1.0 prices ($9.99 / $34.99)', () => {
+    // 9.99 * 12 = 119.88; 1 - 34.99/119.88 ≈ 0.7081 → 71
+    expect(yearlySavingsPercent(FALLBACK_MONTHLY_USD, FALLBACK_YEARLY_USD)).toBe(71);
+    expect(yearlySavingsLabel(FALLBACK_MONTHLY_USD, FALLBACK_YEARLY_USD)).toBe('Save 71%');
+  });
+
+  it('returns null when yearly is not a savings', () => {
+    expect(yearlySavingsPercent(9.99, 200)).toBeNull();
+    expect(yearlySavingsPercent(0, 34.99)).toBeNull();
+  });
+});
+
+describe('savingsLabelForProducts', () => {
+  it('uses fallback price strings when numeric prices omitted', () => {
+    expect(savingsLabelForProducts('$9.99', '$34.99')).toBe('Save 71%');
+  });
+
+  it('prefers numeric StoreKit prices when provided', () => {
+    expect(savingsLabelForProducts('$9.99', '$34.99', 9.99, 34.99)).toBe('Save 71%');
+  });
+});

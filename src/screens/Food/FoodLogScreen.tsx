@@ -2,11 +2,16 @@ import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import type { RouteProp } from '@react-navigation/native';
 import { useNavigation, useRoute } from '@react-navigation/native';
+import Constants from 'expo-constants';
 import * as Haptics from 'expo-haptics';
+import * as ImagePicker from 'expo-image-picker';
+import { Plus } from 'lucide-react-native';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  ActionSheetIOS,
   Alert,
   KeyboardAvoidingView,
+  Linking,
   Modal,
   Platform,
   Pressable,
@@ -19,6 +24,8 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AddWeightSheet } from '../../components/AddWeightSheet';
 import { Button } from '../../components/Button';
+import { FoodSnapAIConsentModal } from '../../components/FoodSnapAIConsentModal';
+import { caloriesForDay } from '../../domain/foodCalories';
 import {
   buildCustomEntry,
   buildPresetEntry,
@@ -40,11 +47,23 @@ import {
   waterTargetOz,
   type WaterPreset,
 } from '../../domain/water';
+import { useBottomSafePad } from '../../hooks/useBottomSafePad';
+import { getDeviceCheckToken } from '../../foodSnap/deviceCheckToken';
+import { analyzeFoodSnap } from '../../foodSnap/foodSnapAnalyzeClient';
+import { setFoodSnapFlowActive } from '../../foodSnap/foodSnapFlowSession';
+import { getRcAppUserId } from '../../foodSnap/getRcAppUserId';
+import {
+  foodEntryFromSnapReview,
+  reviewFieldsFromSnap,
+} from '../../foodSnap/mapFoodSnapResult';
+import { prepareSnapImage } from '../../foodSnap/prepareSnapImage';
 import { useShotdayDb } from '../../hooks/useShotdayDb';
 import { useTheme } from '../../theme/ThemeProvider';
 import type { MainTabsParamList } from '../../navigation/MainTabs';
 import type { FoodEntry, WaterEntry } from '../../types/domain';
 import { queueComfortToast } from '../../utils/comfortToast';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import type { AppStackParamList } from '../../navigation/AppNavigator';
 
 type FoodLogRouteProp = RouteProp<MainTabsParamList, 'Food'>;
 type FoodNav = BottomTabNavigationProp<MainTabsParamList, 'Food'>;
@@ -54,18 +73,258 @@ export function FoodLogScreen(): React.ReactElement {
   const route = useRoute<FoodLogRouteProp>();
   const navigation = useNavigation<FoodNav>();
   const tabBarHeight = useBottomTabBarHeight();
+  const sheetBottomPad = useBottomSafePad(20);
   const { db, updateDb } = useShotdayDb();
   const now = new Date();
 
   const [activeTab, setActiveTab] = useState<'PROTEIN' | 'WATER'>('PROTEIN');
   const [justLogged, setJustLogged] = useState<'PROTEIN' | 'WATER' | null>(null);
   const [weightSheetOpen, setWeightSheetOpen] = useState(false);
+  const [consentOpen, setConsentOpen] = useState(false);
+  const [chooserOpen, setChooserOpen] = useState(false);
+  const [picking, setPicking] = useState(false);
+  const [analyzing, setAnalyzing] = useState(false);
+  const [reviewOpen, setReviewOpen] = useState(false);
+  const [savingSnap, setSavingSnap] = useState(false);
+  /** Tier from last successful estimate — used to warn free users before Discard. */
+  const [reviewTier, setReviewTier] = useState<'free' | 'trial' | 'pro' | null>(null);
+  const [reviewName, setReviewName] = useState('');
+  const [reviewCalories, setReviewCalories] = useState('');
+  const [reviewProtein, setReviewProtein] = useState('');
+  const [reviewCarbs, setReviewCarbs] = useState('');
+  const [reviewFat, setReviewFat] = useState('');
+  const [reviewFiber, setReviewFiber] = useState('');
+
+  const stackNav = useNavigation<NativeStackNavigationProp<AppStackParamList>>();
 
   useEffect(() => {
     if (route.params?.initialTab) {
       setActiveTab(route.params.initialTab);
     }
   }, [route.params?.initialTab]);
+
+  useEffect(() => {
+    if (!route.params?.openSnap) return;
+    navigation.setParams({ openSnap: undefined });
+    openFoodSnap();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- open once per param
+  }, [route.params?.openSnap]);
+
+  useEffect(() => {
+    setFoodSnapFlowActive(consentOpen || chooserOpen || picking || analyzing || reviewOpen);
+    return () => setFoodSnapFlowActive(false);
+  }, [consentOpen, chooserOpen, picking, analyzing, reviewOpen]);
+
+  const todayKcal = useMemo(() => caloriesForDay(db.foods, now), [db.foods, now]);
+
+  const openFoodSnap = (): void => {
+    if (analyzing || picking || reviewOpen || savingSnap) return;
+    if (db.profile.hasConsentedAiMealAnalysis !== true) {
+      setConsentOpen(true);
+      return;
+    }
+    showSnapChooser();
+  };
+
+  const showPermissionHelp = (kind: 'camera' | 'library'): void => {
+    Alert.alert(
+      kind === 'camera' ? 'Camera access needed' : 'Photo access needed',
+      kind === 'camera'
+        ? 'Turn on camera access in iPhone Settings to snap a meal — or choose a photo from your library.'
+        : 'Turn on photo access in iPhone Settings to choose a meal photo — or use the camera.',
+      [
+        { text: 'Not now', style: 'cancel' },
+        { text: 'Open Settings', onPress: () => Linking.openSettings().catch(() => {}) },
+      ],
+    );
+  };
+
+  const showSnapChooser = (): void => {
+    setChooserOpen(true);
+    const pick = async (fromCamera: boolean): Promise<void> => {
+      setChooserOpen(false);
+      setPicking(true);
+      try {
+        if (fromCamera) {
+          const perm = await ImagePicker.requestCameraPermissionsAsync();
+          if (!perm.granted) {
+            showPermissionHelp('camera');
+            return;
+          }
+        } else {
+          const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+          if (!perm.granted) {
+            showPermissionHelp('library');
+            return;
+          }
+        }
+        const result = fromCamera
+          ? await ImagePicker.launchCameraAsync({
+              quality: 0.7,
+              base64: true,
+              exif: false,
+            })
+          : await ImagePicker.launchImageLibraryAsync({
+              quality: 0.7,
+              base64: true,
+              exif: false,
+              mediaTypes: ['images'],
+            });
+        if (result.canceled || !result.assets?.[0]) return;
+        const asset = result.assets[0];
+        const prepared = await prepareSnapImage({
+          uri: asset.uri,
+          base64: asset.base64,
+          width: asset.width,
+          height: asset.height,
+        });
+        if (!prepared.ok) {
+          Alert.alert(
+            prepared.reason === 'TOO_LARGE' ? 'Photo too large' : 'Couldn’t read photo',
+            prepared.reason === 'TOO_LARGE'
+              ? 'Try again closer or with a smaller photo — or log protein by hand.'
+              : 'Try another photo or log protein by hand.',
+          );
+          return;
+        }
+        await runAnalyze(prepared.base64);
+      } catch {
+        Alert.alert('Couldn’t open camera', 'Try again or log protein by hand.');
+      } finally {
+        setPicking(false);
+      }
+    };
+
+    if (Platform.OS === 'ios') {
+      ActionSheetIOS.showActionSheetWithOptions(
+        {
+          options: ['Cancel', 'Take photo', 'Choose from library'],
+          cancelButtonIndex: 0,
+        },
+        (idx) => {
+          if (idx === 1) void pick(true);
+          else if (idx === 2) void pick(false);
+          else setChooserOpen(false);
+        },
+      );
+    } else {
+      Alert.alert('Food Snap', 'Estimate calories from a meal photo', [
+        { text: 'Cancel', style: 'cancel', onPress: () => setChooserOpen(false) },
+        { text: 'Take photo', onPress: () => void pick(true) },
+        { text: 'Choose from library', onPress: () => void pick(false) },
+      ]);
+    }
+  };
+
+  const runAnalyze = async (imageBase64: string): Promise<void> => {
+    if (analyzing) return;
+    setAnalyzing(true);
+    try {
+      let snapUserId = db.profile.snapUserId ?? null;
+      if (!snapUserId) {
+        snapUserId = `snap-${Date.now().toString(36)}`;
+        updateDb((prev) => ({
+          ...prev,
+          profile: { ...prev.profile, snapUserId },
+        }));
+      }
+      const [deviceCheckToken, rcAppUserId] = await Promise.all([
+        getDeviceCheckToken(),
+        getRcAppUserId(snapUserId),
+      ]);
+      const result = await analyzeFoodSnap({
+        imageBase64,
+        deviceCheckToken,
+        rcAppUserId,
+        snapUserId,
+        appVersion: Constants.expoConfig?.version ?? '1.1.0',
+      });
+      if (!result.ok) {
+        if (result.code === 'QUOTA_EXCEEDED' || result.upgrade) {
+          Alert.alert('Free Food Snap used', result.message, [
+            { text: 'Not now', style: 'cancel' },
+            {
+              text: 'See Pro',
+              onPress: () => stackNav.navigate('Paywall'),
+            },
+          ]);
+          return;
+        }
+        if (result.code === 'ABUSE_LIMIT') {
+          Alert.alert('Daily limit reached', result.message);
+          return;
+        }
+        if (result.code === 'DEVICE_CHECK_FAILED') {
+          Alert.alert(
+            'Couldn’t verify this iPhone',
+            'Food Snap needs a real iPhone (not Simulator). Try again on your phone, or log protein by hand.',
+          );
+          return;
+        }
+        Alert.alert('Couldn’t estimate', friendlySnapError(result.message));
+        return;
+      }
+      const fields = reviewFieldsFromSnap(result.data);
+      setReviewTier(result.tier);
+      setReviewName(fields.name);
+      setReviewCalories(fields.calories);
+      setReviewProtein(fields.protein);
+      setReviewCarbs(fields.carbs);
+      setReviewFat(fields.fat);
+      setReviewFiber(fields.fiber);
+      setReviewOpen(true);
+    } finally {
+      setAnalyzing(false);
+    }
+  };
+
+  const saveSnapReview = (): void => {
+    if (savingSnap) return;
+    setSavingSnap(true);
+    try {
+      const mapped = foodEntryFromSnapReview({
+        id: `snap-${Date.now()}`,
+        loggedAt: new Date().toISOString(),
+        name: reviewName,
+        calories: reviewCalories,
+        protein: reviewProtein,
+        carbs: reviewCarbs,
+        fat: reviewFat,
+        fiber: reviewFiber,
+      });
+      if ('error' in mapped) {
+        Alert.alert('Check protein', mapped.error);
+        return;
+      }
+      updateDb((prev) => ({ ...prev, foods: [...prev.foods, mapped] }));
+      setReviewOpen(false);
+      setReviewTier(null);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+      queueComfortToast('Meal saved to Fuel');
+    } finally {
+      setSavingSnap(false);
+    }
+  };
+
+  const discardSnapReview = (): void => {
+    if (savingSnap) return;
+    const close = (): void => {
+      setReviewOpen(false);
+      setReviewTier(null);
+    };
+    if (reviewTier === 'free') {
+      Alert.alert(
+        'Discard this estimate?',
+        'Your free Food Snap was already used to create this estimate. Discarding won’t get another free Snap.',
+        [
+          { text: 'Keep editing', style: 'cancel' },
+          { text: 'Discard', style: 'destructive', onPress: close },
+        ],
+      );
+      return;
+    }
+    close();
+  };
 
   // Protein state & logic
   const [customProteinOpen, setCustomProteinOpen] = useState(false);
@@ -239,16 +498,49 @@ export function FoodLogScreen(): React.ReactElement {
   };
 
   return (
-    <SafeAreaView style={[styles.flex, { backgroundColor: theme.colors.bg }]} edges={['top', 'bottom']}>
+    <SafeAreaView style={[styles.flex, { backgroundColor: theme.colors.bg }]} edges={['top']}>
       <ScrollView
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         contentContainerStyle={{ padding: theme.spacing.lg, paddingBottom: tabBarHeight + theme.spacing.lg }}
       >
         {/* ─── Screen Title Header ────────────────────── */}
-        <Text style={[theme.typography.title, { color: theme.colors.text }]}>Daily Fuel</Text>
-        <Text style={[theme.typography.caption, { color: theme.colors.textMuted, marginTop: 4, marginBottom: 16 }]}>
-          Protein and water — the two daily habits that matter most.
+        <View style={styles.titleRow}>
+          <View style={{ flex: 1 }}>
+            <Text style={[theme.typography.title, { color: theme.colors.text }]}>Daily Fuel</Text>
+            <Text
+              style={[
+                theme.typography.caption,
+                { color: theme.colors.textMuted, marginTop: 4 },
+              ]}
+            >
+              Protein first. Snap a meal when you want calorie estimates.
+            </Text>
+          </View>
+          <Pressable
+            onPress={openFoodSnap}
+            accessibilityRole="button"
+            accessibilityLabel="Add meal snap"
+            hitSlop={8}
+            style={({ pressed }) => [
+              styles.plusBtn,
+              {
+                backgroundColor: theme.colors.primary,
+                opacity: pressed ? 0.75 : 1,
+              },
+            ]}
+          >
+            <Plus size={22} color="#fff" strokeWidth={2.4} />
+          </Pressable>
+        </View>
+        <Text
+          style={[
+            theme.typography.captionMedium,
+            { color: theme.colors.textMuted, marginTop: 10, marginBottom: 16 },
+          ]}
+        >
+          Today · {todayKcal > 0 ? `${Math.round(todayKcal)} kcal · ` : ''}
+          {Math.round(totalProteinForDay(db.foods, now))} g protein
         </Text>
 
         {/* ─── Segmented Switcher (Comfortable Position) ── */}
@@ -472,10 +764,31 @@ export function FoodLogScreen(): React.ReactElement {
                   ]}
                 >
                   <View style={{ flex: 1 }}>
-                    <Text style={[theme.typography.bodyMedium, { color: theme.colors.text }]}>{e.name}</Text>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                      <Text style={[theme.typography.bodyMedium, { color: theme.colors.text, flexShrink: 1 }]}>
+                        {e.name}
+                      </Text>
+                      {e.source === 'SNAP' ? (
+                        <View
+                          style={{
+                            backgroundColor: theme.colors.primary + '18',
+                            paddingHorizontal: 6,
+                            paddingVertical: 2,
+                            borderRadius: 4,
+                          }}
+                        >
+                          <Text style={[theme.typography.captionMedium, { color: theme.colors.primary }]}>
+                            SNAP
+                          </Text>
+                        </View>
+                      ) : null}
+                    </View>
                     <Text style={[theme.typography.caption, { color: theme.colors.textMuted, marginTop: 2 }]}>
                       {timeOf(e.loggedAt)}
-                      {!e.preset && ' · custom'}
+                      {e.calories != null && Number.isFinite(e.calories)
+                        ? ` · ${Math.round(e.calories)} kcal`
+                        : ''}
+                      {e.source !== 'SNAP' && !e.preset ? ' · custom' : ''}
                     </Text>
                   </View>
                   <Text style={[theme.typography.bodyMedium, { color: theme.colors.primary }]}>
@@ -673,6 +986,117 @@ export function FoodLogScreen(): React.ReactElement {
         }}
       />
 
+      <FoodSnapAIConsentModal
+        visible={consentOpen}
+        onDecline={() => setConsentOpen(false)}
+        onAllow={() => {
+          updateDb((prev) => ({
+            ...prev,
+            profile: { ...prev.profile, hasConsentedAiMealAnalysis: true },
+          }));
+          setConsentOpen(false);
+          showSnapChooser();
+        }}
+      />
+
+      <Modal visible={analyzing} transparent animationType="fade">
+        <View style={[styles.modalRoot, { justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.35)' }]}>
+          <View
+            style={[
+              styles.modalCard,
+              {
+                backgroundColor: theme.colors.surface,
+                borderRadius: theme.radii.lg,
+                marginHorizontal: 32,
+                alignItems: 'center',
+              },
+            ]}
+          >
+            <Text style={[theme.typography.heading, { color: theme.colors.text }]}>
+              Estimating…
+            </Text>
+            <Text
+              style={[
+                theme.typography.caption,
+                { color: theme.colors.textMuted, marginTop: 8, textAlign: 'center' },
+              ]}
+            >
+              Looking at your meal photo
+            </Text>
+          </View>
+        </View>
+      </Modal>
+
+      <Modal
+        visible={reviewOpen}
+        animationType="slide"
+        presentationStyle="pageSheet"
+        onRequestClose={discardSnapReview}
+      >
+        <SafeAreaView style={[styles.flex, { backgroundColor: theme.colors.bg }]} edges={['top', 'bottom']}>
+          <ScrollView contentContainerStyle={{ padding: theme.spacing.lg }}>
+            <Text style={[theme.typography.title, { color: theme.colors.text }]}>Review estimate</Text>
+            <Text
+              style={[
+                theme.typography.caption,
+                { color: theme.colors.textMuted, marginTop: 6, marginBottom: 16, lineHeight: 18 },
+              ]}
+            >
+              Edit anything before saving. Estimates aren’t medical advice.
+            </Text>
+            {(
+              [
+                ['Meal name', reviewName, setReviewName, 'default'],
+                ['Calories', reviewCalories, setReviewCalories, 'decimal-pad'],
+                ['Protein (g)', reviewProtein, setReviewProtein, 'decimal-pad'],
+                ['Carbs (g)', reviewCarbs, setReviewCarbs, 'decimal-pad'],
+                ['Fat (g)', reviewFat, setReviewFat, 'decimal-pad'],
+                ['Fiber (g)', reviewFiber, setReviewFiber, 'decimal-pad'],
+              ] as const
+            ).map(([label, value, setter, keyboard]) => (
+              <View key={label} style={{ marginBottom: 12 }}>
+                <Text style={[theme.typography.captionMedium, { color: theme.colors.textMuted }]}>
+                  {label}
+                </Text>
+                <TextInput
+                  value={value}
+                  onChangeText={setter}
+                  keyboardType={keyboard === 'decimal-pad' ? 'decimal-pad' : 'default'}
+                  placeholderTextColor={theme.colors.textMuted}
+                  style={[
+                    styles.modalInput,
+                    theme.typography.body,
+                    {
+                      color: theme.colors.text,
+                      backgroundColor: theme.colors.surface,
+                      borderColor: theme.colors.border,
+                      borderRadius: theme.radii.md,
+                    },
+                  ]}
+                />
+              </View>
+            ))}
+            <Button
+              label={savingSnap ? 'Saving…' : 'Save to Fuel'}
+              fullWidth
+              size="lg"
+              disabled={savingSnap}
+              onPress={saveSnapReview}
+            />
+            <Button
+              label="Discard"
+              variant="ghost"
+              fullWidth
+              size="lg"
+              haptic={false}
+              disabled={savingSnap}
+              onPress={discardSnapReview}
+              style={{ marginTop: 8 }}
+            />
+          </ScrollView>
+        </SafeAreaView>
+      </Modal>
+
       {/* ─── Custom Protein Modal ─────────────────────── */}
       <Modal
         animationType="slide"
@@ -697,6 +1121,7 @@ export function FoodLogScreen(): React.ReactElement {
                 backgroundColor: theme.colors.surface,
                 borderTopLeftRadius: theme.radii.xl,
                 borderTopRightRadius: theme.radii.xl,
+                paddingBottom: sheetBottomPad,
               },
             ]}
           >
@@ -774,6 +1199,7 @@ export function FoodLogScreen(): React.ReactElement {
                 backgroundColor: theme.colors.surface,
                 borderTopLeftRadius: theme.radii.xl,
                 borderTopRightRadius: theme.radii.xl,
+                paddingBottom: sheetBottomPad,
               },
             ]}
           >
@@ -900,6 +1326,16 @@ function WaterPresetTile({ preset, isMetric, onPress }: WaterPresetTileProps): R
   );
 }
 
+/** Soften proxy / network messages for people who aren’t engineers. */
+function friendlySnapError(message: string): string {
+  const m = message.trim();
+  if (!m) return 'Try again or log protein by hand.';
+  if (/device.?check|missing required|duplicate request|unauthorized|upstream/i.test(m)) {
+    return 'Something went wrong estimating that meal. Try again or log protein by hand.';
+  }
+  return m;
+}
+
 function timeOf(iso: string): string {
   const d = new Date(iso);
   let h = d.getHours();
@@ -912,6 +1348,15 @@ function timeOf(iso: string): string {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  titleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
+  plusBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 2,
+  },
   segmentedWrapper: {
     flexDirection: 'row',
     padding: 4,
@@ -979,7 +1424,6 @@ const styles = StyleSheet.create({
   },
   modalCard: {
     padding: 24,
-    paddingBottom: 36,
   },
   modalInput: {
     borderWidth: 1,

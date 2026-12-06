@@ -110,6 +110,8 @@ export interface SideEffectEntry {
 // Food / protein log
 // ────────────────────────────────────────────────────────────────────
 
+export type FoodEntrySource = 'PRESET' | 'CUSTOM' | 'SNAP';
+
 export interface FoodEntry {
   id: string;
   loggedAt: string;
@@ -118,6 +120,16 @@ export interface FoodEntry {
   proteinGrams: number;
   /** True for the 8 default tiles, false for user-added custom entries. */
   preset: boolean;
+  /** Optional calories (Food Snap / future manual). Missing = protein-only row. */
+  calories?: number | null;
+  carbsGrams?: number | null;
+  fatGrams?: number | null;
+  fiberGrams?: number | null;
+  source?: FoodEntrySource;
+  snapMeta?: {
+    analyzedAt: string;
+    hadPhoto: boolean;
+  };
 }
 
 // ────────────────────────────────────────────────────────────────────
@@ -282,8 +294,8 @@ export interface UserProfile {
   /** Quiet-hours end, default 7 (7 AM). */
   quietHoursEnd: number;
   /**
-   * ISO timestamp when the 14-day free trial started. Set automatically
-   * when onboardingComplete flips true. null = trial never started.
+   * Legacy field — local Pro trial removed. Apple intro trial length is
+   * configured in App Store Connect (currently 7 days). null = unused.
    */
   trialStartedAt: string | null;
   /**
@@ -315,6 +327,12 @@ export interface UserProfile {
   hasSeenFreeForeverTip?: boolean;
   /** One-time soft shot-reminder confirmation sheet. */
   hasSeenShotReminderPrompt?: boolean;
+  /** AI Food Snap data-sharing consent (Google Gemini disclosure). */
+  hasConsentedAiMealAnalysis?: boolean;
+  /** One-time Home tip for Food Snap. */
+  hasSeenFoodSnapHomeTip?: boolean;
+  /** Optional local id for Snap support logs — not free-quota authority. */
+  snapUserId?: string | null;
   /**
    * Monotonically increasing counter of total lifetime injections logged on this device.
    * Unlike db.injections.length, this counter is never decremented when an entry is deleted,
@@ -370,6 +388,9 @@ export const DEFAULT_PROFILE: UserProfile = {
   hasDismissedFirstWeekCalm: false,
   hasSeenFreeForeverTip: false,
   hasSeenShotReminderPrompt: false,
+  hasConsentedAiMealAnalysis: false,
+  hasSeenFoodSnapHomeTip: false,
+  snapUserId: null,
   lifetimeInjectionsCount: 0,
 };
 

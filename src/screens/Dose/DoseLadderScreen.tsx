@@ -17,6 +17,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button } from '../../components/Button';
+import { useBottomSafePad } from '../../hooks/useBottomSafePad';
 import { DOSE_CHANGE_DISCLAIMER } from '../../copy/disclaimers';
 import {
   daysUntilEligibleToBump,
@@ -36,6 +37,7 @@ type Nav = NativeStackNavigationProp<AppStackParamList>;
 
 export function DoseLadderScreen(): React.ReactElement {
   const theme = useTheme();
+  const sheetBottomPad = useBottomSafePad(20);
   const navigation = useNavigation<Nav>();
   const { db, updateDb } = useShotdayDb();
 
@@ -379,6 +381,7 @@ export function DoseLadderScreen(): React.ReactElement {
                 backgroundColor: theme.colors.surface,
                 borderTopLeftRadius: theme.radii.xl,
                 borderTopRightRadius: theme.radii.xl,
+                paddingBottom: sheetBottomPad,
               },
             ]}
           >
@@ -504,7 +507,7 @@ const styles = StyleSheet.create({
   },
   modalRoot: { flex: 1, justifyContent: 'flex-end' },
   modalBackdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.4)' },
-  modalCard: { padding: 24, paddingBottom: 36 },
+  modalCard: { padding: 24 },
   modalInput: {
     borderWidth: 1,
     paddingHorizontal: 14,

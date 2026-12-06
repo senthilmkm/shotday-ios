@@ -1,0 +1,871 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Shotday — App Store screens (414×896 @3x → 1242×2688)</title>
+<style>
+  :root {
+    --bg: #F8FAFC;
+    --surface: #FFFFFF;
+    --surfaceMuted: #F1F5F9;
+    --border: #E2E8F0;
+    --primary: #0E9F8E;
+    --text: #0F172A;
+    --textMuted: #64748B;
+    --warning: #F59E0B;
+    --success: #10B981;
+    --danger: #EF4444;
+    --zoneStale: #CBD5E1;
+    --r-sm: 6px; --r-md: 10px; --r-lg: 16px; --r-xl: 24px;
+    --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: #E9EDF2; }
+  body {
+    font-family: var(--font);
+    color: var(--text);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+    padding: 40px;
+    display: flex; flex-wrap: wrap; gap: 40px; align-items: flex-start;
+  }
+
+  /* ---------- solo mode used by render.mjs (#solo=shot-01) ---------- */
+  body.solo { padding: 0; display: block; background: transparent; }
+  body.solo .shot { display: none; box-shadow: none; }
+  body.solo .shot.active { display: block; }
+
+  /* ---------- shot frame ---------- */
+  .shot {
+    position: relative; width: 414px; height: 896px; flex: none;
+    overflow: hidden; background: var(--bg);
+    box-shadow: 0 8px 30px rgba(15, 23, 42, .12);
+    font-family: var(--font); color: var(--text);
+  }
+  .status {
+    position: absolute; top: 0; left: 0; right: 0; height: 44px; z-index: 5;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 6px 30px 0 40px; background: transparent;
+  }
+  .status .time { font-size: 16px; font-weight: 600; letter-spacing: -.2px; }
+  .status .icons { display: flex; gap: 6px; align-items: center; }
+  .homebar {
+    position: absolute; left: 50%; bottom: 8px; width: 134px; height: 5px;
+    margin-left: -67px; border-radius: 3px; background: var(--text); z-index: 7;
+  }
+  .tabbar {
+    position: absolute; left: 0; right: 0; bottom: 0; height: 83px; z-index: 6;
+    background: var(--surface); border-top: .5px solid var(--border);
+    display: flex; padding: 6px 4px 0;
+  }
+  .tab { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; color: var(--textMuted); }
+  .tab .i { width: 24px; height: 24px; }
+  .tab span { font-size: 11px; font-weight: 500; line-height: 13px; }
+  .tab.on { color: var(--primary); }
+
+  .screen {
+    position: absolute; left: 0; right: 0; top: 44px; bottom: 83px;
+    overflow: hidden; padding: 10px 20px 0;
+  }
+  .shot.modal .screen { bottom: 0; padding-bottom: 40px; }
+  .screen.flex { display: flex; flex-direction: column; }
+
+  /* ---------- icons ---------- */
+  .i { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+  /* ---------- typography (RN theme) ---------- */
+  .hero { font-size: 32px; line-height: 38px; font-weight: 700; letter-spacing: -.3px; }
+  .title { font-size: 24px; line-height: 30px; font-weight: 700; letter-spacing: -.2px; }
+  .heading { font-size: 18px; line-height: 24px; font-weight: 600; }
+  .body { font-size: 16px; line-height: 22px; font-weight: 400; }
+  .bodyM { font-size: 16px; line-height: 22px; font-weight: 500; }
+  .caption { font-size: 13px; line-height: 18px; font-weight: 400; }
+  .captionM { font-size: 13px; line-height: 18px; font-weight: 500; }
+  .muted { color: var(--textMuted); }
+  .primary { color: var(--primary); }
+  .success { color: var(--success); }
+  .section {
+    font-size: 12px; line-height: 16px; font-weight: 600; letter-spacing: .7px;
+    text-transform: uppercase; color: var(--textMuted); margin: 18px 0 8px 2px;
+  }
+
+  /* ---------- components ---------- */
+  .card {
+    background: var(--surface); border-radius: var(--r-lg); padding: 16px;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, .06);
+  }
+  .card.accent { border-left: 4px solid var(--primary); }
+  .stack > * + * { margin-top: 12px; }
+  .row { display: flex; align-items: center; }
+  .between { justify-content: space-between; }
+  .grow { flex: 1; min-width: 0; }
+
+  .badge {
+    display: inline-block; font-size: 11px; line-height: 14px; font-weight: 700; letter-spacing: .8px;
+    padding: 3px 9px; border-radius: 999px; text-transform: uppercase;
+    background: rgba(14, 159, 142, .12); color: var(--primary);
+  }
+  .badge.amber { background: rgba(245, 158, 11, .15); color: #B45309; }
+  .badge.green { background: rgba(16, 185, 129, .14); color: #047857; }
+  .badge.muted { background: var(--surfaceMuted); color: var(--textMuted); }
+
+  .circle-btn {
+    width: 40px; height: 40px; border-radius: 50%; background: var(--surface);
+    display: flex; align-items: center; justify-content: center; color: var(--text);
+    box-shadow: 0 2px 6px rgba(15, 23, 42, .06); border: 1px solid var(--border);
+  }
+  .circle-btn .i { width: 20px; height: 20px; }
+  .circle-btn.teal { background: var(--primary); border-color: var(--primary); color: #fff; }
+
+  .btn {
+    height: 52px; border-radius: var(--r-lg); background: var(--primary); color: #fff;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 16px; font-weight: 600; width: 100%;
+    box-shadow: 0 4px 12px rgba(14, 159, 142, .25);
+  }
+  .btn.secondary { background: var(--surface); color: var(--primary); border: 1.5px solid var(--primary); box-shadow: none; }
+  .btn.ghost { background: transparent; color: var(--textMuted); box-shadow: none; }
+
+  .segment {
+    display: flex; background: var(--surfaceMuted); border-radius: var(--r-md); padding: 3px;
+  }
+  .segment > div {
+    flex: 1; text-align: center; padding: 8px 4px; border-radius: 8px;
+    font-size: 13px; line-height: 18px; font-weight: 500; color: var(--textMuted);
+  }
+  .segment > div.on { background: var(--surface); color: var(--text); font-weight: 600; box-shadow: 0 1px 3px rgba(15, 23, 42, .12); }
+
+  .chip {
+    display: inline-flex; align-items: center; gap: 4px; height: 34px; padding: 0 14px;
+    border-radius: 999px; background: var(--surface); border: 1px solid var(--border);
+    font-size: 13px; font-weight: 500; color: var(--text);
+  }
+  .chip.on { background: var(--primary); border-color: var(--primary); color: #fff; }
+  .chip.soft { background: rgba(14, 159, 142, .1); border-color: rgba(14, 159, 142, .35); color: var(--primary); font-weight: 600; }
+
+  .bar { height: 10px; border-radius: 999px; background: var(--surfaceMuted); overflow: hidden; }
+  .bar > i { display: block; height: 100%; border-radius: 999px; background: var(--primary); }
+
+  .field-label { font-size: 13px; font-weight: 500; color: var(--textMuted); margin-bottom: 6px; }
+  .input {
+    height: 46px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-md);
+    padding: 0 14px; display: flex; align-items: center; font-size: 16px;
+  }
+
+  .ring-wrap { position: relative; flex: none; }
+  .ring-wrap .center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+
+  .list-row { display: flex; align-items: center; gap: 12px; padding: 14px 16px; background: var(--surface); }
+  .list-row + .list-row { border-top: 1px solid var(--border); }
+  .group { border-radius: var(--r-md); overflow: hidden; box-shadow: 0 2px 6px rgba(15, 23, 42, .06); }
+
+  .switch { width: 51px; height: 31px; border-radius: 999px; background: var(--primary); position: relative; flex: none; }
+  .switch::after {
+    content: ""; position: absolute; top: 2px; right: 2px; width: 27px; height: 27px; border-radius: 50%;
+    background: #fff; box-shadow: 0 2px 4px rgba(0, 0, 0, .25);
+  }
+
+  .ic {
+    width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; flex: none;
+    background: rgba(14, 159, 142, .12); color: var(--primary);
+  }
+  .ic .i { width: 18px; height: 18px; }
+  .ic.amber { background: rgba(245, 158, 11, .15); color: #B45309; }
+  .ic.green { background: rgba(16, 185, 129, .14); color: #047857; }
+  .ic.slate { background: var(--surfaceMuted); color: var(--textMuted); }
+
+  .dots { display: flex; gap: 7px; }
+  .dots i { width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid var(--border); background: var(--surfaceMuted); display: block; }
+  .dots.g i.f { background: var(--success); border-color: var(--success); }
+  .dots.a i.f { background: var(--warning); border-color: var(--warning); }
+
+  /* history timeline */
+  .tl { background: var(--surface); border-radius: var(--r-lg); padding: 6px 16px; box-shadow: 0 2px 6px rgba(15, 23, 42, .06); }
+  .tl .item { position: relative; display: flex; align-items: center; gap: 12px; padding: 12px 0; }
+  .tl .item:not(:last-child)::before {
+    content: ""; position: absolute; left: 17px; top: 48px; bottom: -12px; width: 2px; background: var(--border);
+  }
+
+  .paywall-bullets li { list-style: none; display: flex; gap: 8px; align-items: flex-start; font-size: 13px; line-height: 17px; margin-top: 3px; }
+  .paywall-bullets .i { width: 14px; height: 14px; color: var(--primary); margin-top: 2px; stroke-width: 3; }
+  .plan { border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--surface); padding: 10px 16px; display: flex; align-items: center; gap: 12px; }
+  .plan.sel { border: 2px solid var(--primary); padding: 9px 15px; }
+  .radio { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--zoneStale); flex: none; }
+  .radio.on { border-color: var(--primary); background: radial-gradient(circle, var(--primary) 0 5px, #fff 5.5px); }
+</style>
+</head>
+<body>
+
+<!-- Icon sprite -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-house" viewBox="0 0 24 24"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+    <symbol id="i-syringe" viewBox="0 0 24 24"><path d="m18 2 4 4"/><path d="m17 7 3-3"/><path d="M19 9 8.7 19.3c-1 1-2.5 1-3.4 0l-.6-.6c-1-1-1-2.5 0-3.4L15 5"/><path d="m9 11 4 4"/><path d="m5 19-3 3"/><path d="m14 4 6 6"/></symbol>
+    <symbol id="i-utensils" viewBox="0 0 24 24"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></symbol>
+    <symbol id="i-heart-pulse" viewBox="0 0 24 24"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/><path d="M3.22 12H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-calendar" viewBox="0 0 24 24"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+    <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m8 7 4-4 4 4"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></symbol>
+    <symbol id="i-activity" viewBox="0 0 24 24"><path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/></symbol>
+    <symbol id="i-camera" viewBox="0 0 24 24"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></symbol>
+    <symbol id="i-droplet" viewBox="0 0 24 24"><path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+    <symbol id="i-scale" viewBox="0 0 24 24"><path d="M12 3v18"/><path d="M5 7h14"/><path d="m5 7-3 8a4 4 0 0 0 6 0Z"/><path d="m19 7-3 8a4 4 0 0 0 6 0Z"/><path d="M8 21h8"/></symbol>
+  </defs>
+</svg>
+
+<!-- =====================================================================
+     shot-01 · Home
+     ===================================================================== -->
+<div class="shot" id="shot-01" data-tab="home">
+  <div class="screen">
+    <div class="row between" style="height:44px; margin-bottom:10px;">
+      <div class="title">Good morning</div>
+      <div class="circle-btn"><svg class="i"><use href="#i-calendar"/></svg></div>
+    </div>
+
+    <div class="stack">
+      <!-- TroughDayRing — vertical layout matches TroughDayRing.tsx -->
+      <div class="card" style="border:1px solid rgba(14,159,142,.33); border-radius:24px; display:flex; flex-direction:column; align-items:center; padding:16px 16px 18px;">
+        <div class="captionM primary" style="font-size:11px; letter-spacing:.6px;">STEADY</div>
+        <div class="ring-wrap" style="width:168px;height:168px;margin-top:8px;">
+          <svg width="168" height="168" viewBox="0 0 168 168">
+            <circle cx="84" cy="84" r="78" fill="none" stroke="#F1F5F9" stroke-width="12"/>
+            <circle cx="84" cy="84" r="78" fill="none" stroke="#0E9F8E" stroke-width="12" stroke-linecap="round"
+              stroke-dasharray="343 490" transform="rotate(-90 84 84)"/>
+          </svg>
+          <div class="center">
+            <div class="caption muted" style="font-size:11px;line-height:13px;">Cycle</div>
+            <div class="heading" style="font-size:18px;line-height:22px;margin-top:2px;">70%</div>
+          </div>
+        </div>
+        <div class="heading" style="margin-top:4px;text-align:center;">Steady mid-cycle</div>
+        <div class="caption muted" style="margin-top:6px;text-align:center;line-height:18px;padding:0 8px;">Levels are tapering gently. Keep the protein target honest.</div>
+      </div>
+
+      <!-- Next step -->
+      <div class="card accent">
+        <div class="captionM primary">TODAY</div>
+        <div class="heading" style="margin-top:4px;">Log protein next</div>
+        <div class="caption muted" style="margin-top:6px;line-height:18px;">Hit protein while appetite is quiet. Muscle needs the fuel.</div>
+        <div class="bodyM primary" style="margin-top:12px;">Log protein ›</div>
+        <div class="captionM primary" style="margin-top:10px;">Or snap a meal on Fuel ›</div>
+      </div>
+
+      <!-- Treatment strip — two separate chips -->
+      <div class="row" style="gap:8px;">
+        <div class="card grow" style="padding:12px; margin:0; border:1px solid var(--border); box-shadow:none;">
+          <div class="captionM muted" style="font-size:11px;">DOSE</div>
+          <div class="bodyM" style="margin-top:2px;">Wegovy · 1 mg</div>
+        </div>
+        <div class="card grow" style="padding:12px; margin:0; border:1px solid var(--border); box-shadow:none;">
+          <div class="captionM muted" style="font-size:11px;">WEIGHT</div>
+          <div class="bodyM" style="margin-top:2px;">178 lb</div>
+        </div>
+      </div>
+
+      <!-- Protein & water — linear bars match HomeScreen -->
+      <div class="card">
+        <div class="captionM primary" style="margin-bottom:4px;">PROTEIN &amp; WATER</div>
+        <div class="caption muted" style="margin-bottom:12px;line-height:18px;">Today · 520 kcal · 58g protein</div>
+        <div class="row between" style="margin-bottom:2px;">
+          <div class="bodyM">Protein</div>
+          <div class="captionM">58 / 120 g</div>
+        </div>
+        <div class="bar" style="margin-top:6px;"><i style="width:48%"></i></div>
+        <div class="row between" style="margin-top:14px;margin-bottom:2px;">
+          <div class="bodyM">Water</div>
+          <div class="captionM">40 / 80 oz</div>
+        </div>
+        <div class="bar" style="margin-top:6px;"><i style="width:50%"></i></div>
+        <div class="row" style="gap:0;margin-top:14px;border:1px solid var(--border);border-radius:16px;overflow:hidden;">
+          <div class="row grow" style="justify-content:center;gap:5px;padding:10px 8px;">
+            <svg class="i" width="14" height="14" style="color:#06B6D4"><use href="#i-droplet"/></svg>
+            <span class="captionM" style="font-size:11px;">+8 oz</span>
+          </div>
+          <div style="width:1px;background:var(--border);align-self:stretch;"></div>
+          <div class="row grow" style="justify-content:center;gap:5px;padding:10px 8px;">
+            <svg class="i" width="14" height="14" style="color:#10B981"><use href="#i-utensils"/></svg>
+            <span class="captionM" style="font-size:11px;">+25g Protein</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Pro -->
+      <div class="card">
+        <div class="captionM primary">OPTIONAL · PRO</div>
+        <div class="heading" style="margin-top:4px;">Want weekly insights &amp; unlimited Food Snap?</div>
+        <div class="caption muted" style="margin-top:6px;line-height:18px;">7-day free trial via Apple when you subscribe. Logging stays free.</div>
+        <div class="bodyM primary" style="margin-top:12px;">Start 7-day free trial ›</div>
+      </div>
+
+      <div class="caption muted" style="font-size:10px;line-height:15px;text-align:center;padding:4px 12px;">
+        For educational and habit-tracking reference only. Not medical advice — follow your clinician.
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- =====================================================================
+     shot-02 · Shot (BodyDiagram)
+     ===================================================================== -->
+<div class="shot" id="shot-02" data-tab="shot">
+  <div class="screen flex">
+    <div class="title" style="margin-top:4px;">Log this week's shot</div>
+    <div class="body muted" style="margin-top:2px;">Wegovy · 1 mg · <span class="primary bodyM">Change dose</span></div>
+    <div class="caption muted" style="margin-top:6px;">Suggested site is highlighted — tap Log when ready, or pick another spot.</div>
+
+    <div class="row" style="justify-content:center;margin-top:6px;">
+      <svg id="body-svg" width="168" height="336" viewBox="0 0 200 400"></svg>
+    </div>
+
+    <div class="row" style="justify-content:center;gap:18px;margin-top:2px;">
+      <div class="row caption" style="gap:6px;"><span style="width:14px;height:14px;border-radius:50%;border:2px solid var(--primary);background:#fff;display:block;"></span>Suggested</div>
+      <div class="row caption" style="gap:6px;"><span style="width:14px;height:14px;border-radius:50%;background:var(--zoneStale);display:block;"></span>Last week</div>
+      <div class="row caption" style="gap:6px;"><span style="width:14px;height:14px;border-radius:50%;background:var(--primary);display:block;"></span>Selected</div>
+    </div>
+    <div class="caption muted" style="text-align:center;margin-top:6px;">The figure faces you — your right arm is on the right of the screen.</div>
+
+    <div style="margin-top:auto;padding-top:12px;">
+      <div style="background:var(--surfaceMuted);border-radius:10px;padding:12px;margin-bottom:8px;">
+        <div class="caption muted">SELECTED</div>
+        <div class="bodyM" style="margin-top:2px;">Upper-right belly</div>
+        <div class="row between" style="margin-top:2px;">
+          <div class="caption muted">Logging for now (9:41 AM)</div>
+          <div class="caption primary">Logged earlier?</div>
+        </div>
+      </div>
+      <div class="btn">Log injection</div>
+    </div>
+  </div>
+</div>
+
+<!-- =====================================================================
+     shot-03 · Fuel
+     ===================================================================== -->
+<div class="shot" id="shot-03" data-tab="fuel">
+  <div class="screen">
+    <div class="row between" style="margin-top:2px;">
+      <div class="title">Daily Fuel</div>
+      <div class="circle-btn teal"><svg class="i"><use href="#i-plus"/></svg></div>
+    </div>
+    <div class="caption muted" style="margin-top:2px;">Protein first. Snap a meal when you want calorie estimates.</div>
+    <div class="captionM muted" style="margin-top:10px;margin-bottom:16px;">Today · 520 kcal · 58 g protein</div>
+
+    <div class="segment" style="margin-top:0;">
+      <div class="on">🥩 Protein</div><div>💧 Water</div>
+    </div>
+
+    <div class="heading" style="margin-top:18px;">Today's protein</div>
+    <div class="row" style="align-items:baseline;gap:6px;margin-top:12px;">
+      <span class="hero">58</span><span class="body muted" style="margin-bottom:6px;">/ 120 g</span>
+    </div>
+    <div class="bar" style="margin-top:8px;"><i style="width:48%"></i></div>
+
+    <div class="captionM muted" style="margin-top:28px;margin-bottom:12px;">QUICK ADD PROTEIN</div>
+    <div id="fuel-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+      <div class="card" style="padding:14px;"><div class="bodyM">Chicken</div><div class="caption muted" style="margin-top:2px;">4 oz / 113 g</div><div class="captionM primary" style="margin-top:6px;">+35 g</div></div>
+      <div class="card" style="padding:14px;"><div class="bodyM">Greek yogurt</div><div class="caption muted" style="margin-top:2px;">1 cup / 245 g</div><div class="captionM primary" style="margin-top:6px;">+23 g</div></div>
+      <div class="card" style="padding:14px;"><div class="bodyM">Eggs</div><div class="caption muted" style="margin-top:2px;">2 large</div><div class="captionM primary" style="margin-top:6px;">+12 g</div></div>
+      <div class="card" style="padding:14px;"><div class="bodyM">Protein shake</div><div class="caption muted" style="margin-top:2px;">1 scoop</div><div class="captionM primary" style="margin-top:6px;">+25 g</div></div>
+      <div class="card" style="padding:14px;"><div class="bodyM">Cottage cheese</div><div class="caption muted" style="margin-top:2px;">1 cup</div><div class="captionM primary" style="margin-top:6px;">+28 g</div></div>
+      <div class="card" style="padding:14px;"><div class="bodyM">Tuna</div><div class="caption muted" style="margin-top:2px;">4 oz / 113 g</div><div class="captionM primary" style="margin-top:6px;">+28 g</div></div>
+      <div class="card" style="padding:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;border:1px solid var(--border);">
+        <div class="hero primary" style="font-size:28px;line-height:1;">+</div>
+        <div class="captionM muted" style="margin-top:2px;">Custom</div>
+      </div>
+    </div>
+
+    <div class="captionM muted" style="margin-top:28px;margin-bottom:12px;">TODAY (2)</div>
+    <div class="group">
+      <div class="list-row"><div class="grow"><div class="bodyM">Chicken</div><div class="caption muted">12:15 PM</div></div><div class="bodyM primary">+35 g</div></div>
+      <div class="list-row"><div class="grow"><div class="bodyM">Greek yogurt</div><div class="caption muted">8:30 AM</div></div><div class="bodyM primary">+23 g</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- =====================================================================
+     shot-04 · Food Snap review modal
+     ===================================================================== -->
+<div class="shot modal" id="shot-04">
+  <div class="screen flex">
+    <div class="row" style="justify-content:center;margin:-2px 0 12px;"><div style="width:36px;height:5px;border-radius:3px;background:var(--zoneStale);"></div></div>
+    <div class="title">Review estimate</div>
+    <div class="caption muted" style="margin-top:2px;">Edit anything before saving. Estimates aren’t medical advice.</div>
+
+    <div style="margin-top:16px;display:flex;flex-direction:column;gap:12px;">
+      <div><div class="field-label">Meal name</div><div class="input">Grilled chicken bowl</div></div>
+      <div><div class="field-label">Calories</div><div class="input">520</div></div>
+      <div><div class="field-label">Protein (g)</div><div class="input">42</div></div>
+      <div><div class="field-label">Carbs (g)</div><div class="input">48</div></div>
+      <div><div class="field-label">Fat (g)</div><div class="input">14</div></div>
+      <div><div class="field-label">Fiber (g)</div><div class="input">8</div></div>
+    </div>
+
+    <div style="margin-top:auto;">
+      <div class="btn">Save to Fuel</div>
+      <div class="btn ghost" style="margin-top:4px;height:44px;">Discard</div>
+    </div>
+  </div>
+</div>
+
+<!-- =====================================================================
+     shot-05 · Symptoms
+     ===================================================================== -->
+<div class="shot" id="shot-05" data-tab="symptoms">
+  <div class="screen">
+    <div class="title" style="margin-top:2px;">How are you feeling?</div>
+    <div class="caption muted" style="margin-top:2px;font-size:14px;line-height:19px;">Day 2 after your 1 mg shot — a 20-second check-in is enough.</div>
+
+    <div class="card row" style="margin-top:12px;gap:12px;padding:14px 16px;background:rgba(16,185,129,.09);border:1px solid rgba(16,185,129,.4);box-shadow:none;">
+      <div class="ic green" style="background:var(--success);color:#fff;"><svg class="i"><use href="#i-check"/></svg></div>
+      <div class="grow">
+        <div class="bodyM" style="line-height:20px;">Feeling Great Today (All Clear)</div>
+        <div class="caption muted">1-tap to log 0 symptoms for today.</div>
+      </div>
+      <div class="bodyM success">Log ›</div>
+    </div>
+
+    <div class="section" style="margin-top:16px;">Or rate specific symptoms</div>
+    <div class="group" id="sym-rows"></div>
+
+    <div class="section" style="margin-top:16px;">Anything else?</div>
+    <div class="row" style="flex-wrap:wrap;gap:8px;">
+      <span class="chip">Headache</span><span class="chip on">Heartburn</span><span class="chip">Sulfur burps</span>
+      <span class="chip">Dizziness</span><span class="chip">Diarrhea</span>
+    </div>
+
+    <div class="btn" style="margin-top:16px;">Save check-in</div>
+  </div>
+</div>
+
+<!-- =====================================================================
+     shot-06 · Medication levels
+     ===================================================================== -->
+<div class="shot modal" id="shot-06">
+  <div class="screen">
+    <div class="row between" style="margin-top:2px;">
+      <div class="grow">
+        <div class="title">Medication Levels</div>
+        <div class="caption muted" style="margin-top:2px;">Estimated medication still active from your logged shots</div>
+      </div>
+      <div class="row" style="gap:8px;margin-left:12px;">
+        <div class="circle-btn" style="width:36px;height:36px;"><svg class="i"><use href="#i-share"/></svg></div>
+        <div class="circle-btn" style="width:36px;height:36px;"><svg class="i"><use href="#i-x"/></svg></div>
+      </div>
+    </div>
+
+    <div class="segment" style="margin-top:14px;">
+      <div class="on">Active Curve</div><div>Weight Impact</div><div>Simulator</div>
+    </div>
+
+    <div class="card accent" style="margin-top:14px;">
+      <div class="caption muted" style="font-size:11px;letter-spacing:.8px;font-weight:600;">STEADY STATE</div>
+      <div class="hero" style="margin-top:2px;">1.8 mg active</div>
+      <div class="body muted" style="font-size:15px;line-height:21px;margin-top:4px;">Levels are tapering gently between shots. Each new dose tops up what has faded since last week.</div>
+      <div style="margin-top:10px;"><span class="badge">🔄 Steady State</span></div>
+    </div>
+
+    <div class="card" style="margin-top:14px;">
+      <div class="row between">
+        <div class="caption muted" style="font-size:11px;letter-spacing:.8px;font-weight:600;">ACTIVE BLOOD LEVEL (MG)</div>
+      </div>
+      <div class="row" style="gap:6px;margin:10px 0 6px;">
+        <span class="chip" style="height:28px;padding:0 12px;">7D</span>
+        <span class="chip on" style="height:28px;padding:0 12px;">30D</span>
+        <span class="chip" style="height:28px;padding:0 12px;">90D</span>
+      </div>
+      <svg id="level-chart" width="342" height="210" viewBox="0 0 342 210"></svg>
+    </div>
+
+    <div class="caption muted" style="margin:12px 4px 0;">
+      The curve is an estimate based on typical medication half-life. Each peak follows a logged shot, then tapers until the next one. It is not a lab measurement.
+    </div>
+  </div>
+</div>
+
+<!-- =====================================================================
+     shot-07 · Refill
+     ===================================================================== -->
+<div class="shot modal" id="shot-07">
+  <div class="screen flex">
+    <div class="row between" style="margin-top:2px;">
+      <div class="title">Refill</div>
+      <div class="circle-btn" style="width:36px;height:36px;"><svg class="i"><use href="#i-x"/></svg></div>
+    </div>
+    <div class="caption muted" style="margin-top:2px;">We count down from each shot you log so you don't run out.</div>
+
+    <div class="card" style="margin-top:16px;border:2px solid var(--success);text-align:center;padding:20px 16px;">
+      <span class="badge green">OK</span>
+      <div class="hero" style="font-size:48px;line-height:54px;margin-top:8px;">2 / 4</div>
+      <div class="body muted">doses left in this pen</div>
+      <div class="row" style="justify-content:center;gap:8px;margin-top:14px;">
+        <span style="width:44px;height:8px;border-radius:4px;background:var(--success);"></span>
+        <span style="width:44px;height:8px;border-radius:4px;background:var(--success);"></span>
+        <span style="width:44px;height:8px;border-radius:4px;background:var(--zoneStale);"></span>
+        <span style="width:44px;height:8px;border-radius:4px;background:var(--zoneStale);"></span>
+      </div>
+    </div>
+
+    <div class="section" style="margin-top:22px;">Doses per pen</div>
+    <div class="row" style="gap:8px;">
+      <span class="chip" style="height:42px;min-width:56px;justify-content:center;font-size:16px;">1</span>
+      <span class="chip" style="height:42px;min-width:56px;justify-content:center;font-size:16px;">2</span>
+      <span class="chip on" style="height:42px;min-width:56px;justify-content:center;font-size:16px;">4</span>
+      <div class="input grow" style="height:42px;color:var(--textMuted);margin-left:4px;">Custom</div>
+    </div>
+    <div class="caption muted" style="margin-top:8px;">Ozempic / Wegovy pens hold 4 doses. Mounjaro / Zepbound vials hold 1.</div>
+
+    <div class="section" style="margin-top:22px;">Last filled</div>
+    <div class="card row between" style="padding:14px 16px;">
+      <div>
+        <div class="bodyM">Nov 15, 2026</div>
+        <div class="caption muted">3 weeks ago</div>
+      </div>
+      <div class="bodyM primary">Edit</div>
+    </div>
+
+    <div style="margin-top:auto;">
+      <div class="btn">Save</div>
+      <div class="btn secondary" style="margin-top:10px;">Mark picked up</div>
+    </div>
+  </div>
+</div>
+
+<!-- =====================================================================
+     shot-08 · History
+     ===================================================================== -->
+<div class="shot modal" id="shot-08">
+  <div class="screen">
+    <div class="row between" style="margin-top:2px;">
+      <div class="title">History</div>
+      <div class="circle-btn" style="width:36px;height:36px;"><svg class="i"><use href="#i-x"/></svg></div>
+    </div>
+    <div class="segment" style="margin-top:14px;">
+      <div class="on">List</div><div>Calendar</div><div>Charts</div>
+    </div>
+
+    <div class="section" style="margin-top:18px;">Today</div>
+    <div class="tl">
+      <div class="item">
+        <div class="ic"><svg class="i"><use href="#i-syringe"/></svg></div>
+        <div class="grow"><div class="bodyM" style="line-height:20px;">Logged 1 mg shot</div><div class="caption muted">Upper-right belly</div></div>
+        <div class="caption muted">8:12 AM</div>
+      </div>
+      <div class="item">
+        <div class="ic amber"><svg class="i"><use href="#i-heart-pulse"/></svg></div>
+        <div class="grow"><div class="bodyM" style="line-height:20px;">Check-in · peak 2/5</div><div class="caption muted">Nausea</div></div>
+        <div class="caption muted">2:40 PM</div>
+      </div>
+      <div class="item">
+        <div class="ic green"><svg class="i"><use href="#i-camera"/></svg></div>
+        <div class="grow">
+          <div class="row" style="gap:6px;"><span class="bodyM" style="line-height:20px;">Chicken bowl</span><span class="badge" style="font-size:10px;padding:2px 7px;">Snap</span></div>
+          <div class="caption muted">Food Snap estimate</div>
+        </div>
+        <div class="caption muted">12:15 PM</div>
+      </div>
+    </div>
+
+    <div class="section">Yesterday</div>
+    <div class="tl">
+      <div class="item">
+        <div class="ic green"><svg class="i"><use href="#i-utensils"/></svg></div>
+        <div class="grow"><div class="bodyM" style="line-height:20px;">Protein log</div><div class="caption muted">Greek yogurt</div></div>
+        <div class="caption muted">7:50 PM</div>
+      </div>
+      <div class="item">
+        <div class="ic slate"><svg class="i"><use href="#i-scale"/></svg></div>
+        <div class="grow"><div class="bodyM" style="line-height:20px;">Weight: 178 lb</div><div class="caption muted">Morning weigh-in</div></div>
+        <div class="caption muted">7:30 AM</div>
+      </div>
+    </div>
+
+    <div class="section">Fri, Dec 4</div>
+    <div class="tl">
+      <div class="item">
+        <div class="ic green"><svg class="i"><use href="#i-check"/></svg></div>
+        <div class="grow"><div class="bodyM" style="line-height:20px;">Check-in · all clear</div><div class="caption muted">Feeling great</div></div>
+        <div class="caption muted">9:05 AM</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- =====================================================================
+     shot-09 · Paywall
+     ===================================================================== -->
+<div class="shot modal" id="shot-09">
+  <div class="screen" id="paywall-scroll">
+    <div class="row" style="gap:12px;height:40px;">
+      <div class="circle-btn" style="width:36px;height:36px;"><svg class="i"><use href="#i-back"/></svg></div>
+      <div class="captionM muted" style="letter-spacing:1.2px;font-weight:700;">SHOTDAY PRO</div>
+    </div>
+
+    <div class="hero" style="margin-top:12px;font-size:30px;line-height:36px;">Unlock Shotday Pro</div>
+    <div class="body muted" style="font-size:15px;line-height:21px;margin-top:6px;">Logging stays free forever. Pro adds weekly insights, reminders, reports, and unlimited Food Snap — with a 7-day free trial via Apple when you subscribe.</div>
+    <div class="bodyM primary" style="font-size:14px;line-height:20px;margin-top:6px;">Not now — keep logging for free</div>
+
+    <div class="card" style="margin-top:10px;background:var(--surfaceMuted);box-shadow:none;padding:10px 14px 8px;">
+      <div class="caption" style="font-size:11px;letter-spacing:.8px;font-weight:700;color:var(--textMuted);">FREE FOREVER</div>
+      <div class="caption" style="color:var(--text);margin-top:6px;line-height:18px;">· Your shot-week ring on Home</div>
+      <div class="caption" style="color:var(--text);margin-top:6px;line-height:18px;">· Log shots, food, and how you feel</div>
+      <div class="caption" style="color:var(--text);margin-top:6px;line-height:18px;">· One free Food Snap meal estimate</div>
+      <div class="caption" style="color:var(--text);margin-top:6px;line-height:18px;">· Dose steps, refill countdown, and weight</div>
+      <div class="caption" style="color:var(--text);margin-top:6px;line-height:18px;">· History, export, and reminders on this iPhone</div>
+    </div>
+
+    <div class="captionM primary" style="margin-top:16px;margin-bottom:10px;">PRO INCLUDES</div>
+    <div class="stack" style="--g:8px;">
+      <div class="card" style="padding:14px;">
+        <div class="heading">See how your dose rides through the week</div>
+        <div class="caption muted" style="margin-top:4px;">A simple curve shows when levels tend to peak and when appetite may creep back.</div>
+      </div>
+      <div class="card" style="padding:14px;">
+        <div class="heading">Daily tips that match your shot week</div>
+        <div class="caption muted" style="margin-top:4px;">Gentle guidance that changes with the day after your shot — not generic advice.</div>
+      </div>
+      <div class="card" style="padding:14px;">
+        <div class="heading">Helpful reminders at the right time</div>
+        <div class="caption muted" style="margin-top:4px;">Nudges for shot day, check-ins, protein, or refill — without noisy spam.</div>
+      </div>
+    </div>
+
+    <div class="captionM muted" style="margin-top:20px;margin-bottom:12px;">CHOOSE A PLAN</div>
+    <div class="plan">
+      <div class="grow">
+        <div class="heading">Monthly</div>
+        <div class="caption muted" style="margin-top:2px;">Billed every month · 7 days free</div>
+      </div>
+      <div class="heading primary">$9.99</div>
+    </div>
+    <div class="plan sel" style="margin-top:8px;">
+      <div class="grow">
+        <div class="heading">Yearly <span class="captionM success">  · Save 71%</span></div>
+        <div class="caption muted" style="margin-top:2px;">Billed once a year · 7 days free</div>
+      </div>
+      <div class="heading primary">$34.99</div>
+    </div>
+
+    <div class="btn" style="margin-top:10px;height:50px;">Start 7 days free — $0.00 today</div>
+    <div class="caption muted" style="text-align:center;margin-top:6px;">Nothing due today. Cancel anytime in Apple ID settings.</div>
+    <div class="caption muted" style="text-align:center;margin-top:2px;font-size:11px;line-height:15px;">7 days free, then $34.99/year. Cancel anytime in Apple ID settings.</div>
+  </div>
+</div>
+
+<!-- =====================================================================
+     shot-10 · Settings / privacy
+     ===================================================================== -->
+<div class="shot" id="shot-10" data-tab="settings">
+  <div class="screen">
+    <div class="title" style="margin-top:2px;">Settings</div>
+
+    <div class="section" style="margin-top:14px;">Subscription</div>
+    <div class="group">
+      <div class="list-row">
+        <div class="grow"><div class="bodyM">Free logging</div><div class="caption muted">Logging is free. Pro adds insights and unlimited Food Snap — 7-day trial via Apple</div></div>
+        <div class="bodyM primary" style="white-space:nowrap;">Subscribe ›</div>
+      </div>
+    </div>
+
+    <div class="section">Food Snap</div>
+    <div class="group">
+      <div class="list-row" style="align-items:flex-start;">
+        <div class="grow">
+          <div class="bodyM">AI meal analysis</div>
+          <div class="caption muted" style="margin-top:2px;">Lets Food Snap send a meal photo you choose to Google Gemini for calorie estimates. Turn off anytime; meals you already saved stay on this phone.</div>
+        </div>
+        <div class="switch" style="margin-top:2px;"></div>
+      </div>
+      <div class="list-row">
+        <div class="ic slate"><svg class="i"><use href="#i-lock"/></svg></div>
+        <div class="grow"><div class="bodyM">Privacy Policy</div><div class="caption muted">How meal photos are handled</div></div>
+        <svg class="i muted" width="18" height="18" style="color:var(--zoneStale)"><use href="#i-chev"/></svg>
+      </div>
+    </div>
+
+    <div class="section">Your data</div>
+    <div class="group">
+      <div class="list-row">
+        <div class="ic"><svg class="i"><use href="#i-file"/></svg></div>
+        <div class="grow">
+          <div class="row" style="gap:8px;"><span class="bodyM">Doctor visit report</span><span class="badge" style="font-size:10px;padding:2px 7px;">Pro</span></div>
+          <div class="caption muted">Create and share a GLP-1 progress summary. Pro.</div>
+        </div>
+        <svg class="i" width="18" height="18" style="color:var(--zoneStale)"><use href="#i-chev"/></svg>
+      </div>
+      <div class="list-row">
+        <div class="ic"><svg class="i"><use href="#i-download"/></svg></div>
+        <div class="grow"><div class="bodyM">Export data</div><div class="caption muted">Share a CSV or JSON copy with yourself or your clinician</div></div>
+        <svg class="i" width="18" height="18" style="color:var(--zoneStale)"><use href="#i-chev"/></svg>
+      </div>
+    </div>
+
+    <div class="card accent" style="margin-top:16px;">
+      <div class="row" style="gap:8px;">
+        <svg class="i primary" width="20" height="20"><use href="#i-lock"/></svg>
+        <span class="heading">On this iPhone. Nowhere else.</span>
+      </div>
+      <div class="caption muted" style="margin-top:6px;font-size:13px;line-height:19px;">
+        Your shots, food, symptoms, and weight logs stay on this device. Food Snap only sends a photo you choose, and only when AI meal analysis is turned on.
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var NS = 'http://www.w3.org/2000/svg';
+  var TABS = [
+    ['home', 'Home', 'i-house'], ['shot', 'Shot', 'i-syringe'], ['fuel', 'Fuel', 'i-utensils'],
+    ['symptoms', 'Symptoms', 'i-heart-pulse'], ['settings', 'Settings', 'i-gear']
+  ];
+  var STATUS_ICONS =
+    '<svg width="18" height="12" viewBox="0 0 18 12" fill="#0F172A"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg>' +
+    '<svg width="17" height="12" viewBox="0 0 17 12" fill="none" stroke="#0F172A" stroke-width="1.8" stroke-linecap="round"><path d="M1.2 4.3a10.5 10.5 0 0 1 14.6 0"/><path d="M3.8 7a6.8 6.8 0 0 1 9.4 0"/><circle cx="8.5" cy="10" r="1.3" fill="#0F172A" stroke="none"/></svg>' +
+    '<svg width="27" height="13" viewBox="0 0 27 13" fill="none"><rect x=".5" y=".5" width="22" height="12" rx="3.5" stroke="#0F172A" opacity=".4"/><rect x="2" y="2" width="19" height="9" rx="2.2" fill="#0F172A"/><path d="M24.2 4.4v4.2c.9-.3 1.6-1.2 1.6-2.1s-.7-1.8-1.6-2.1z" fill="#0F172A" opacity=".45"/></svg>';
+
+  document.querySelectorAll('.shot').forEach(function (shot) {
+    var st = document.createElement('div');
+    st.className = 'status';
+    st.innerHTML = '<span class="time">9:41</span><span class="icons">' + STATUS_ICONS + '</span>';
+    shot.appendChild(st);
+    var tab = shot.getAttribute('data-tab');
+    if (tab) {
+      var bar = document.createElement('div');
+      bar.className = 'tabbar';
+      bar.innerHTML = TABS.map(function (t) {
+        return '<div class="tab' + (t[0] === tab ? ' on' : '') + '"><svg class="i"><use href="#' + t[2] + '"/></svg><span>' + t[1] + '</span></div>';
+      }).join('');
+      shot.appendChild(bar);
+    }
+    var hb = document.createElement('div');
+    hb.className = 'homebar';
+    shot.appendChild(hb);
+  });
+
+  /* ---------- body diagram (paths copied from BodyDiagramSvg.tsx) ---------- */
+  (function () {
+    var svg = document.getElementById('body-svg');
+    var outline = '#CBD5E1', body = '#F1F5F9';
+    var h = '';
+    h += '<circle cx="100" cy="36" r="22" fill="' + body + '" stroke="' + outline + '" stroke-width="2"/>';
+    h += '<line x1="100" y1="56" x2="100" y2="70" stroke="' + outline + '" stroke-width="2"/>';
+    [
+      'M62 78 Q 65 66 100 66 Q 135 66 138 78 L 142 200 Q 142 230 130 240 L 70 240 Q 58 230 62 200 Z',
+      'M62 80 Q 40 95 38 130 L 36 200 Q 38 220 50 222 L 60 220 Q 62 200 64 180 Q 65 130 70 100 Z',
+      'M138 80 Q 160 95 162 130 L 164 200 Q 162 220 150 222 L 140 220 Q 138 200 136 180 Q 135 130 130 100 Z',
+      'M75 240 Q 78 250 80 280 L 82 350 Q 82 365 75 372 L 65 372 Q 60 360 62 340 L 65 280 Q 68 250 75 240 Z',
+      'M125 240 Q 122 250 120 280 L 118 350 Q 118 365 125 372 L 135 372 Q 140 360 138 340 L 135 280 Q 132 250 125 240 Z'
+    ].forEach(function (d) { h += '<path d="' + d + '" fill="' + body + '" stroke="' + outline + '" stroke-width="2"/>'; });
+
+    var zones = {
+      BELLY_UL: [86, 130], BELLY_UR: [114, 130], BELLY_LL: [86, 172], BELLY_LR: [114, 172],
+      THIGH_L: [73, 300], THIGH_R: [127, 300], ARM_L: [48, 150], ARM_R: [152, 150]
+    };
+    var idle = { fill: '#FFFFFF', stroke: '#E2E8F0' };
+    // Matches BodyDiagramScreen zoneStates: last = stale; pending selected = primary (no pulse).
+    var states = {
+      BELLY_UL: { fill: '#CBD5E1', stroke: '#64748B' },
+      BELLY_UR: { fill: '#0E9F8E', stroke: '#0E9F8E' }
+    };
+    Object.keys(zones).forEach(function (z) {
+      var c = zones[z], s = states[z] || idle;
+      if (s.pulsing) h += '<circle cx="' + c[0] + '" cy="' + c[1] + '" r="21" fill="none" stroke="' + s.stroke + '" stroke-width="2.5" stroke-opacity=".35"/>';
+      h += '<circle cx="' + c[0] + '" cy="' + c[1] + '" r="14" fill="' + s.fill + '" stroke="' + s.stroke + '" stroke-width="2"/>';
+      // Decorative plus only when not pulsing (BodyDiagramSvg) — use zone stroke color.
+      if (!s.pulsing) {
+        h += '<line x1="' + (c[0] - 4) + '" y1="' + c[1] + '" x2="' + (c[0] + 4) + '" y2="' + c[1] + '" stroke="' + s.stroke + '" stroke-width="2"/>';
+        h += '<line x1="' + c[0] + '" y1="' + (c[1] - 4) + '" x2="' + c[0] + '" y2="' + (c[1] + 4) + '" stroke="' + s.stroke + '" stroke-width="2"/>';
+      }
+    });
+    h += '<line x1="100" y1="108" x2="100" y2="195" stroke="' + outline + '" stroke-opacity=".25" stroke-width="1"/>';
+    h += '<line x1="62" y1="150" x2="138" y2="150" stroke="' + outline + '" stroke-opacity=".25" stroke-width="1"/>';
+    svg.innerHTML = h;
+  })();
+
+  /* ---------- symptom intensity rows ---------- */
+  (function () {
+    var rows = [
+      ['Nausea', 2, 'Mild', 'g'], ['Fatigue', 0, 'None', 'g'], ['Constipation', 0, 'None', 'g'],
+      ['Appetite suppression', 3, 'Moderate', 'a'], ['Low mood', 0, 'None', 'g'], ['Anxiety', 0, 'None', 'g']
+    ];
+    // IntensityRow: single-select — only the current rank is filled (value>1).
+    document.getElementById('sym-rows').innerHTML = rows.map(function (r) {
+      var rank = r[1]; // 0 = None(1), 2 = Mild, 3 = Moderate in our data
+      var value = rank === 0 ? 1 : rank;
+      var fill = value === 1 ? '' : (value === 2 ? '#10B981' : value === 3 ? '#F59E0B' : '#EF4444');
+      var dots = '';
+      for (var i = 1; i <= 5; i++) {
+        var cur = i === value;
+        var filled = cur && value > 1;
+        dots += '<i style="width:22px;height:22px;border-radius:50%;border:' + (cur ? '2.5' : '2') + 'px solid ' +
+          (filled ? fill : (cur ? '#0F172A' : '#E2E8F0')) + ';background:' + (filled ? fill : 'transparent') + ';display:inline-block;margin-left:6px;"></i>';
+      }
+      return '<div style="padding:12px 16px;border-top:1px solid var(--border);">' +
+        '<div class="row between"><div class="bodyM">' + r[0] + '</div><div class="caption muted">' + r[2] + '</div></div>' +
+        '<div class="row" style="margin-top:8px;justify-content:flex-start;">' + dots + '</div></div>';
+    }).join('');
+  })();
+
+  /* ---------- medication level chart (weekly peaks decaying) ---------- */
+  (function () {
+    var svg = document.getElementById('level-chart');
+    var W = 342, H = 210, L = 30, R = 8, T = 10, B = 28;
+    var pw = W - L - R, ph = H - T - B;
+    var shots = [-5.5, 1.5, 8.5, 15.5, 22.5, 29.2];
+    var k = Math.LN2 / 7, ka = 1 / 0.45;
+    function raw(t) {
+      var s = 0;
+      shots.forEach(function (d) { var x = t - d; if (x > 0) s += (1 - Math.exp(-ka * x)) * Math.exp(-k * x); });
+      return s;
+    }
+    var scale = 1.8 / raw(30);
+    var yMax = 2.5;
+    function X(t) { return L + (t / 30) * pw; }
+    function Y(v) { return T + ph - (v / yMax) * ph; }
+    var h = '<defs><linearGradient id="lg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0E9F8E" stop-opacity=".30"/><stop offset="1" stop-color="#0E9F8E" stop-opacity=".02"/></linearGradient></defs>';
+    [0, 1, 2].forEach(function (v) {
+      h += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(v) + '" y2="' + Y(v) + '" stroke="#E2E8F0" stroke-width="1"' + (v ? ' stroke-dasharray="3 4"' : '') + '/>';
+      h += '<text x="' + (L - 8) + '" y="' + (Y(v) + 4) + '" text-anchor="end" font-size="11" fill="#64748B" font-family="inherit">' + v + '</text>';
+    });
+    var pts = [];
+    for (var t = 0; t <= 30.001; t += 0.2) pts.push([X(t), Y(raw(t) * scale)]);
+    var line = pts.map(function (p, i) { return (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1); }).join(' ');
+    h += '<path d="' + line + ' L' + X(30) + ' ' + Y(0) + ' L' + X(0) + ' ' + Y(0) + ' Z" fill="url(#lg)"/>';
+    h += '<path d="' + line + '" fill="none" stroke="#0E9F8E" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>';
+    shots.forEach(function (d) {
+      if (d > 0) h += '<circle cx="' + X(d) + '" cy="' + (Y(0) - 0) + '" r="3.2" fill="#0E9F8E" stroke="#fff" stroke-width="1.5"/>';
+    });
+    var last = pts[pts.length - 1];
+    h += '<line x1="' + last[0] + '" x2="' + last[0] + '" y1="' + T + '" y2="' + Y(0) + '" stroke="#64748B" stroke-width="1" stroke-dasharray="3 3" stroke-opacity=".6"/>';
+    h += '<circle cx="' + last[0] + '" cy="' + last[1] + '" r="5.5" fill="#fff" stroke="#0E9F8E" stroke-width="2.5"/>';
+    [[0, 'Nov 6'], [10, 'Nov 16'], [20, 'Nov 26'], [30, 'Today']].forEach(function (a, i) {
+      var anchor = i === 0 ? 'start' : (i === 3 ? 'end' : 'middle');
+      var x = i === 0 ? L : (i === 3 ? W - R : X(a[0]));
+      h += '<text x="' + x + '" y="' + (H - 8) + '" text-anchor="' + anchor + '" font-size="11" fill="#64748B" font-family="inherit">' + a[1] + '</text>';
+    });
+    svg.innerHTML = h;
+  })();
+
+  /* ---------- solo mode for puppeteer ---------- */
+  var m = /solo=(shot-\d\d)/.exec(location.hash);
+  if (m) {
+    document.body.classList.add('solo');
+    var el = document.getElementById(m[1]);
+    if (el) el.classList.add('active');
+  }
+})();
+</script>
+</body>
+</html>
+
+

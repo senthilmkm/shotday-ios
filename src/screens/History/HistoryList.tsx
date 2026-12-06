@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useProAccess } from '../../hooks/useProAccess';
 import { useTheme } from '../../theme/ThemeProvider';
 import type { Theme } from '../../theme/theme';
+import { dayGroupCalories } from './foodTimelineCopy';
 import { TimelineRow } from './TimelineRow';
 import {
   buildTimeline,
@@ -123,31 +124,47 @@ export function HistoryList({ db, onDeleteEntry }: HistoryListProps): React.Reac
         <FreeProExtrasBanner theme={theme} onPress={openPaywall} style={{ marginTop: 12 }} />
       )}
 
-      {groups.map((group) => (
-        <View key={group.key} style={{ marginTop: theme.spacing.xl }}>
-          <Text
-            style={[
-              theme.typography.captionMedium,
-              {
-                color: theme.colors.textMuted,
-                letterSpacing: 0.5,
-                marginBottom: theme.spacing.md,
-              },
-            ]}
-          >
-            {group.label.toUpperCase()}
-          </Text>
+      {groups.map((group) => {
+        const dayKcal = dayGroupCalories(group.entries);
+        return (
+          <View key={group.key} style={{ marginTop: theme.spacing.xl }}>
+            <Text
+              style={[
+                theme.typography.captionMedium,
+                {
+                  color: theme.colors.textMuted,
+                  letterSpacing: 0.5,
+                  marginBottom: dayKcal != null ? 4 : theme.spacing.md,
+                },
+              ]}
+            >
+              {group.label.toUpperCase()}
+            </Text>
+            {dayKcal != null ? (
+              <Text
+                style={[
+                  theme.typography.caption,
+                  {
+                    color: theme.colors.textMuted,
+                    marginBottom: theme.spacing.md,
+                  },
+                ]}
+              >
+                {Math.round(dayKcal).toLocaleString()} kcal logged
+              </Text>
+            ) : null}
 
-          {group.entries.map((entry, idx) => (
-            <TimelineRow
-              key={`${entry.kind}-${dayKey(entry.date)}-${idx}-${entry.date.getTime()}`}
-              entry={entry}
-              isLast={idx === group.entries.length - 1}
-              onLongPress={onDeleteEntry}
-            />
-          ))}
-        </View>
-      ))}
+            {group.entries.map((entry, idx) => (
+              <TimelineRow
+                key={`${entry.kind}-${dayKey(entry.date)}-${idx}-${entry.date.getTime()}`}
+                entry={entry}
+                isLast={idx === group.entries.length - 1}
+                onLongPress={onDeleteEntry}
+              />
+            ))}
+          </View>
+        );
+      })}
 
       {onDeleteEntry && groups.length > 0 && (
         <Text

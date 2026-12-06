@@ -33,7 +33,7 @@ export type AppStackParamList = {
   Refill: undefined;
   WeeklyProgress: undefined;
   DoctorReport: undefined;
-  Paywall: undefined;
+  Paywall: { fromOnboarding?: boolean } | undefined;
   History: undefined;
   MedicationLevels: undefined;
 };

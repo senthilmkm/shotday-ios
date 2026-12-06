@@ -1,3 +1,4 @@
+import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
 import { useNavigation } from '@react-navigation/native';
 import type { CompositeNavigationProp } from '@react-navigation/native';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
@@ -66,6 +67,7 @@ const MAX_BACKDATE_DAYS = 14;
 export function BodyDiagramScreen({ onLogged }: BodyDiagramScreenProps): React.ReactElement {
   const theme = useTheme();
   const navigation = useNavigation<Nav>();
+  const tabBarHeight = useBottomTabBarHeight();
   const { db, updateDb } = useShotdayDb();
   const [pendingZone, setPendingZone] = useState<InjectionZone | null>(() =>
     suggestNextZone(db.injections),
@@ -320,7 +322,10 @@ export function BodyDiagramScreen({ onLogged }: BodyDiagramScreenProps): React.R
           {
             backgroundColor: theme.colors.bg,
             borderTopColor: theme.colors.border,
-            padding: theme.spacing.lg,
+            paddingHorizontal: theme.spacing.lg,
+            paddingTop: theme.spacing.lg,
+            // Clear the tab bar + home indicator on every iPhone size.
+            paddingBottom: tabBarHeight + theme.spacing.sm,
           },
         ]}
       >

@@ -1,14 +1,25 @@
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import React from 'react';
+import { PaywallScreen } from '../Paywall/PaywallScreen';
 import { useTheme } from '../../theme/ThemeProvider';
-import { QuickSetupScreen } from './QuickSetupScreen';
+import { OnboardingDoseScreen } from './OnboardingDoseScreen';
+import { OnboardingDraftProvider } from './OnboardingDraftContext';
+import { OnboardingMedicationScreen } from './OnboardingMedicationScreen';
+import { OnboardingRemindersScreen } from './OnboardingRemindersScreen';
+import { OnboardingShotDayScreen } from './OnboardingShotDayScreen';
+import { OnboardingWeightScreen } from './OnboardingWeightScreen';
 import { SetupCompleteScreen } from './SetupCompleteScreen';
 import { WelcomeScreen } from './WelcomeScreen';
 
 export type OnboardingStackParamList = {
   Welcome: undefined;
-  QuickSetup: undefined;
+  OnboardingMedication: undefined;
+  OnboardingDose: undefined;
+  OnboardingShotDay: undefined;
+  OnboardingWeight: undefined;
+  OnboardingReminders: undefined;
   SetupComplete: undefined;
+  Paywall: { fromOnboarding?: boolean } | undefined;
 };
 
 const Stack = createNativeStackNavigator<OnboardingStackParamList>();
@@ -16,16 +27,32 @@ const Stack = createNativeStackNavigator<OnboardingStackParamList>();
 export function OnboardingNavigator(): React.ReactElement {
   const theme = useTheme();
   return (
-    <Stack.Navigator
-      screenOptions={{
-        headerShown: false,
-        contentStyle: { backgroundColor: theme.colors.bg },
-        animation: 'slide_from_right',
-      }}
-    >
-      <Stack.Screen name="Welcome" component={WelcomeScreen} />
-      <Stack.Screen name="QuickSetup" component={QuickSetupScreen} />
-      <Stack.Screen name="SetupComplete" component={SetupCompleteScreen} />
-    </Stack.Navigator>
+    <OnboardingDraftProvider>
+      <Stack.Navigator
+        screenOptions={{
+          headerShown: false,
+          contentStyle: { backgroundColor: theme.colors.bg },
+          animation: 'slide_from_right',
+          gestureEnabled: true,
+        }}
+      >
+        <Stack.Screen name="Welcome" component={WelcomeScreen} />
+        <Stack.Screen name="OnboardingMedication" component={OnboardingMedicationScreen} />
+        <Stack.Screen name="OnboardingDose" component={OnboardingDoseScreen} />
+        <Stack.Screen name="OnboardingShotDay" component={OnboardingShotDayScreen} />
+        <Stack.Screen name="OnboardingWeight" component={OnboardingWeightScreen} />
+        <Stack.Screen name="OnboardingReminders" component={OnboardingRemindersScreen} />
+        <Stack.Screen name="SetupComplete" component={SetupCompleteScreen} />
+        <Stack.Screen
+          name="Paywall"
+          component={PaywallScreen}
+          options={{
+            presentation: 'modal',
+            animation: 'slide_from_bottom',
+            gestureEnabled: true,
+          }}
+        />
+      </Stack.Navigator>
+    </OnboardingDraftProvider>
   );
 }

@@ -96,7 +96,8 @@ export function DoctorReportScreen(): React.ReactElement {
       </View>
 
       <ScrollView
-        contentContainerStyle={{ padding: theme.spacing.lg, paddingTop: theme.spacing.md, paddingBottom: 120 }}
+        style={styles.flex}
+        contentContainerStyle={{ padding: theme.spacing.lg, paddingTop: theme.spacing.md, paddingBottom: theme.spacing.lg }}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
@@ -191,7 +192,9 @@ export function DoctorReportScreen(): React.ReactElement {
           {
             backgroundColor: theme.colors.bg,
             borderTopColor: theme.colors.border,
-            padding: theme.spacing.lg,
+            paddingHorizontal: theme.spacing.lg,
+            paddingTop: theme.spacing.md,
+            paddingBottom: theme.spacing.lg,
           },
         ]}
       >
@@ -260,10 +263,6 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   footer: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
     borderTopWidth: StyleSheet.hairlineWidth,
   },
 });

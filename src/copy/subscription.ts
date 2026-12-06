@@ -26,7 +26,11 @@ export const MANAGE_SUBSCRIPTIONS_URL =
 export const SUBSCRIPTION_TITLE = 'Shotday Pro';
 
 /** Trial duration in human-readable form. */
-export const FREE_TRIAL_LABEL = '14-day free trial';
+export const FREE_TRIAL_LABEL = '7-day free trial';
+
+/** Visible Paywall reassurance when an Apple intro trial applies. */
+export const NOTHING_DUE_TODAY =
+  'Nothing due today. Cancel anytime in Apple ID settings.';
 
 /**
  * Full Apple-compliant disclosure block. Renders verbatim under the plan

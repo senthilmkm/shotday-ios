@@ -1,0 +1,124 @@
+export type FoodSnapTier = 'free' | 'trial' | 'pro';
+
+export type FoodSnapAnalyzeSuccess = {
+  ok: true;
+  tier: FoodSnapTier;
+  remaining: number | null;
+  data: {
+    dish_name: string;
+    total_calories: number;
+    total_protein_g: number;
+    total_carbs_g: number;
+    total_fat_g: number;
+    total_fiber_g: number;
+    ai_tip?: string | null;
+  };
+  request_id: string;
+};
+
+export type FoodSnapAnalyzeError = {
+  ok: false;
+  code:
+    | 'QUOTA_EXCEEDED'
+    | 'ABUSE_LIMIT'
+    | 'DEVICE_CHECK_FAILED'
+    | 'INVALID_REQUEST'
+    | 'IMAGE_TOO_LARGE'
+    | 'UPSTREAM_ERROR'
+    | 'UNAUTHORIZED'
+    | 'TEMP_UNAVAILABLE'
+    | 'NETWORK';
+  message: string;
+  tier: FoodSnapTier | null;
+  remaining: number;
+  upgrade?: boolean;
+  request_id: string | null;
+};
+
+export type FoodSnapAnalyzeResult = FoodSnapAnalyzeSuccess | FoodSnapAnalyzeError;
+
+export type FoodSnapAnalyzeInput = {
+  imageBase64: string;
+  deviceCheckToken: string | null;
+  rcAppUserId: string;
+  snapUserId?: string | null;
+  appVersion: string;
+};
+
+function newRequestId(): string {
+  return `req-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+/**
+ * Calls Shotday proxy only (never CalSnap directly).
+ * When proxy URL is missing, returns a clear TEMP_UNAVAILABLE (no crash).
+ */
+export async function analyzeFoodSnap(
+  input: FoodSnapAnalyzeInput,
+  fetchImpl: typeof fetch = fetch,
+): Promise<FoodSnapAnalyzeResult> {
+  const requestId = newRequestId();
+  const url = process.env.EXPO_PUBLIC_FOOD_SNAP_PROXY_URL?.trim();
+  if (!url) {
+    return {
+      ok: false,
+      code: 'TEMP_UNAVAILABLE',
+      message: 'Food Snap isn’t available yet. You can still log protein by hand.',
+      tier: null,
+      remaining: 0,
+      request_id: requestId,
+    };
+  }
+
+  try {
+    const res = await fetchImpl(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        image_base64: input.imageBase64,
+        device_check_token: input.deviceCheckToken,
+        rc_app_user_id: input.rcAppUserId,
+        request_id: requestId,
+        client_timestamp: new Date().toISOString(),
+        snap_user_id: input.snapUserId ?? undefined,
+        app_version: input.appVersion,
+        platform: 'ios',
+      }),
+    });
+
+    const json = (await res.json().catch(() => null)) as FoodSnapAnalyzeResult | null;
+    if (json && typeof json === 'object' && 'ok' in json) {
+      return json;
+    }
+
+    if (res.status === 429) {
+      return {
+        ok: false,
+        code: 'QUOTA_EXCEEDED',
+        message: 'You’ve used your free Food Snap. Try Pro for more estimates.',
+        tier: 'free',
+        remaining: 0,
+        upgrade: true,
+        request_id: requestId,
+      };
+    }
+
+    return {
+      ok: false,
+      code: res.status >= 500 ? 'UPSTREAM_ERROR' : 'INVALID_REQUEST',
+      message: 'Couldn’t estimate that meal. Try again or log protein by hand.',
+      tier: null,
+      remaining: 0,
+      request_id: requestId,
+    };
+  } catch {
+    return {
+      ok: false,
+      code: 'NETWORK',
+      message: 'No connection. Connect to estimate — or log protein by hand.',
+      tier: null,
+      remaining: 0,
+      request_id: requestId,
+    };
+  }
+}

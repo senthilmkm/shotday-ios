@@ -123,13 +123,29 @@ describe('buildHomeComfortInsight priority', () => {
     expect(insight?.badge).toMatch(/WEEK 1/);
   });
 
-  it('shows free-forever tip after trial path when week-1 dismissed', () => {
+  it('shows Food Snap tip after week-1, before free-forever', () => {
     const db = dbWith({
       injections: [inj('1', new Date(2026, 5, 1, 10, 0, 0).toISOString())],
       profile: {
         hasSeenFirstShotTrialPrompt: true,
         hasSeenFreeForeverTip: false,
         hasDismissedFirstWeekCalm: true,
+        hasSeenFoodSnapHomeTip: false,
+      },
+    });
+    const insight = buildHomeComfortInsight(db, wed, false);
+    expect(insight?.kind).toBe('FOOD_SNAP');
+    expect(insight?.cta).toMatch(/Fuel/);
+  });
+
+  it('shows free-forever tip after Food Snap tip is seen', () => {
+    const db = dbWith({
+      injections: [inj('1', new Date(2026, 5, 1, 10, 0, 0).toISOString())],
+      profile: {
+        hasSeenFirstShotTrialPrompt: true,
+        hasSeenFreeForeverTip: false,
+        hasDismissedFirstWeekCalm: true,
+        hasSeenFoodSnapHomeTip: true,
       },
     });
     expect(buildHomeComfortInsight(db, wed, false)?.kind).toBe('FREE_FOREVER');
@@ -142,6 +158,7 @@ describe('buildHomeComfortInsight priority', () => {
         hasSeenFirstShotTrialPrompt: true,
         hasSeenFreeForeverTip: false,
         hasDismissedFirstWeekCalm: true,
+        hasSeenFoodSnapHomeTip: true,
       },
     });
     expect(buildHomeComfortInsight(db, wed, true)).toBeNull();
@@ -154,6 +171,7 @@ describe('buildHomeComfortInsight priority', () => {
       profile: {
         hasDismissedFirstWeekCalm: true,
         hasSeenFreeForeverTip: true,
+        hasSeenFoodSnapHomeTip: true,
         shotDay: 'SUNDAY',
       },
     });
@@ -168,6 +186,7 @@ describe('buildHomeComfortInsight priority', () => {
       profile: {
         hasDismissedFirstWeekCalm: true,
         hasSeenFreeForeverTip: true,
+        hasSeenFoodSnapHomeTip: true,
       },
     });
     expect(buildHomeComfortInsight(db, wed, false)).toBeNull();

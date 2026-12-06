@@ -2,6 +2,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react-native';
 import React, { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useTheme } from '../../theme/ThemeProvider';
+import { dayGroupCalories } from './foodTimelineCopy';
 import { TimelineRow } from './TimelineRow';
 import {
   buildTimeline,
@@ -51,6 +52,7 @@ export function HistoryCalendar({ db, onDeleteEntry }: HistoryCalendarProps): Re
 
   const selectedKey = dayKey(selected);
   const selectedEntries = buckets.get(selectedKey) ?? [];
+  const selectedDayKcal = dayGroupCalories(selectedEntries);
 
   return (
     <View>
@@ -179,12 +181,26 @@ export function HistoryCalendar({ db, onDeleteEntry }: HistoryCalendarProps): Re
         <Text
           style={[
             theme.typography.captionMedium,
-            { color: theme.colors.textMuted, letterSpacing: 0.5, marginBottom: theme.spacing.md },
+            {
+              color: theme.colors.textMuted,
+              letterSpacing: 0.5,
+              marginBottom: selectedDayKcal != null ? 4 : theme.spacing.md,
+            },
           ]}
         >
           {friendlyDateLabel(selected).toUpperCase()}
           {selectedEntries.length > 0 ? ` · ${selectedEntries.length} ENTRIES` : ''}
         </Text>
+        {selectedDayKcal != null ? (
+          <Text
+            style={[
+              theme.typography.caption,
+              { color: theme.colors.textMuted, marginBottom: theme.spacing.md },
+            ]}
+          >
+            {Math.round(selectedDayKcal).toLocaleString()} kcal logged
+          </Text>
+        ) : null}
 
         {selectedEntries.length === 0 ? (
           <Text style={[theme.typography.caption, { color: theme.colors.textMuted }]}>
