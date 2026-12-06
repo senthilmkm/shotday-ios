@@ -29,6 +29,7 @@ import { useTheme } from '../../theme/ThemeProvider';
 import type { AppStackParamList } from '../../navigation/AppNavigator';
 import { safeGoBack } from '../../utils/safeGoBack';
 import { shareHtmlAsPdf } from '../../utils/sharePdf';
+import { destinationForDoctorReportGap } from './doctorReportGapNav';
 
 type Nav = NativeStackNavigationProp<AppStackParamList, 'DoctorReport'>;
 
@@ -57,21 +58,12 @@ export function DoctorReportScreen(): React.ReactElement {
 
   const openGap = (gap: TrackingGap): void => {
     Haptics.selectionAsync().catch(() => {});
-    switch (gap.id) {
-      case 'DOSE':
-        navigation.navigate('DoseLadder');
-        return;
-      case 'WEIGHT':
-      case 'WEIGHT_TREND':
-        navigation.navigate('MainTabs', { screen: 'Home' });
-        return;
-      case 'SHOT':
-        navigation.navigate('MainTabs', { screen: 'Shot' });
-        return;
-      case 'SYMPTOMS':
-        navigation.navigate('MainTabs', { screen: 'Symptoms' });
-        return;
+    const dest = destinationForDoctorReportGap(gap.id);
+    if (dest.kind === 'stack') {
+      navigation.navigate(dest.screen);
+      return;
     }
+    navigation.navigate('MainTabs', dest.params);
   };
 
   useEffect(() => {

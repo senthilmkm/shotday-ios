@@ -155,6 +155,7 @@ export function SettingsScreen(): React.ReactElement {
   })();
 
   const [editingHour, setEditingHour] = useState<HourField | null>(null);
+  const [scheduleExpanded, setScheduleExpanded] = useState(false);
   const [aiConsentOpen, setAiConsentOpen] = useState(false);
   const [drugSheetOpen, setDrugSheetOpen] = useState(false);
   const [draftDrug, setDraftDrug] = useState<DrugFamily>(profile.drug);
@@ -707,66 +708,6 @@ export function SettingsScreen(): React.ReactElement {
           </View>
         </Section>
 
-        {/* ─── Reminder times ────────────────────────────── */}
-        <Section title="REMINDER TIMES" theme={theme}>
-          <HourRow
-            label="Shot day"
-            sublabel="Weekly reminder on shot day"
-            value={profile.shotReminderHour}
-            warn={shotReminderInQuiet}
-            onPress={() => setEditingHour('shotReminderHour')}
-            theme={theme}
-          />
-          <HourRow
-            label="Side-effect check"
-            sublabel="Day after shot day"
-            value={profile.sideEffectPromptHour}
-            warn={sideEffectInQuiet}
-            onPress={() => setEditingHour('sideEffectPromptHour')}
-            theme={theme}
-          />
-          <HourRow
-            label="Refill nudge"
-            sublabel="Fires when running low"
-            value={profile.refillReminderHour}
-            warn={refillInQuiet}
-            onPress={() => setEditingHour('refillReminderHour')}
-            theme={theme}
-          />
-          {(shotReminderInQuiet || sideEffectInQuiet || refillInQuiet) && (
-            <Text
-              style={[
-                theme.typography.caption,
-                {
-                  color: theme.colors.warning,
-                  marginTop: 4,
-                  marginHorizontal: 4,
-                  lineHeight: 18,
-                },
-              ]}
-            >
-              ⚠ One or more reminder times fall inside your quiet hours — Shotday skips those alerts instead of delaying them. Move the time outside quiet hours.
-            </Text>
-          )}
-        </Section>
-
-        <Section title="QUIET HOURS" theme={theme}>
-          <HourRow
-            label="Start"
-            sublabel="No notifications after this hour"
-            value={profile.quietHoursStart}
-            onPress={() => setEditingHour('quietHoursStart')}
-            theme={theme}
-          />
-          <HourRow
-            label="End"
-            sublabel="Notifications resume at this hour"
-            value={profile.quietHoursEnd}
-            onPress={() => setEditingHour('quietHoursEnd')}
-            theme={theme}
-          />
-        </Section>
-
         {/* ─── Theme ──────────────────────────────────────── */}
         <Section title="APPEARANCE" theme={theme}>
           <View style={styles.themeRow}>
@@ -787,7 +728,7 @@ export function SettingsScreen(): React.ReactElement {
           </View>
         </Section>
 
-        {/* ─── Notifications ─────────────────────────────── */}
+        {/* ─── Notifications (+ collapsed schedule) ───────── */}
         <Section title="NOTIFICATIONS" theme={theme}>
           <View
             style={[
@@ -840,6 +781,91 @@ export function SettingsScreen(): React.ReactElement {
             </View>
             <Text style={[theme.typography.bodyMedium, { color: theme.colors.primary }]}>›</Text>
           </Pressable>
+          <Pressable
+            onPress={() => setScheduleExpanded((v) => !v)}
+            accessibilityRole="button"
+            accessibilityState={{ expanded: scheduleExpanded }}
+            accessibilityLabel="Notification schedule"
+            accessibilityHint="Shows reminder times and quiet hours"
+            style={({ pressed }) => [
+              styles.row,
+              {
+                backgroundColor: theme.colors.surface,
+                borderRadius: theme.radii.md,
+                opacity: pressed ? 0.85 : 1,
+                marginTop: 8,
+              },
+            ]}
+          >
+            <View style={{ flex: 1 }}>
+              <Text style={[theme.typography.bodyMedium, { color: theme.colors.text }]}>
+                Notification schedule
+              </Text>
+              <Text style={[theme.typography.caption, { color: theme.colors.textMuted, marginTop: 2 }]}>
+                Reminder times and quiet hours
+              </Text>
+            </View>
+            <Text style={[theme.typography.bodyMedium, { color: theme.colors.primary }]}>
+              {scheduleExpanded ? '▾' : '›'}
+            </Text>
+          </Pressable>
+          {scheduleExpanded ? (
+            <View style={{ marginTop: 8 }}>
+              <HourRow
+                label="Shot day"
+                sublabel="Weekly reminder on shot day"
+                value={profile.shotReminderHour}
+                warn={shotReminderInQuiet}
+                onPress={() => setEditingHour('shotReminderHour')}
+                theme={theme}
+              />
+              <HourRow
+                label="Side-effect check"
+                sublabel="Day after shot day"
+                value={profile.sideEffectPromptHour}
+                warn={sideEffectInQuiet}
+                onPress={() => setEditingHour('sideEffectPromptHour')}
+                theme={theme}
+              />
+              <HourRow
+                label="Refill nudge"
+                sublabel="Fires when running low"
+                value={profile.refillReminderHour}
+                warn={refillInQuiet}
+                onPress={() => setEditingHour('refillReminderHour')}
+                theme={theme}
+              />
+              <HourRow
+                label="Quiet hours start"
+                sublabel="No notifications after this hour"
+                value={profile.quietHoursStart}
+                onPress={() => setEditingHour('quietHoursStart')}
+                theme={theme}
+              />
+              <HourRow
+                label="Quiet hours end"
+                sublabel="Notifications resume at this hour"
+                value={profile.quietHoursEnd}
+                onPress={() => setEditingHour('quietHoursEnd')}
+                theme={theme}
+              />
+              {(shotReminderInQuiet || sideEffectInQuiet || refillInQuiet) && (
+                <Text
+                  style={[
+                    theme.typography.caption,
+                    {
+                      color: theme.colors.warning,
+                      marginTop: 4,
+                      marginHorizontal: 4,
+                      lineHeight: 18,
+                    },
+                  ]}
+                >
+                  ⚠ One or more reminder times fall inside your quiet hours — Shotday skips those alerts instead of delaying them. Move the time outside quiet hours.
+                </Text>
+              )}
+            </View>
+          ) : null}
         </Section>
 
         {/* ─── Food Snap AI ──────────────────────────────── */}
@@ -868,30 +894,6 @@ export function SettingsScreen(): React.ReactElement {
               accessibilityLabel="AI meal analysis"
             />
           </View>
-          <Pressable
-            onPress={() => openExternalUrl(PRIVACY_URL, { label: 'Privacy Policy' })}
-            accessibilityRole="link"
-            accessibilityLabel="Open Privacy Policy"
-            style={({ pressed }) => [
-              styles.row,
-              {
-                backgroundColor: theme.colors.surface,
-                borderRadius: theme.radii.md,
-                marginTop: 8,
-                opacity: pressed ? 0.85 : 1,
-              },
-            ]}
-          >
-            <View style={{ flex: 1 }}>
-              <Text style={[theme.typography.bodyMedium, { color: theme.colors.text }]}>
-                Privacy Policy
-              </Text>
-              <Text style={[theme.typography.caption, { color: theme.colors.textMuted, marginTop: 2 }]}>
-                How meal photos are handled
-              </Text>
-            </View>
-            <Text style={[theme.typography.bodyMedium, { color: theme.colors.primary }]}>›</Text>
-          </Pressable>
         </Section>
 
         {/* ─── Data export ───────────────────────────────── */}

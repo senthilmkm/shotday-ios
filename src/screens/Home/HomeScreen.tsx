@@ -1,5 +1,5 @@
-import { useIsFocused, useNavigation } from '@react-navigation/native';
-import type { CompositeNavigationProp } from '@react-navigation/native';
+import { useIsFocused, useNavigation, useRoute } from '@react-navigation/native';
+import type { CompositeNavigationProp, RouteProp } from '@react-navigation/native';
 import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -88,9 +88,12 @@ type Nav = CompositeNavigationProp<
   NativeStackNavigationProp<AppStackParamList>
 >;
 
+type HomeRoute = RouteProp<MainTabsParamList, 'Home'>;
+
 export function HomeScreen(): React.ReactElement {
   const theme = useTheme();
   const navigation = useNavigation<Nav>();
+  const route = useRoute<HomeRoute>();
   const isFocused = useIsFocused();
   const tabBarHeight = useBottomTabBarHeight();
   const { db, updateDb } = useShotdayDb();
@@ -168,6 +171,14 @@ export function HomeScreen(): React.ReactElement {
   const openWeightSheet = (): void => {
     setWeightSheetOpen(true);
   };
+
+  // Doctor Report weight gaps deep-link here with openWeight=true.
+  useEffect(() => {
+    if (!route.params?.openWeight) return;
+    navigation.setParams({ openWeight: undefined });
+    openWeightSheet();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- open once per param
+  }, [route.params?.openWeight]);
 
   const openSymptomsLog = (): void => {
     navigation.navigate('Symptoms');
@@ -952,53 +963,59 @@ export function HomeScreen(): React.ReactElement {
           </Pressable>
         </View>
 
-        {/* ─── Pro: active level + weekly (after first shot only) ─── */}
+        {/* ─── Pro: one compact insights strip (levels via trough) ─── */}
         {hasProAccess && db.injections.length > 0 ? (
-          <>
-            <Card
-              style={{ marginBottom: theme.spacing.md }}
+          <View
+            style={[
+              styles.insightsStrip,
+              {
+                backgroundColor: theme.colors.surface,
+                borderColor: theme.colors.border,
+                borderRadius: theme.radii.md,
+                marginBottom: theme.spacing.md,
+              },
+            ]}
+          >
+            <Pressable
               onPress={openMedicationLevels}
-              accessibilityLabel={`Active medication: ${activeLevel.currentActiveMg} mg. ${activeLevel.headline}.`}
+              accessibilityRole="button"
+              accessibilityLabel={`Active level: ${activeLevel.currentActiveMg} mg. ${activeLevel.headline}.`}
               accessibilityHint="Opens the active level curve"
+              style={({ pressed }) => [styles.insightsHalf, { opacity: pressed ? 0.75 : 1 }]}
             >
-              <Text style={[theme.typography.captionMedium, { color: theme.colors.primary }]}>
-                ACTIVE LEVEL
+              <Text style={[theme.typography.captionMedium, { color: theme.colors.textMuted }]}>
+                ACTIVE
               </Text>
-              <Text style={[theme.typography.heading, { color: theme.colors.text, marginTop: 4 }]}>
+              <Text
+                style={[theme.typography.bodyMedium, { color: theme.colors.text, marginTop: 2 }]}
+                numberOfLines={1}
+              >
                 {activeLevel.currentActiveMg > 0
-                  ? `${activeLevel.currentActiveMg} mg estimated in body`
-                  : 'Log a shot to see your level'}
+                  ? `${activeLevel.currentActiveMg} mg ›`
+                  : 'View curve ›'}
               </Text>
-              <Text style={[theme.typography.caption, { color: theme.colors.textMuted, marginTop: 4, lineHeight: 18 }]}>
-                {activeLevel.headline}
-              </Text>
-              <Text style={[theme.typography.bodyMedium, { color: theme.colors.primary, marginTop: 10 }]}>
-                View curve ›
-              </Text>
-            </Card>
-
-            <Card
-              style={{ marginBottom: theme.spacing.md }}
+            </Pressable>
+            <View style={[styles.insightsDivider, { backgroundColor: theme.colors.border }]} />
+            <Pressable
               onPress={openWeeklyProgress}
+              accessibilityRole="button"
               accessibilityLabel={`Weekly progress. ${weeklyProgress.takeaway}`}
               accessibilityHint="Opens the weekly progress screen"
+              style={({ pressed }) => [styles.insightsHalf, { opacity: pressed ? 0.75 : 1 }]}
             >
-              <Text style={[theme.typography.captionMedium, { color: theme.colors.primary }]}>
-                WEEKLY PROGRESS
+              <Text style={[theme.typography.captionMedium, { color: theme.colors.textMuted }]}>
+                WEEKLY
               </Text>
-              <Text style={[theme.typography.heading, { color: theme.colors.text, marginTop: 4 }]}>
-                {weeklyProgress.takeaway}
+              <Text
+                style={[theme.typography.bodyMedium, { color: theme.colors.text, marginTop: 2 }]}
+                numberOfLines={1}
+              >
+                {weightMilestone.status === 'ACTIVE'
+                  ? `−${weightMilestone.totalLost} ${weightMilestone.unit} ›`
+                  : 'Progress ›'}
               </Text>
-              {weightMilestone.status === 'ACTIVE' && (
-                <Text style={[theme.typography.caption, { color: theme.colors.textMuted, marginTop: 6 }]}>
-                  Down {weightMilestone.totalLost} {weightMilestone.unit} since starting
-                </Text>
-              )}
-              <Text style={[theme.typography.bodyMedium, { color: theme.colors.primary, marginTop: 12 }]}>
-                View details ›
-              </Text>
-            </Card>
-          </>
+            </Pressable>
+          </View>
         ) : null}
 
         {/* ─── Fuel gauges + 1-tap adds ───────────────────────── */}
@@ -1291,6 +1308,21 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     paddingHorizontal: 12,
     paddingVertical: 10,
+  },
+  insightsStrip: {
+    flexDirection: 'row',
+    alignItems: 'stretch',
+    borderWidth: StyleSheet.hairlineWidth,
+    overflow: 'hidden',
+  },
+  insightsHalf: {
+    flex: 1,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  insightsDivider: {
+    width: StyleSheet.hairlineWidth,
+    alignSelf: 'stretch',
   },
   gaugeBar: {
     height: 8,

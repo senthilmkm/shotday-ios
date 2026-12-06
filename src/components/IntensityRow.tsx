@@ -18,15 +18,15 @@ const INTENSITY_LABELS: Record<number, string> = {
 };
 
 /**
- * 1–5 intensity selector. A row of 5 dots — single-select. Default is 1
- * ("None"), which shows no filled dot. Tapping any dot fills only that
- * one with a color that maps to severity (green → yellow → red).
+ * 1–5 intensity selector. A row of 5 radios — single-select. Default is 1
+ * ("None"). Idle dots use a muted fill + stronger outline so they stay
+ * visible on light backgrounds before the user picks a severity.
  */
 export function IntensityRow({ label, value, onChange }: IntensityRowProps): React.ReactElement {
   const theme = useTheme();
 
   const colorFor = (rank: number): string => {
-    if (rank === 1) return theme.colors.surfaceMuted;
+    if (rank === 1) return theme.colors.textMuted;
     if (rank === 2) return theme.colors.success;
     if (rank === 3) return theme.colors.warning;
     if (rank === 4) return theme.colors.warning;
@@ -45,10 +45,12 @@ export function IntensityRow({ label, value, onChange }: IntensityRowProps): Rea
         {[1, 2, 3, 4, 5].map((rank) => {
           const isCurrent = rank === value;
           const filled = isCurrent && value > 1;
+          const idleFill = theme.colors.surfaceMuted;
+          const idleBorder = theme.colors.textMuted;
           return (
             <Pressable
               key={rank}
-              accessibilityRole="button"
+              accessibilityRole="radio"
               accessibilityLabel={`${label} ${INTENSITY_LABELS[rank]}`}
               accessibilityState={{ selected: isCurrent }}
               hitSlop={12}
@@ -65,13 +67,17 @@ export function IntensityRow({ label, value, onChange }: IntensityRowProps): Rea
                 style={[
                   styles.dot,
                   {
-                    backgroundColor: filled ? colorFor(rank) : 'transparent',
+                    backgroundColor: filled
+                      ? colorFor(rank)
+                      : isCurrent
+                        ? theme.colors.surface
+                        : idleFill,
                     borderColor: filled
                       ? colorFor(rank)
                       : isCurrent
                         ? theme.colors.text
-                        : theme.colors.border,
-                    borderWidth: isCurrent ? 1.5 : 1,
+                        : idleBorder,
+                    borderWidth: isCurrent ? 2 : 1.5,
                   },
                 ]}
               />
@@ -104,9 +110,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   dot: {
-    width: 12,
-    height: 12,
-    borderRadius: 6,
-    borderWidth: 1,
+    width: 16,
+    height: 16,
+    borderRadius: 8,
+    borderWidth: 1.5,
   },
 });

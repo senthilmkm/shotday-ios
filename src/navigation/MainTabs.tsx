@@ -14,7 +14,7 @@ import { useTheme } from '../theme/ThemeProvider';
  * Core logging stays free. Coach / levels / reports / alerts are Pro.
  */
 export type MainTabsParamList = {
-  Home: undefined;
+  Home: { openWeight?: boolean } | undefined;
   Shot: undefined;
   Food: { initialTab?: 'PROTEIN' | 'WATER'; openSnap?: boolean } | undefined;
   Symptoms: undefined;

@@ -771,7 +771,114 @@ export function FoodLogScreen(): React.ReactElement {
               </Pressable>
             )}
 
-            {/* ─── Calories (secondary to protein) ─────────── */}
+            {/* ─── Protein Preset Grid (logging first) ─────── */}
+            <Text
+              style={[
+                theme.typography.captionMedium,
+                { color: theme.colors.textMuted, marginTop: 28, marginBottom: 12 },
+              ]}
+            >
+              QUICK ADD PROTEIN
+            </Text>
+            <View style={styles.grid}>
+              {FOOD_PRESETS.map((p) => (
+                <PresetTile key={p.id} preset={p} onPress={() => onProteinPreset(p)} />
+              ))}
+              <Pressable
+                onPress={() => setCustomProteinOpen(true)}
+                accessibilityRole="button"
+                accessibilityLabel="Add custom food entry"
+                accessibilityHint="Opens a sheet to enter a name and protein grams"
+                style={({ pressed }) => [
+                  styles.tile,
+                  styles.customTile,
+                  {
+                    backgroundColor: theme.colors.surface,
+                    borderColor: theme.colors.border,
+                    borderRadius: theme.radii.md,
+                    opacity: pressed ? 0.85 : 1,
+                  },
+                ]}
+              >
+                <Text style={[theme.typography.heading, { color: theme.colors.primary, fontSize: 22 }]}>+</Text>
+                <Text style={[theme.typography.captionMedium, { color: theme.colors.textMuted }]}>
+                  Custom
+                </Text>
+              </Pressable>
+            </View>
+
+            {/* ─── Today's Food Entries ─────────────────────── */}
+            <Text
+              style={[
+                theme.typography.captionMedium,
+                { color: theme.colors.textMuted, marginTop: 28, marginBottom: 12 },
+              ]}
+            >
+              TODAY ({todayFoodEntries.length})
+            </Text>
+            {todayFoodEntries.length === 0 ? (
+              <Text
+                style={[
+                  theme.typography.caption,
+                  { color: theme.colors.textMuted, fontStyle: 'italic', paddingVertical: 8 },
+                ]}
+              >
+                Nothing yet today — tap a protein tile above (same next step as Home).
+              </Text>
+            ) : (
+              todayFoodEntries.map((e) => (
+                <Pressable
+                  key={e.id}
+                  onPress={() => removeFoodEntry(e)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${e.name}, ${e.proteinGrams} grams of protein${e.calories != null && Number.isFinite(e.calories) ? `, ${Math.round(e.calories)} calories` : ''}, logged at ${timeOf(e.loggedAt)}`}
+                  accessibilityHint="Tap to remove this entry"
+                  style={({ pressed }) => [
+                    styles.entryRow,
+                    {
+                      backgroundColor: theme.colors.surface,
+                      borderColor: theme.colors.border,
+                      borderRadius: theme.radii.md,
+                      opacity: pressed ? 0.7 : 1,
+                    },
+                  ]}
+                >
+                  <View style={{ flex: 1 }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                      <Text style={[theme.typography.bodyMedium, { color: theme.colors.text, flexShrink: 1 }]}>
+                        {e.name}
+                      </Text>
+                      {e.source === 'SNAP' ? (
+                        <View
+                          style={{
+                            backgroundColor: theme.colors.primary + '18',
+                            paddingHorizontal: 6,
+                            paddingVertical: 2,
+                            borderRadius: 4,
+                          }}
+                        >
+                          <Text style={[theme.typography.captionMedium, { color: theme.colors.primary }]}>
+                            SNAP
+                          </Text>
+                        </View>
+                      ) : null}
+                    </View>
+                    <Text style={[theme.typography.caption, { color: theme.colors.textMuted, marginTop: 2 }]}>
+                      {timeOf(e.loggedAt)}
+                      {e.calories != null && Number.isFinite(e.calories)
+                        ? ` · ${Math.round(e.calories)} kcal`
+                        : ''}
+                      {e.source !== 'SNAP' && !e.preset ? ' · custom' : ''}
+                    </Text>
+                  </View>
+                  <Text style={[theme.typography.captionMedium, { color: theme.colors.danger }]}>
+                    Remove
+                  </Text>
+                </Pressable>
+              ))
+            )}
+
+            {/* ─── Calories below logging (secondary) ───────── */}
             <View
               style={[
                 styles.calorieCard,
@@ -779,7 +886,7 @@ export function FoodLogScreen(): React.ReactElement {
                   backgroundColor: theme.colors.surface,
                   borderColor: theme.colors.border,
                   borderRadius: theme.radii.lg,
-                  marginTop: 16,
+                  marginTop: 28,
                 },
               ]}
             >
@@ -887,113 +994,6 @@ export function FoodLogScreen(): React.ReactElement {
                 </Pressable>
               </>
             ) : null}
-
-            {/* ─── Protein Preset Grid ──────────────────────── */}
-            <Text
-              style={[
-                theme.typography.captionMedium,
-                { color: theme.colors.textMuted, marginTop: 28, marginBottom: 12 },
-              ]}
-            >
-              QUICK ADD PROTEIN
-            </Text>
-            <View style={styles.grid}>
-              {FOOD_PRESETS.map((p) => (
-                <PresetTile key={p.id} preset={p} onPress={() => onProteinPreset(p)} />
-              ))}
-              <Pressable
-                onPress={() => setCustomProteinOpen(true)}
-                accessibilityRole="button"
-                accessibilityLabel="Add custom food entry"
-                accessibilityHint="Opens a sheet to enter a name and protein grams"
-                style={({ pressed }) => [
-                  styles.tile,
-                  styles.customTile,
-                  {
-                    backgroundColor: theme.colors.surface,
-                    borderColor: theme.colors.border,
-                    borderRadius: theme.radii.md,
-                    opacity: pressed ? 0.85 : 1,
-                  },
-                ]}
-              >
-                <Text style={[theme.typography.heading, { color: theme.colors.primary, fontSize: 22 }]}>+</Text>
-                <Text style={[theme.typography.captionMedium, { color: theme.colors.textMuted }]}>
-                  Custom
-                </Text>
-              </Pressable>
-            </View>
-
-            {/* ─── Today's Food Entries ─────────────────────── */}
-            <Text
-              style={[
-                theme.typography.captionMedium,
-                { color: theme.colors.textMuted, marginTop: 28, marginBottom: 12 },
-              ]}
-            >
-              TODAY ({todayFoodEntries.length})
-            </Text>
-            {todayFoodEntries.length === 0 ? (
-              <Text
-                style={[
-                  theme.typography.caption,
-                  { color: theme.colors.textMuted, fontStyle: 'italic', paddingVertical: 8 },
-                ]}
-              >
-                Nothing yet today — tap a protein tile above (same next step as Home).
-              </Text>
-            ) : (
-              todayFoodEntries.map((e) => (
-                <Pressable
-                  key={e.id}
-                  onPress={() => removeFoodEntry(e)}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${e.name}, ${e.proteinGrams} grams of protein${e.calories != null && Number.isFinite(e.calories) ? `, ${Math.round(e.calories)} calories` : ''}, logged at ${timeOf(e.loggedAt)}`}
-                  accessibilityHint="Tap to remove this entry"
-                  style={({ pressed }) => [
-                    styles.entryRow,
-                    {
-                      backgroundColor: theme.colors.surface,
-                      borderColor: theme.colors.border,
-                      borderRadius: theme.radii.md,
-                      opacity: pressed ? 0.7 : 1,
-                    },
-                  ]}
-                >
-                  <View style={{ flex: 1 }}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                      <Text style={[theme.typography.bodyMedium, { color: theme.colors.text, flexShrink: 1 }]}>
-                        {e.name}
-                      </Text>
-                      {e.source === 'SNAP' ? (
-                        <View
-                          style={{
-                            backgroundColor: theme.colors.primary + '18',
-                            paddingHorizontal: 6,
-                            paddingVertical: 2,
-                            borderRadius: 4,
-                          }}
-                        >
-                          <Text style={[theme.typography.captionMedium, { color: theme.colors.primary }]}>
-                            SNAP
-                          </Text>
-                        </View>
-                      ) : null}
-                    </View>
-                    <Text style={[theme.typography.caption, { color: theme.colors.textMuted, marginTop: 2 }]}>
-                      {timeOf(e.loggedAt)}
-                      {e.calories != null && Number.isFinite(e.calories)
-                        ? ` · ${Math.round(e.calories)} kcal`
-                        : ''}
-                      {e.source !== 'SNAP' && !e.preset ? ' · custom' : ''}
-                    </Text>
-                  </View>
-                  <Text style={[theme.typography.captionMedium, { color: theme.colors.danger }]}>
-                    Remove
-                  </Text>
-                </Pressable>
-              ))
-            )}
           </>
         ) : (
           <>
