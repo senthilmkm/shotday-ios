@@ -8,16 +8,36 @@ describe('analyzeFoodSnap', () => {
     appVersion: '1.1.0',
   };
 
-  it('returns TEMP_UNAVAILABLE when proxy URL is not configured', async () => {
+  it('falls back to the production proxy URL when env is missing', async () => {
     const prev = process.env.EXPO_PUBLIC_FOOD_SNAP_PROXY_URL;
     delete process.env.EXPO_PUBLIC_FOOD_SNAP_PROXY_URL;
-    const result = await analyzeFoodSnap(input);
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.code).toBe('TEMP_UNAVAILABLE');
-      expect(result.message.toLowerCase()).toContain('protein');
-    }
+    const fetchImpl = jest.fn(async () =>
+      ({
+        status: 200,
+        json: async () => ({
+          ok: true,
+          tier: 'free',
+          remaining: 0,
+          data: {
+            dish_name: 'Fallback',
+            total_calories: 100,
+            total_protein_g: 10,
+            total_carbs_g: 10,
+            total_fat_g: 1,
+            total_fiber_g: 1,
+            ai_tip: null,
+          },
+          request_id: 'r-fb',
+        }),
+      }) as unknown as Response,
+    );
+    const result = await analyzeFoodSnap(input, fetchImpl as unknown as typeof fetch);
+    expect(result.ok).toBe(true);
+    expect(fetchImpl).toHaveBeenCalled();
+    const calledUrl = (fetchImpl.mock.calls[0] as unknown[])[0];
+    expect(String(calledUrl)).toContain('foodSnapAnalyze');
     if (prev !== undefined) process.env.EXPO_PUBLIC_FOOD_SNAP_PROXY_URL = prev;
+    else delete process.env.EXPO_PUBLIC_FOOD_SNAP_PROXY_URL;
   });
 
   it('maps a successful proxy JSON body', async () => {

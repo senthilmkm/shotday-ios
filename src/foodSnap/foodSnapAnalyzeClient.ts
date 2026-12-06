@@ -52,6 +52,19 @@ export type FoodSnapAnalyzeInput = {
 /** Default client timeout for Food Snap analyze. */
 export const FOOD_SNAP_ANALYZE_TIMEOUT_MS = 45_000;
 
+/**
+ * Public proxy URL (also in eas.json). Used when an EAS Update was published
+ * without EXPO_PUBLIC_FOOD_SNAP_PROXY_URL — otherwise Snap fails closed with
+ * “Couldn’t estimate” and never hits the server.
+ */
+export const FOOD_SNAP_PROXY_URL_FALLBACK =
+  'https://us-central1-shotday-ios.cloudfunctions.net/foodSnapAnalyze';
+
+function resolveProxyUrl(): string {
+  const fromEnv = process.env.EXPO_PUBLIC_FOOD_SNAP_PROXY_URL?.trim() ?? '';
+  return fromEnv || FOOD_SNAP_PROXY_URL_FALLBACK;
+}
+
 function newRequestId(): string {
   return `req-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 }
@@ -71,7 +84,7 @@ export async function analyzeFoodSnap(
   fetchImpl: typeof fetch = fetch,
 ): Promise<FoodSnapAnalyzeResult> {
   const requestId = newRequestId();
-  const url = process.env.EXPO_PUBLIC_FOOD_SNAP_PROXY_URL?.trim();
+  const url = resolveProxyUrl();
   if (!url) {
     return {
       ok: false,

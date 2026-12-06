@@ -360,13 +360,50 @@ export function FoodLogScreen(): React.ReactElement {
           scheduleAfterModal(() => {
             Alert.alert(
               'Couldn’t verify this iPhone',
-              'Food Snap needs a real iPhone (not Simulator). Try again on your phone, or log protein by hand.',
+              'Food Snap needs a real iPhone with a TestFlight / App Store build (not Simulator or Expo Go). Try again on your phone, or log protein by hand.',
             );
           });
           return;
         }
+        if (result.code === 'TEMP_UNAVAILABLE') {
+          scheduleAfterModal(() => {
+            Alert.alert(
+              'Food Snap unavailable',
+              friendlySnapError(result.message) ||
+                'Try again in a moment, or log protein by hand.',
+            );
+          });
+          return;
+        }
+        if (result.code === 'NETWORK') {
+          scheduleAfterModal(() => {
+            const timedOut = result.message.toLowerCase().includes('too long');
+            Alert.alert(
+              timedOut ? 'Timed out' : 'No connection',
+              friendlySnapError(result.message),
+            );
+          });
+          return;
+        }
+        if (result.code === 'IMAGE_TOO_LARGE') {
+          scheduleAfterModal(() => {
+            Alert.alert(
+              'Photo too large',
+              friendlySnapError(result.message) ||
+                'Try a closer photo, or log protein by hand.',
+            );
+          });
+          return;
+        }
+        if (__DEV__) {
+          console.warn('[FoodSnap] estimate failed', result.code, result.message, result.request_id);
+        }
         scheduleAfterModal(() => {
-          Alert.alert('Couldn’t estimate', friendlySnapError(result.message));
+          Alert.alert(
+            'Couldn’t estimate',
+            friendlySnapError(result.message) ||
+              'Try again or log protein by hand.',
+          );
         });
         return;
       }
@@ -1773,7 +1810,11 @@ function WaterPresetTile({ preset, isMetric, onPress }: WaterPresetTileProps): R
 function friendlySnapError(message: string): string {
   const m = message.trim();
   if (!m) return 'Try again or log protein by hand.';
-  if (/device.?check|missing required|duplicate request|unauthorized|upstream/i.test(m)) {
+  // Keep clock / size / connection copy — those are actionable.
+  if (/clock mismatch|photo is too large|no connection|took too long|isn’t available|briefly unavailable/i.test(m)) {
+    return m;
+  }
+  if (/device.?check|missing required|duplicate request|unauthorized|upstream|invalid/i.test(m)) {
     return 'Something went wrong estimating that meal. Try again or log protein by hand.';
   }
   return m;
