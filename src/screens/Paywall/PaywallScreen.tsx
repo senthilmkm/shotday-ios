@@ -207,7 +207,9 @@ export function PaywallScreen(): React.ReactElement {
     } else if (result.error === 'unavailable') {
       Alert.alert(
         'Unavailable here',
-        'Restore needs an App Store build. For local testing, use Settings → Dev Tools to try Pro.',
+        __DEV__
+          ? 'Restore needs an App Store build. For local testing, use Settings → Dev Tools to try Pro.'
+          : 'Restore needs an App Store or TestFlight install of Shotday.',
       );
     } else {
       Alert.alert(
@@ -362,16 +364,27 @@ export function PaywallScreen(): React.ReactElement {
             >
               STILL FREE
             </Text>
+            {FREE_FOREVER_SUMMARY.map((line) => (
+              <Text
+                key={line}
+                style={[
+                  theme.typography.caption,
+                  { color: theme.colors.textMuted, marginTop: 6, lineHeight: 18 },
+                ]}
+              >
+                · {line}
+              </Text>
+            ))}
+
             <Text
               style={[
-                theme.typography.caption,
-                { color: theme.colors.textMuted, lineHeight: 18 },
+                theme.typography.captionMedium,
+                { color: theme.colors.textMuted, marginTop: 14, marginBottom: 4 },
               ]}
             >
-              {FREE_FOREVER_SUMMARY.join(' · ')}
+              WITH PRO
             </Text>
-
-            <View style={{ marginTop: 14, marginBottom: 4 }}>
+            <View style={{ marginBottom: 4 }}>
               {PRO_PAYWALL_BULLETS.map((line) => (
                 <Text
                   key={line}
@@ -621,7 +634,10 @@ function humanizeError(err: string | null): string {
 }
 
 function unavailablePurchaseMessage(): string {
-  return 'Purchases need an App Store install of Shotday. For local testing, use Settings → Dev Tools to try Pro.';
+  if (__DEV__) {
+    return 'Purchases need an App Store install of Shotday. For local testing, use Settings → Dev Tools to try Pro.';
+  }
+  return 'Purchases need an App Store or TestFlight install of Shotday.';
 }
 
 const styles = StyleSheet.create({

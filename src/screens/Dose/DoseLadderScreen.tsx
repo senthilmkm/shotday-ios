@@ -64,6 +64,7 @@ export function DoseLadderScreen(): React.ReactElement {
   const [customOpen, setCustomOpen] = useState(false);
   const [customUnit, setCustomUnit] = useState<'MG' | 'UNITS'>('MG');
   const [customMg, setCustomMg] = useState('');
+  const [customError, setCustomError] = useState<string | null>(null);
 
   const commit = (label: string, mg: number): void => {
     updateDb((prev) => ({
@@ -136,15 +137,18 @@ export function DoseLadderScreen(): React.ReactElement {
   const onSaveCustom = (): void => {
     const val = parseLocaleNumber(customMg);
     if (!Number.isFinite(val) || val <= 0) {
-      Alert.alert('Invalid', `Enter a positive number of ${customUnit === 'MG' ? 'milligrams' : 'units'}.`);
+      setCustomError(
+        `Enter a positive number of ${customUnit === 'MG' ? 'milligrams' : 'units'}.`,
+      );
       return;
     }
     if (customUnit === 'UNITS' && Math.round(val) < 1) {
-      Alert.alert('Invalid', 'Enter at least 1 syringe unit.');
+      setCustomError('Enter at least 1 syringe unit.');
       return;
     }
     const label = customUnit === 'MG' ? `${val} mg` : `${Math.round(val)} units`;
     const mg = customUnit === 'MG' ? val : Math.round(val) / 100;
+    setCustomError(null);
     commit(label, mg);
     setCustomMg('');
     setCustomOpen(false);
@@ -321,7 +325,10 @@ export function DoseLadderScreen(): React.ReactElement {
           variant="ghost"
           fullWidth
           haptic={false}
-          onPress={() => setCustomOpen(true)}
+          onPress={() => {
+            setCustomError(null);
+            setCustomOpen(true);
+          }}
           style={{ marginTop: 24 }}
         />
 
@@ -434,7 +441,10 @@ export function DoseLadderScreen(): React.ReactElement {
 
             <TextInput
               value={customMg}
-              onChangeText={setCustomMg}
+              onChangeText={(t) => {
+                setCustomMg(t);
+                setCustomError(null);
+              }}
               placeholder={customUnit === 'MG' ? 'e.g. 0.35' : 'e.g. 25'}
               placeholderTextColor={theme.colors.textMuted}
               keyboardType="decimal-pad"
@@ -445,13 +455,25 @@ export function DoseLadderScreen(): React.ReactElement {
                 theme.typography.body,
                 {
                   color: theme.colors.text,
-                  borderColor: theme.colors.border,
+                  borderColor: customError ? theme.colors.warning : theme.colors.border,
                   borderRadius: theme.radii.md,
                 },
               ]}
             />
-            <Text style={[theme.typography.caption, { color: theme.colors.textMuted, marginTop: 6, textAlign: 'center' }]}>
-              {customUnit === 'MG' ? 'milligrams (mg)' : 'insulin syringe units (e.g. U-100 mark)'}
+            <Text
+              style={[
+                theme.typography.caption,
+                {
+                  color: customError ? theme.colors.warning : theme.colors.textMuted,
+                  marginTop: 6,
+                  textAlign: 'center',
+                },
+              ]}
+            >
+              {customError ??
+                (customUnit === 'MG'
+                  ? 'milligrams (mg)'
+                  : 'insulin syringe units (e.g. U-100 mark)')}
             </Text>
             <Button
               label="Save"
@@ -470,6 +492,7 @@ export function DoseLadderScreen(): React.ReactElement {
               haptic={false}
               onPress={() => {
                 Keyboard.dismiss();
+                setCustomError(null);
                 setCustomOpen(false);
               }}
               style={{ marginTop: 8 }}

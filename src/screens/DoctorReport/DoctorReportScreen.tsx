@@ -55,7 +55,8 @@ export function DoctorReportScreen(): React.ReactElement {
   const now = useMemo(() => new Date(), [db]);
   const report = useMemo(() => buildDoctorReport(db, now, notes), [db, notes, now]);
   const gaps = useMemo(() => trackingGapsForDoctorReport(db, now), [db, now]);
-  const proteinHits = report.proteinTrend.days.filter((day) => day.hitTarget === true).length;
+  const proteinLoggedDays = report.proteinTrend.days.filter((day) => day.proteinG > 0);
+  const proteinHits = proteinLoggedDays.filter((day) => day.hitTarget === true).length;
 
   const openGap = (gap: TrackingGap): void => {
     Haptics.selectionAsync().catch(() => {});
@@ -287,7 +288,9 @@ export function DoctorReportScreen(): React.ReactElement {
             value={
               report.proteinTrend.targetG === null
                 ? 'Weight needed for target'
-                : `${proteinHits} of ${report.proteinTrend.days.length} days hit target`
+                : proteinLoggedDays.length === 0
+                  ? 'No protein logged yet'
+                  : `${proteinHits} of ${proteinLoggedDays.length} logged days hit target`
             }
           />
           <PreviewRow

@@ -297,7 +297,7 @@ export function MedicationLevelScreen(): React.ReactElement {
             <View style={styles.filterRow}>
               <Text style={[theme.typography.captionMedium, { color: theme.colors.textMuted }]}>
                 {viewMode === 'curve'
-                  ? 'ACTIVE BLOOD LEVEL (MG)'
+                  ? 'ESTIMATED ACTIVE LEVEL (MG)'
                   : `MEDICATION VS WEIGHT (${db.profile.weightUnit === 'KG' ? 'KG' : 'LB'})`}
               </Text>
               <View style={styles.timeframeRow}>
@@ -368,7 +368,7 @@ export function MedicationLevelScreen(): React.ReactElement {
           <>
             <Card accent style={{ marginBottom: theme.spacing.md }}>
               <Text style={[theme.typography.captionMedium, { color: theme.colors.primary }]}>
-                TITRATION FORECASTER
+                NEXT-DOSE PREVIEW
               </Text>
               <Text style={[theme.typography.heading, { color: theme.colors.text, marginTop: 4 }]}>
                 Compare Next Dose Step

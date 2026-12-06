@@ -247,13 +247,20 @@ export function buildDoctorReportText(report: DoctorReport): string {
   }
   lines.push('');
 
-  lines.push('Protein trend');
+  lines.push('Protein trend (logged days only)');
   if (report.proteinTrend.targetG === null) {
     lines.push('- No protein target because weight is not set.');
   } else {
-    const hits = report.proteinTrend.days.filter((d) => d.hitTarget === true).length;
+    const logged = report.proteinTrend.days.filter((d) => d.proteinG > 0);
+    const hits = logged.filter((d) => d.hitTarget === true).length;
     lines.push(`- Target: ${report.proteinTrend.targetG} g/day`);
-    lines.push(`- Hit target: ${hits} of ${report.proteinTrend.days.length} days`);
+    if (logged.length === 0) {
+      lines.push('- Hit target: no protein logged in this window yet.');
+    } else {
+      lines.push(
+        `- Hit target: ${hits} of ${logged.length} logged day${logged.length === 1 ? '' : 's'}`,
+      );
+    }
     const recent = report.proteinTrend.days.slice(-7);
     const loggedRecent = recent.filter((d) => d.proteinG > 0);
     if (loggedRecent.length === 0) {
@@ -417,7 +424,9 @@ function proteinTrend(
     out.push({
       date: localDate(day),
       proteinG,
-      hitTarget: targetG === null ? null : proteinG >= targetG,
+      // Empty days are not misses — match calorie/fiber “logged days only”.
+      hitTarget:
+        targetG === null || proteinG <= 0 ? null : proteinG >= targetG,
     });
   }
   return { targetG, days: out };

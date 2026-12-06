@@ -386,7 +386,9 @@ export function FoodLogScreen(): React.ReactElement {
           scheduleAfterModal(() => {
             Alert.alert(
               'Couldn’t verify this iPhone',
-              'Food Snap needs a real iPhone with a TestFlight / App Store build (not Simulator or Expo Go). Try again on your phone, or log protein by hand.',
+              __DEV__
+                ? 'Food Snap needs a real iPhone with a TestFlight / App Store build (not Simulator or Expo Go). Try again on your phone, or log protein by hand.'
+                : 'We couldn’t verify this iPhone for Food Snap. Try again, or log protein by hand.',
             );
           });
           return;

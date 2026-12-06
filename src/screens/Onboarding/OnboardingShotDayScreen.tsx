@@ -71,7 +71,7 @@ export function OnboardingShotDayScreen({ navigation }: Props): React.ReactEleme
       {draft.shotDay === null ? (
         <FieldGuide
           required
-          message="Pick a day (or Skip) — needed for reminders, trough day, and missed-shot detection."
+          message="Pick a day (or Skip) — needed for reminders, your weekly cycle ring, and missed-shot detection."
           style={{ marginTop: 12 }}
         />
       ) : (

@@ -48,7 +48,7 @@ function ProtectedMedicationLevelScreen(): React.ReactElement {
   return (
     <ProtectedFeature
       title="Unlock estimated medication levels"
-      body="Pro unlocks GLP-1 level curves, peak/trough timing, and titration tools."
+      body="Pro unlocks estimated medication levels through the week, hungry-day timing, and next-dose previews."
       onClose={() => safeGoBack(navigation)}
     >
       <MedicationLevelScreen />

@@ -188,36 +188,38 @@ export function SettingsScreen(): React.ReactElement {
       : '',
   );
   const [fiberGoalError, setFiberGoalError] = useState<string | null>(null);
+  const [weightSheetError, setWeightSheetError] = useState<string | null>(null);
+  const [drugSheetError, setDrugSheetError] = useState<string | null>(null);
 
-  // Deep links from Home / Fuel “set goal ›” rows.
+  // Deep links from Home / Fuel / Weekly Progress — defer sheet open until
+  // the tab transition finishes (same iOS race as Fuel openSnap).
   useEffect(() => {
-    if (route.params?.openCalorieGoal) {
-      setDraftCalorieGoal(
-        profile.dailyCalorieGoalKcal != null && profile.dailyCalorieGoalKcal > 0
-          ? String(profile.dailyCalorieGoalKcal)
-          : '',
-      );
-      setCalorieGoalError(null);
+    if (!route.params?.openCalorieGoal) return;
+    navigation.setParams({ openCalorieGoal: undefined });
+    setDraftCalorieGoal(
+      profile.dailyCalorieGoalKcal != null && profile.dailyCalorieGoalKcal > 0
+        ? String(profile.dailyCalorieGoalKcal)
+        : '',
+    );
+    setCalorieGoalError(null);
+    return deferPresentation(() => {
       setCalorieGoalSheetOpen(true);
-      navigation.setParams({ openCalorieGoal: undefined });
-    }
-    if (route.params?.openFiberGoal) {
-      setDraftFiberGoal(
-        profile.dailyFiberGoalG != null && profile.dailyFiberGoalG > 0
-          ? String(profile.dailyFiberGoalG)
-          : '',
-      );
-      setFiberGoalError(null);
+    });
+  }, [route.params?.openCalorieGoal, navigation, profile.dailyCalorieGoalKcal]);
+
+  useEffect(() => {
+    if (!route.params?.openFiberGoal) return;
+    navigation.setParams({ openFiberGoal: undefined });
+    setDraftFiberGoal(
+      profile.dailyFiberGoalG != null && profile.dailyFiberGoalG > 0
+        ? String(profile.dailyFiberGoalG)
+        : '',
+    );
+    setFiberGoalError(null);
+    return deferPresentation(() => {
       setFiberGoalSheetOpen(true);
-      navigation.setParams({ openFiberGoal: undefined });
-    }
-  }, [
-    route.params?.openCalorieGoal,
-    route.params?.openFiberGoal,
-    navigation,
-    profile.dailyCalorieGoalKcal,
-    profile.dailyFiberGoalG,
-  ]);
+    });
+  }, [route.params?.openFiberGoal, navigation, profile.dailyFiberGoalG]);
 
   // Quiet-hours overlap warnings — if the user accidentally schedules
   // their shot reminder at 11 PM with quiet hours 10 PM → 7 AM, iOS
@@ -243,19 +245,20 @@ export function SettingsScreen(): React.ReactElement {
   const openWeightEditor = (): void => {
     setDraftWeight(profile.weight > 0 ? String(profile.weight) : '');
     setDraftUnit(profile.weightUnit);
+    setWeightSheetError(null);
     setWeightSheetOpen(true);
   };
 
   const onSaveWeight = (): void => {
     const w = parseLocaleNumber(draftWeight);
     if (!Number.isFinite(w) || w <= 0) {
-      Alert.alert(
-        'Weight needed',
+      setWeightSheetError(
         'Enter a positive weight so protein/water targets and your doctor report stay accurate.',
       );
       return;
     }
     const nowIso = new Date().toISOString();
+    setWeightSheetError(null);
     updateDb((prev) => ({
       ...prev,
       profile: {
@@ -281,17 +284,18 @@ export function SettingsScreen(): React.ReactElement {
   const openDrugEditor = (): void => {
     setDraftDrug(profile.drug);
     setDraftCustomDrug(profile.customDrugName ?? '');
+    setDrugSheetError(null);
     setDrugSheetOpen(true);
   };
 
   const onSaveDrug = (): void => {
     if (draftDrug === 'OTHER' && draftCustomDrug.trim().length === 0) {
-      Alert.alert(
-        'Medication name needed',
+      setDrugSheetError(
         'Enter a name when choosing “Something else” so shot logs and doctor reports stay accurate.',
       );
       return;
     }
+    setDrugSheetError(null);
     // If the user's current dose is not a rung on the new drug's
     // ladder, clear it so the dose ladder screen can re-enroll them.
     // Without this, an Ozempic 0.5 mg user who switches to Mounjaro
@@ -750,7 +754,7 @@ export function SettingsScreen(): React.ReactElement {
                   { color: theme.colors.textMuted, marginTop: 2, lineHeight: 18 },
                 ]}
               >
-                Optional guide on Fuel. You type the number — Shotday never invents a daily calorie target for you.
+                Optional guide on Fuel. Logging stays free.
               </Text>
             </View>
             <Text style={[theme.typography.bodyMedium, { color: theme.colors.primary }]}>
@@ -794,7 +798,7 @@ export function SettingsScreen(): React.ReactElement {
                   { color: theme.colors.textMuted, marginTop: 2, lineHeight: 18 },
                 ]}
               >
-                Optional guide on Fuel. Log fiber from Food Snap or enter grams by hand. Not medical advice.
+                Optional guide on Fuel. Log from Food Snap or by hand.
               </Text>
             </View>
             <Text style={[theme.typography.bodyMedium, { color: theme.colors.primary }]}>
@@ -1254,7 +1258,9 @@ export function SettingsScreen(): React.ReactElement {
               },
             ]}
           >
-            <Text style={[theme.typography.heading, { color: theme.colors.text }]}>Change drug</Text>
+            <Text style={[theme.typography.heading, { color: theme.colors.text }]}>
+              Change medication
+            </Text>
             <Text style={[theme.typography.caption, { color: theme.colors.textMuted, marginTop: 4 }]}>
               Past entries are preserved. The dose ladder may differ.
             </Text>
@@ -1264,7 +1270,10 @@ export function SettingsScreen(): React.ReactElement {
                   key={opt.value}
                   label={opt.label}
                   selected={draftDrug === opt.value}
-                  onPress={() => setDraftDrug(opt.value)}
+                  onPress={() => {
+                    setDraftDrug(opt.value);
+                    setDrugSheetError(null);
+                  }}
                   large
                 />
               ))}
@@ -1272,10 +1281,13 @@ export function SettingsScreen(): React.ReactElement {
             {draftDrug === 'OTHER' && (
               <TextInput
                 value={draftCustomDrug}
-                onChangeText={setDraftCustomDrug}
-                placeholder="Drug name"
+                onChangeText={(t) => {
+                  setDraftCustomDrug(t);
+                  setDrugSheetError(null);
+                }}
+                placeholder="Medication name"
                 placeholderTextColor={theme.colors.textMuted}
-                accessibilityLabel="Custom drug name"
+                accessibilityLabel="Custom medication name"
                 autoCapitalize="words"
                 autoCorrect={false}
                 {...textKeyboardProps()}
@@ -1284,12 +1296,22 @@ export function SettingsScreen(): React.ReactElement {
                   theme.typography.body,
                   {
                     color: theme.colors.text,
-                    borderColor: theme.colors.border,
+                    borderColor: drugSheetError ? theme.colors.warning : theme.colors.border,
                     borderRadius: theme.radii.md,
                   },
                 ]}
               />
             )}
+            {drugSheetError ? (
+              <Text
+                style={[
+                  theme.typography.caption,
+                  { color: theme.colors.warning, marginTop: 8, lineHeight: 18 },
+                ]}
+              >
+                {drugSheetError}
+              </Text>
+            ) : null}
             <Button
               label="Save"
               fullWidth
@@ -1307,6 +1329,7 @@ export function SettingsScreen(): React.ReactElement {
               haptic={false}
               onPress={() => {
                 Keyboard.dismiss();
+                setDrugSheetError(null);
                 setDrugSheetOpen(false);
               }}
               style={{ marginTop: 8 }}
@@ -1345,7 +1368,10 @@ export function SettingsScreen(): React.ReactElement {
             <View style={[styles.weightRow, { marginTop: 16 }]}>
               <TextInput
                 value={draftWeight}
-                onChangeText={setDraftWeight}
+                onChangeText={(t) => {
+                  setDraftWeight(t);
+                  setWeightSheetError(null);
+                }}
                 placeholder="0"
                 placeholderTextColor={theme.colors.textMuted}
                 keyboardType="decimal-pad"
@@ -1358,8 +1384,12 @@ export function SettingsScreen(): React.ReactElement {
                   {
                     color: theme.colors.text,
                     borderColor:
-                      draftWeight.length > 0 &&
-                      !(Number.isFinite(parseLocaleNumber(draftWeight)) && parseLocaleNumber(draftWeight) > 0)
+                      weightSheetError ||
+                      (draftWeight.length > 0 &&
+                        !(
+                          Number.isFinite(parseLocaleNumber(draftWeight)) &&
+                          parseLocaleNumber(draftWeight) > 0
+                        ))
                         ? theme.colors.warning
                         : theme.colors.border,
                     borderRadius: theme.radii.md,
@@ -1374,10 +1404,15 @@ export function SettingsScreen(): React.ReactElement {
             <Text
               style={[
                 theme.typography.caption,
-                { color: theme.colors.primary, marginTop: 10, lineHeight: 18 },
+                {
+                  color: weightSheetError ? theme.colors.warning : theme.colors.primary,
+                  marginTop: 10,
+                  lineHeight: 18,
+                },
               ]}
             >
-              Required · Enter a positive weight to keep Fuel goals and doctor reports accurate.
+              {weightSheetError ??
+                'Required · Enter a positive weight to keep Fuel goals and doctor reports accurate.'}
             </Text>
             <Button
               label="Save"
@@ -1396,6 +1431,7 @@ export function SettingsScreen(): React.ReactElement {
               haptic={false}
               onPress={() => {
                 Keyboard.dismiss();
+                setWeightSheetError(null);
                 setWeightSheetOpen(false);
               }}
               style={{ marginTop: 8 }}
@@ -1795,7 +1831,7 @@ function labelForEntitlement(ent: string): string {
 function sublabelForEntitlement(ent: string): string {
   return ent === 'PRO'
     ? 'Insights, alerts, reports, and unlimited Food Snap are active'
-    : `Logging is free. Pro: 7-day trial, then ${PRO_PRICE_SUMMARY}`;
+    : `Logging, 1 Food Snap, and calorie/fiber goals stay free. Pro adds levels, alerts, Weekly Progress, doctor PDF, and unlimited Food Snap — 7-day trial, then ${PRO_PRICE_SUMMARY}`;
 }
 
 const styles = StyleSheet.create({

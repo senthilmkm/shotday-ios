@@ -320,9 +320,9 @@ export function HistoryCharts({ db }: HistoryChartsProps): React.ReactElement {
         takeaway={proteinTakeaway}
         emptyMessage={
           proteinData === null
-            ? 'Set your weight in Settings to compute a protein target.'
+            ? 'Set your weight in Settings to see a protein target.'
             : proteinData.values.length === 0
-              ? 'Log food in the Food tab to see your protein streak.'
+              ? 'Log food on Fuel to see your protein streak.'
               : null
         }
         theme={theme}
@@ -462,8 +462,20 @@ export function HistoryCharts({ db }: HistoryChartsProps): React.ReactElement {
               { color: theme.colors.textMuted, marginTop: 8, textAlign: 'center', lineHeight: 16 },
             ]}
           >
-            Faded bars mean no fiber logged that day — not a zero-fiber day. Set an optional goal in
-            Settings.
+            Faded bars mean no fiber logged that day — not a zero-fiber day.{' '}
+            <Text
+              onPress={() =>
+                navigation.navigate('MainTabs', {
+                  screen: 'Settings',
+                  params: { openFiberGoal: true },
+                })
+              }
+              style={{ color: theme.colors.primary }}
+              accessibilityRole="link"
+              accessibilityLabel="Set optional fiber goal in Settings"
+            >
+              Set an optional goal in Settings ›
+            </Text>
           </Text>
         )}
       </ChartCard>

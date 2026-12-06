@@ -190,7 +190,7 @@ export function buildHomeComfortInsight(
       badge: 'GOOD TO KNOW',
       headline: 'Logging stays free',
       detail:
-        'Shots, food, symptoms, dose, refill, and history stay available without Pro. Pro is optional.',
+        'Shots, food, symptoms, dose, refill, history, 1 Food Snap, and calorie/fiber goals stay free. Pro is optional.',
       dismissible: true,
     };
   }
