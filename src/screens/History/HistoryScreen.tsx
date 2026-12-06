@@ -1,8 +1,9 @@
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useRoute } from '@react-navigation/native';
+import type { RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import * as Haptics from 'expo-haptics';
 import { Calendar as CalendarIcon, ChartLine, List as ListIcon, X } from 'lucide-react-native';
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { DateTimePickerSheet } from '../../components/DateTimePickerSheet';
@@ -21,6 +22,7 @@ import {
 } from './timeline';
 
 type Nav = NativeStackNavigationProp<AppStackParamList, 'History'>;
+type HistoryRoute = RouteProp<AppStackParamList, 'History'>;
 
 type Mode = 'list' | 'calendar' | 'charts';
 
@@ -30,12 +32,16 @@ const MODES: { id: Mode; label: string }[] = [
   { id: 'charts', label: 'Charts' },
 ];
 
+function isMode(value: unknown): value is Mode {
+  return value === 'list' || value === 'calendar' || value === 'charts';
+}
+
 /**
  * History screen — three views in one modal:
  *
  *   List      – chronological timeline grouped by day
  *   Calendar  – month grid; tap a date to see its entries
- *   Charts    – 4 stat strip + 3 simple SVG charts
+ *   Charts    – stats strip + medication, symptoms, protein, calories, sites
  *
  * One segmented toggle near the top swaps between them. We keep this
  * single-screen instead of pushing sub-routes so the user never has
@@ -44,8 +50,18 @@ const MODES: { id: Mode; label: string }[] = [
 export function HistoryScreen(): React.ReactElement {
   const theme = useTheme();
   const navigation = useNavigation<Nav>();
+  const route = useRoute<HistoryRoute>();
   const { db, updateDb } = useShotdayDb();
-  const [mode, setMode] = useState<Mode>('list');
+  const [mode, setMode] = useState<Mode>(() =>
+    isMode(route.params?.initialMode) ? route.params.initialMode : 'list',
+  );
+
+  useEffect(() => {
+    const next = route.params?.initialMode;
+    if (!isMode(next)) return;
+    setMode(next);
+    navigation.setParams({ initialMode: undefined });
+  }, [navigation, route.params?.initialMode]);
   // For "Edit time" on a logged shot. We render a single shared
   // DateTimePickerSheet driven by `editingInjection`. When non-null
   // the sheet opens and the user can change the takenAt timestamp.

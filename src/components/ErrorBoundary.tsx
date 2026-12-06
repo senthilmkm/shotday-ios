@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { clearDb, type KeyValueStore } from '../storage/storage';
 import { useTheme } from '../theme/ThemeProvider';
 import { Button } from './Button';
@@ -44,13 +44,28 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
     this.setState({ hasError: false, error: null });
   };
 
-  resetAllData = async (): Promise<void> => {
-    try {
-      await clearDb(asyncStorageStore);
-    } catch {
-      // Even if the wipe failed, still reset the boundary so the user can try again.
-    }
-    this.reset();
+  resetAllData = (): void => {
+    Alert.alert(
+      'Erase all Shotday data?',
+      'This permanently deletes shots, food, symptoms, weight, and settings on this iPhone. An active Apple trial or paid plan can be restored with Restore purchases — your journal cannot.',
+      [
+        { text: 'Keep my data', style: 'cancel' },
+        {
+          text: 'Erase everything',
+          style: 'destructive',
+          onPress: () => {
+            void (async () => {
+              try {
+                await clearDb(asyncStorageStore);
+              } catch {
+                // Even if the wipe failed, still reset the boundary so the user can try again.
+              }
+              this.reset();
+            })();
+          },
+        },
+      ],
+    );
   };
 
   render(): React.ReactNode {

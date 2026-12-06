@@ -105,6 +105,7 @@ export function HistoryCalendar({ db, onDeleteEntry }: HistoryCalendarProps): Re
           const isSelected = cellKey === selectedKey;
           const dayEntries = buckets.get(cellKey) ?? [];
           const dotKinds = uniqueKinds(dayEntries);
+          const cellKcal = dayGroupCalories(dayEntries);
 
           return (
             <Pressable
@@ -113,7 +114,7 @@ export function HistoryCalendar({ db, onDeleteEntry }: HistoryCalendarProps): Re
               accessibilityRole="button"
               accessibilityLabel={`${cell.toLocaleDateString([], { month: 'long', day: 'numeric' })}${
                 dayEntries.length > 0 ? `, ${dayEntries.length} entries` : ', no entries'
-              }`}
+              }${cellKcal != null ? `, ${Math.round(cellKcal)} calories logged` : ''}`}
               style={({ pressed }) => [
                 styles.cell,
                 {

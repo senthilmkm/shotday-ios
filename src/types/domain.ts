@@ -334,6 +334,11 @@ export interface UserProfile {
   /** Optional local id for Snap support logs — not free-quota authority. */
   snapUserId?: string | null;
   /**
+   * Optional daily calorie guide (user-entered only — never auto TDEE).
+   * `null` / omitted = off. Soft progress on Fuel; never blocks logging.
+   */
+  dailyCalorieGoalKcal?: number | null;
+  /**
    * Monotonically increasing counter of total lifetime injections logged on this device.
    * Unlike db.injections.length, this counter is never decremented when an entry is deleted,
    * preventing free-tier limit evasion by deleting historical records.
@@ -391,6 +396,7 @@ export const DEFAULT_PROFILE: UserProfile = {
   hasConsentedAiMealAnalysis: false,
   hasSeenFoodSnapHomeTip: false,
   snapUserId: null,
+  dailyCalorieGoalKcal: null,
   lifetimeInjectionsCount: 0,
 };
 

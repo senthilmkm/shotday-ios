@@ -34,7 +34,7 @@ export type AppStackParamList = {
   WeeklyProgress: undefined;
   DoctorReport: undefined;
   Paywall: { fromOnboarding?: boolean } | undefined;
-  History: undefined;
+  History: { initialMode?: 'list' | 'calendar' | 'charts' } | undefined;
   MedicationLevels: undefined;
 };
 

@@ -1,4 +1,3 @@
-import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
 import { useNavigation } from '@react-navigation/native';
 import type { CompositeNavigationProp } from '@react-navigation/native';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
@@ -9,10 +8,12 @@ import { Alert, Dimensions, Pressable, ScrollView, StyleSheet, Text, View } from
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button } from '../../components/Button';
 import { DateTimePickerSheet } from '../../components/DateTimePickerSheet';
+import { FieldGuide } from '../../components/FieldGuide';
 import { ShareableProgressCard } from '../../components/ShareableProgressCard';
 import { ShotCelebrationModal } from '../../components/ShotCelebrationModal';
 import { checkDoseSafety, type DoseSafety } from '../../domain/doseSafety';
 import { hotZones, lastUsedZone, suggestNextZone } from '../../domain/rotation';
+import { useProAccess } from '../../hooks/useProAccess';
 import { useShotdayDb } from '../../hooks/useShotdayDb';
 import type { AppStackParamList } from '../../navigation/AppNavigator';
 import type { MainTabsParamList } from '../../navigation/MainTabs';
@@ -67,7 +68,7 @@ const MAX_BACKDATE_DAYS = 14;
 export function BodyDiagramScreen({ onLogged }: BodyDiagramScreenProps): React.ReactElement {
   const theme = useTheme();
   const navigation = useNavigation<Nav>();
-  const tabBarHeight = useBottomTabBarHeight();
+  const { hasProAccess } = useProAccess();
   const { db, updateDb } = useShotdayDb();
   const [pendingZone, setPendingZone] = useState<InjectionZone | null>(() =>
     suggestNextZone(db.injections),
@@ -200,6 +201,38 @@ export function BodyDiagramScreen({ onLogged }: BodyDiagramScreenProps): React.R
   };
 
   const onLog = (): void => {
+    if (!pendingZone) {
+      Alert.alert(
+        'Pick an injection site',
+        'Tap a zone on the diagram so Shotday can track site rotation for you and your clinician.',
+      );
+      return;
+    }
+
+    if (!(db.profile.currentDoseMg > 0)) {
+      Alert.alert(
+        'Set your dose first?',
+        'A dose makes shot history and doctor reports accurate. You can still log the site now if you prefer.',
+        [
+          { text: 'Cancel', style: 'cancel' },
+          {
+            text: 'Set dose',
+            onPress: () => navigation.navigate('DoseLadder'),
+          },
+          {
+            text: 'Log without dose',
+            style: 'destructive',
+            onPress: () => commitLogWithSafety(),
+          },
+        ],
+      );
+      return;
+    }
+
+    commitLogWithSafety();
+  };
+
+  const commitLogWithSafety = (): void => {
     if (!pendingZone) return;
 
     const effectiveTakenAt = customTakenAt ?? new Date();
@@ -277,6 +310,13 @@ export function BodyDiagramScreen({ onLogged }: BodyDiagramScreenProps): React.R
         <Text style={[theme.typography.caption, { color: theme.colors.textMuted, marginTop: 4 }]}>
           Suggested site is highlighted — tap Log when ready, or pick another spot.
         </Text>
+        {!(db.profile.currentDoseMg > 0) ? (
+          <FieldGuide
+            required
+            message="Set a dose (tap Change dose) so future logs and doctor reports show the right strength."
+            style={{ marginTop: 10 }}
+          />
+        ) : null}
       </View>
 
       <ScrollView
@@ -324,8 +364,9 @@ export function BodyDiagramScreen({ onLogged }: BodyDiagramScreenProps): React.R
             borderTopColor: theme.colors.border,
             paddingHorizontal: theme.spacing.lg,
             paddingTop: theme.spacing.lg,
-            // Clear the tab bar + home indicator on every iPhone size.
-            paddingBottom: tabBarHeight + theme.spacing.sm,
+            // Tab navigator already reserves the tab bar + home indicator.
+            // Extra tabBarHeight here floated the CTA with a large dead gap.
+            paddingBottom: theme.spacing.md,
           },
         ]}
       >
@@ -395,7 +436,16 @@ export function BodyDiagramScreen({ onLogged }: BodyDiagramScreenProps): React.R
             </Pressable>
           </View>
         </View>
-        <Button label="Log injection" fullWidth size="lg" disabled={!pendingZone} onPress={onLog} />
+        {!pendingZone ? (
+          <FieldGuide message="Tap a body zone above, then log — required for site tracking." />
+        ) : null}
+        <Button
+          label="Log injection"
+          fullWidth
+          size="lg"
+          onPress={onLog}
+          style={{ marginTop: pendingZone ? 0 : 8 }}
+        />
       </View>
 
       <DateTimePickerSheet
@@ -422,13 +472,17 @@ export function BodyDiagramScreen({ onLogged }: BodyDiagramScreenProps): React.R
           // Always send user to Home — next-step card shows what to do next.
           navigation.navigate('Home');
         }}
-        onShareMilestone={() => {
-          setCelebrationData(null);
-          // Wait for celebration modal dismiss before opening share sheet (iOS).
-          setTimeout(() => {
-            setShareCardOpen(true);
-          }, 350);
-        }}
+        onShareMilestone={
+          hasProAccess
+            ? () => {
+                setCelebrationData(null);
+                // Wait for celebration modal dismiss before opening share sheet (iOS).
+                setTimeout(() => {
+                  setShareCardOpen(true);
+                }, 350);
+              }
+            : undefined
+        }
       />
 
       <ShareableProgressCard

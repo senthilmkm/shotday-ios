@@ -35,7 +35,7 @@ export type MedicationPhase =
   | 'INITIAL_ABSORPTION' // 0 - 24h: Absorbing into bloodstream
   | 'PEAK_CONCENTRATION'  // 24 - 48h: Maximum appetite suppression & efficacy
   | 'STEADY_ELIMINATION'  // 48 - 120h: Active sustained metabolic control
-  | 'TROUGH_FOOD_NOISE'   // 120h+: Drug levels drop below 50% of peak, mild hunger / food noise may return
+  | 'TROUGH_FOOD_NOISE'   // 120h+: Late-cycle decline; mild hunger / food noise may return
   | 'OVERDUE'             // Past scheduled cycle with steep decline
   | 'NO_DATA';
 
@@ -193,13 +193,20 @@ export function summarizeActiveLevel(
   const percentOfRecentDose = lastShot.doseMg > 0
     ? Math.round((currentActiveMg / lastShot.doseMg) * 100)
     : 0;
+  const percentOfPeak =
+    peakMgInCycle > 0 ? Math.round((currentActiveMg / peakMgInCycle) * 100) : 0;
 
   let phase: MedicationPhase = 'STEADY_ELIMINATION';
   let headline = '';
   let insight = '';
   let actionRecommendation = '';
 
-  if (diffHours < 24) {
+  if (diffHours < 0) {
+    phase = 'INITIAL_ABSORPTION';
+    headline = 'Upcoming logged shot';
+    insight = 'This shot is logged in the future. Levels will ramp after that time.';
+    actionRecommendation = 'Confirm the shot time if this was a scheduling mistake.';
+  } else if (diffHours < 24) {
     phase = 'INITIAL_ABSORPTION';
     headline = 'Medication Absorbing';
     insight = `Shot taken ${Math.round(diffHours)}h ago. The active level is ramping up toward peak concentration over the next 24 hours.`;
@@ -217,7 +224,7 @@ export function summarizeActiveLevel(
   } else if (diffHours <= 192) {
     phase = 'TROUGH_FOOD_NOISE';
     headline = 'Trough / Appetite Return';
-    insight = `Day ${daysSince + 1}: Concentration has tapered by ~50%. It is clinically normal for hunger or food noise to feel slightly higher today.`;
+    insight = `Day ${daysSince + 1}: Active level is about ${percentOfPeak}% of this cycle’s peak. Mild hunger or food noise can feel slightly higher — that’s expected before your next shot.`;
     actionRecommendation = 'Normal physiological response before your next scheduled shot.';
   } else {
     phase = 'OVERDUE';

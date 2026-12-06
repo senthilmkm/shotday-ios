@@ -59,22 +59,36 @@ function cloneEmpty(): ShotdayDb {
 }
 
 /**
- * Schema migration. v1 is current; once the shape changes we'll add
- * v1→v2 here and bump CURRENT_SCHEMA_VERSION. Older versions that we
- * can't upgrade get reset to EMPTY_DB rather than crashing the app.
+ * Schema migration. v1 is current.
+ *
+ * CRITICAL for trial/paid users: never wipe journal or entitlement cache
+ * (`proUntil`) on version mismatch. Prefer additive normalize + bump the
+ * stored schema to CURRENT. When a real v1→v2 shape change ships, add an
+ * explicit step migrator here — do not reinstate silent EMPTY_DB resets.
+ *
+ * STORAGE_KEY (`@shotday/db/v1`) must stay stable across App Store builds.
  */
 function migrate(db: ShotdayDb): ShotdayDb {
   if (!db || typeof db !== 'object') return cloneEmpty();
-  if (db.schemaVersion !== CURRENT_SCHEMA_VERSION) {
-    console.warn('[shotday] unknown schema version, resetting:', db.schemaVersion);
-    return cloneEmpty();
+  const rawVersion = (db as { schemaVersion?: unknown }).schemaVersion;
+  const version =
+    typeof rawVersion === 'number' && Number.isFinite(rawVersion) ? rawVersion : 1;
+  if (version !== CURRENT_SCHEMA_VERSION) {
+    console.warn(
+      '[shotday] schema version differs from app; preserving data with additive defaults:',
+      version,
+      '→',
+      CURRENT_SCHEMA_VERSION,
+    );
   }
-  // Defensive: ensure required arrays + new profile fields exist on the
-  // loaded blob in case a future build adds a field that an older blob
-  // lacks. The profile spread is structured so EMPTY_DB defaults are
-  // applied first, then the persisted profile overrides them — so old
-  // blobs without `trialStartedAt` or `proUntil` get safe nulls instead
-  // of `undefined`, while existing user data is preserved.
+  return additiveNormalize({ ...db, schemaVersion: CURRENT_SCHEMA_VERSION });
+}
+
+/**
+ * Defensive merge so older blobs missing new fields never crash the UI,
+ * and trial/Pro fields on profile are never dropped.
+ */
+function additiveNormalize(db: ShotdayDb): ShotdayDb {
   const empty = cloneEmpty();
   const profile = { ...empty.profile, ...(db.profile ?? {}) };
   const rawInjections = Array.isArray(db.injections) ? db.injections : [];
@@ -113,6 +127,7 @@ function migrate(db: ShotdayDb): ShotdayDb {
   return {
     ...empty,
     ...db,
+    schemaVersion: CURRENT_SCHEMA_VERSION,
     profile,
     injections: Array.isArray(db.injections) ? db.injections : [],
     sideEffects: Array.isArray(db.sideEffects) ? db.sideEffects : [],

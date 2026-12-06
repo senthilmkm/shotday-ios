@@ -15,6 +15,7 @@ import {
   daysSinceLastShot,
   daysUntilNext,
 } from './dateMath';
+import { avgCaloriesOnLoggedDays } from './foodCalories';
 import { FOOD_SNAP_HOME_TIP, shouldShowFoodSnapHomeTip } from './foodSnapHomeTip';
 import { totalProteinForDay } from './food';
 import type { DayOfWeek, ShotdayDb } from '../types/domain';
@@ -86,6 +87,8 @@ export function firstWeekCalmCopy(dayIndex: number): { headline: string; detail:
 export function buildWeeklyWrapStats(db: ShotdayDb, now: Date): {
   shotsLast7: number;
   proteinDaysLast7: number;
+  /** Mean kcal on days with ≥1 calorie entry; null if none. */
+  avgKcalOnLoggedDays: number | null;
   nextShotLabel: string;
 } {
   const today = dateOnly(now);
@@ -112,7 +115,12 @@ export function buildWeeklyWrapStats(db: ShotdayDb, now: Date): {
   const nextShotLabel =
     until === 0 ? `today (${shotName})` : until === 1 ? `tomorrow (${shotName})` : shotName;
 
-  return { shotsLast7, proteinDaysLast7, nextShotLabel };
+  return {
+    shotsLast7,
+    proteinDaysLast7,
+    avgKcalOnLoggedDays: avgCaloriesOnLoggedDays(db.foods, now, 7),
+    nextShotLabel,
+  };
 }
 
 export function shouldShowShotReminderPrompt(
@@ -194,11 +202,15 @@ export function buildHomeComfortInsight(
   const sinceLast = daysSinceLastShot(db.injections, now);
   if (untilShot === 1 && sinceLast !== null) {
     const stats = buildWeeklyWrapStats(db, now);
+    const kcalClause =
+      stats.avgKcalOnLoggedDays != null
+        ? ` · avg ~${Math.round(stats.avgKcalOnLoggedDays)} kcal on logged days`
+        : '';
     return {
       kind: 'WEEKLY_WRAP',
       badge: 'WEEKLY WRAP',
       headline: 'Quiet look at your week',
-      detail: `${stats.shotsLast7} shot${stats.shotsLast7 === 1 ? '' : 's'} · protein on ${stats.proteinDaysLast7}/7 days · next shot ${stats.nextShotLabel}.`,
+      detail: `${stats.shotsLast7} shot${stats.shotsLast7 === 1 ? '' : 's'} · protein on ${stats.proteinDaysLast7}/7 days${kcalClause} · next shot ${stats.nextShotLabel}.`,
       dismissible: false,
     };
   }

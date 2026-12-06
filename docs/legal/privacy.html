@@ -116,7 +116,8 @@
   <p>
     Journal data is written to local on-device storage on your iPhone.
     It is not uploaded as a Shotday cloud backup. You can export or share data yourself from Settings
-    (for example a spreadsheet export or a doctor report).
+    (PDF summary, CSV spreadsheet, or JSON backup from Settings, plus a doctor visit report).
+    An optional daily calorie goal you type in Settings is stored locally too.
   </p>
 
   <h2>3. Food Snap (optional AI meal estimates) — version 1.1.0+</h2>
@@ -161,9 +162,9 @@
   <p>
     Shotday Pro is an optional subscription processed exclusively through Apple&rsquo;s App Store.
     Core logging (shots, food, symptoms, dose, refill, history, and weight) remains available
-    without a subscription. Pro unlocks Cycle Concierge, smart alerts, weekly milestones,
-    doctor-ready reports, medication-level curves, and unlimited Food Snap estimates
-    (after any free lifetime Snap is used). We
+    without a subscription. Pro unlocks weekly dose tips, smart alerts, Weekly Progress and
+    weight milestones, doctor-ready reports, medication-level curves, and unlimited Food Snap
+    estimates (after any free lifetime Snap is used). We
     use RevenueCat as a thin wrapper around Apple&rsquo;s <code>StoreKit</code> to verify the
     entitlement on your Apple ID. RevenueCat receives an anonymous installation / app-user ID (no name, no email,
     no health journal contents) so that subscriptions can be restored on the same Apple ID across devices. See
@@ -174,11 +175,11 @@
     password.
   </p>
 
-  <h2>7. Device integrity for free Food Snap</h2>
+  <h2>7. Keeping the free Food Snap fair</h2>
   <p>
-    To enforce the one free Food Snap fairly across reinstalls, the App may use Apple&rsquo;s
-    <strong>DeviceCheck</strong> APIs. Apple receives a device token so Shotday can store two small
-    device bits (for example whether the free Snap was used). This does not give us your name or meal photos.
+    To keep the one free Food Snap fair if the app is reinstalled, Shotday may ask Apple to remember
+    a small yes/no flag on this device (for example whether the free Snap was already used).
+    Apple does not get your name or meal photos.
   </p>
 
   <h2>8. Children</h2>

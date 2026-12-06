@@ -254,6 +254,48 @@ export async function purchaseProduct(productId: string): Promise<PurchaseResult
   }
 }
 
+type CustomerInfoLike = {
+  entitlements?: {
+    active?: Record<string, { expirationDate?: string | null }>;
+  };
+};
+
+function proUntilFromCustomerInfo(info: CustomerInfoLike | null | undefined): string | null {
+  const entitlements = info?.entitlements?.active;
+  const proEntitlement =
+    entitlements?.pro ??
+    entitlements?.pro_access ??
+    (entitlements ? Object.values(entitlements)[0] : undefined);
+  const expiry = proEntitlement?.expirationDate;
+  return typeof expiry === 'string' && expiry.length > 0 ? expiry : null;
+}
+
+/**
+ * Quiet sync from RevenueCat customer info (no App Store restore sheet).
+ * Call on launch / foreground so trial/paid Pro doesn't silently expire
+ * when only the local `proUntil` stamp is stale.
+ */
+export async function syncProEntitlement(): Promise<PurchaseResult> {
+  if (!isIapAvailable()) {
+    return { success: false, proUntil: null, error: 'unavailable' };
+  }
+  const p = asPurchases();
+  if (!p?.getCustomerInfo) {
+    return { success: false, proUntil: null, error: 'unavailable' };
+  }
+  try {
+    const info = (await p.getCustomerInfo()) as CustomerInfoLike;
+    const proUntil = proUntilFromCustomerInfo(info);
+    if (proUntil) {
+      return { success: true, proUntil, error: null };
+    }
+    return { success: false, proUntil: null, error: 'no_entitlement' };
+  } catch (e: unknown) {
+    console.warn('[shotday] syncProEntitlement failed', e);
+    return { success: false, proUntil: null, error: (e as { message?: string })?.message ?? 'unknown' };
+  }
+}
+
 /** Re-checks active entitlements with the App Store. Apple-required button on Paywall. */
 export async function restorePurchases(): Promise<PurchaseResult> {
   if (!isIapAvailable()) {
@@ -264,18 +306,10 @@ export async function restorePurchases(): Promise<PurchaseResult> {
     return { success: false, proUntil: null, error: 'unavailable' };
   }
   try {
-    const info = (await p.restorePurchases()) as {
-      entitlements?: {
-        active?: Record<string, { expirationDate?: string }>;
-      };
-    };
-    const entitlements = info?.entitlements?.active;
-    const proEntitlement =
-      entitlements?.pro ??
-      entitlements?.pro_access ??
-      (entitlements ? Object.values(entitlements)[0] : undefined);
-    if (proEntitlement?.expirationDate) {
-      return { success: true, proUntil: proEntitlement.expirationDate, error: null };
+    const info = (await p.restorePurchases()) as CustomerInfoLike;
+    const proUntil = proUntilFromCustomerInfo(info);
+    if (proUntil) {
+      return { success: true, proUntil, error: null };
     }
     return { success: false, proUntil: null, error: 'no_entitlement' };
   } catch (e: unknown) {

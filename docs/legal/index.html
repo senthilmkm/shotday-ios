@@ -436,6 +436,35 @@
     margin: 8px 0 4px;
   }
   .price span { font-size: 18px; color: var(--muted); }
+  .plan-rows { display: grid; gap: 10px; margin: 14px 0 4px; }
+  .plan-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 14px;
+    border-radius: 14px;
+    border: 1px solid rgba(255,252,247,0.18);
+    background: rgba(0,0,0,0.12);
+  }
+  .plan-row.featured {
+    border-color: #9EE4D8;
+    background: rgba(158,228,216,0.12);
+  }
+  .plan-row .plan-name { font-weight: 600; color: var(--cream); }
+  .plan-row .plan-meta { font-size: 13px; color: rgba(251,248,242,0.7); margin-top: 2px; }
+  .plan-row .plan-amount {
+    font-family: Fraunces, serif;
+    font-size: 28px;
+    letter-spacing: -0.03em;
+    color: #9EE4D8;
+    white-space: nowrap;
+  }
+  .plan-row .save {
+    color: #86EFAC;
+    font-weight: 600;
+    font-size: 13px;
+  }
   .checklist { list-style: none; padding: 0; margin: 18px 0 0; }
   .checklist li {
     padding: 10px 0 10px 28px;
@@ -612,18 +641,18 @@
                 <span>Wed · shot day</span>
               </div>
               <div class="shield">
-                <small>Peak satiety shield</small>
-                <b>2.1 mg active</b>
-                <p>Wegovy 2.4 mg · Day 1 after shot</p>
+                <small>STEADY</small>
+                <b>Cycle 70%</b>
+                <p>Steady mid-cycle · keep protein honest</p>
               </div>
               <div class="mini-card">
-                <small>Cycle concierge</small>
-                <b>Log today’s site</b>
-                <p>Left abdomen is fresh. Last week’s zone is greyed out.</p>
+                <small>TODAY</small>
+                <b>Log protein next</b>
+                <p>Hit protein while appetite is quiet. Or snap a meal on Fuel.</p>
                 <div class="chips">
                   <div class="chip">+8 oz</div>
                   <div class="chip">+25 g</div>
-                  <div class="chip">Feel</div>
+                  <div class="chip">Snap</div>
                 </div>
               </div>
               <div class="mini-card">
@@ -664,9 +693,9 @@
 
   <section id="features">
     <div class="wrap">
-      <p class="kicker">The weekly five</p>
+      <p class="kicker">What you get</p>
       <h2>Built for the routine.<br />Nothing else.</h2>
-      <p class="section-lead">Five things actually matter on a weekly shot. Shotday is designed around those — not a diet diary, not a social feed, not another account wall. Optional Food Snap can estimate calories from a meal photo when you want it.</p>
+      <p class="section-lead">Shot, symptoms, Fuel, dose, and refill — designed for a weekly GLP-1 week, not a diet diary or social feed. Protein stays first on Fuel. Food Snap and calorie tracking are optional when you want them.</p>
       <div class="features">
         <article class="feature">
           <div>
@@ -690,19 +719,24 @@
           <p>The day after your shot, rate nausea, fatigue, constipation, and appetite. Tap chips for sulfur burps, heartburn, headache. Done.</p>
         </article>
         <article class="feature">
-          <div class="num">03 — Protein</div>
-          <h3>Protect muscle while appetite disappears.</h3>
-          <p>A daily protein target from your weight. One-tap tiles for yogurt, eggs, chicken, whey, salmon, tofu. Optional Food Snap estimates calories without the guilt.</p>
+          <div class="num">03 — Fuel</div>
+          <h3>Protein first. Calories when you want them.</h3>
+          <p>A daily protein target from your weight, plus one-tap tiles for chicken, Greek yogurt, eggs, protein shake, cottage cheese, tuna, edamame, and steak. When meals have calories, Fuel shows today’s total and a last-7-days bar view. Empty days stay blank — not zero. An optional calorie goal in Settings is a soft guide only.</p>
         </article>
         <article class="feature">
-          <div class="num">04 — Dose</div>
+          <div class="num">04 — Food Snap</div>
+          <h3>Snap a meal. Edit. Save.</h3>
+          <p>Optional AI estimate of calories, protein, carbs, fat, and fiber from a meal photo (Google Gemini). You review and edit before anything is saved. Logging protein by hand stays free. Free users get one Food Snap; a trial or Pro unlocks unlimited estimates. Photos aren’t kept after analysis.</p>
+        </article>
+        <article class="feature">
+          <div class="num">05 — Dose</div>
           <h3>The ladder, already in the app.</h3>
           <p>Standard semaglutide and tirzepatide rungs. See when you’re eligible to bump, step down, or log a compounded dose.</p>
         </article>
         <article class="feature">
-          <div class="num">05 — Refill</div>
-          <h3>Seven days before you’d run out.</h3>
-          <p>Tell Shotday how many doses the pen holds. It counts down each shot and warns you early enough to actually call the pharmacy.</p>
+          <div class="num">06 — Refill</div>
+          <h3>Know when the pen is running low.</h3>
+          <p>Tell Shotday how many doses the pen holds. It counts down each shot and nudges you when remaining doses hit the urgent threshold — early enough to call the pharmacy.</p>
         </article>
       </div>
     </div>
@@ -728,7 +762,7 @@
         </div>
         <div class="privacy-card">
           <h3>Food Snap optional</h3>
-          <p>Estimate calories from a meal photo. Edit before you save. Photos aren’t kept in v1.</p>
+          <p>Estimate calories, protein, carbs, fat, and fiber from a meal photo. Edit before you save. Fuel shows totals and a weekly calorie view — protein still comes first. Photos aren’t kept after analysis. Turn AI meal analysis off anytime in Settings.</p>
         </div>
       </div>
     </div>
@@ -746,23 +780,40 @@
           <ul class="checklist">
             <li>Injection logging and site rotation</li>
             <li>Symptom check-ins</li>
-            <li>Protein and water</li>
-            <li>One free Food Snap estimate</li>
+            <li>Protein, water, and optional calorie totals</li>
+            <li>One free Food Snap calorie estimate</li>
             <li>Dose ladder and refill countdown</li>
-            <li>History, calendar, and weight</li>
+            <li>History, calendar, charts, and weight</li>
           </ul>
         </div>
         <div class="pro-card pro-card-dark" style="background:var(--pine);color:var(--cream);border-color:transparent">
           <div class="num" style="color:#9EE4D8">Shotday Pro</div>
-          <div class="price">$9.99 <span>/ month</span></div>
-          <p style="margin:0;color:rgba(251,248,242,0.7)">or $34.99 / year · Save 71% vs monthly · 7-day trial · nothing due today · cancel in Apple ID settings</p>
+          <h3 class="serif" style="font-size:28px;margin:0 0 4px;color:var(--cream)">Choose a plan</h3>
+          <p style="margin:0 0 4px;color:rgba(251,248,242,0.7)">Same prices as in the app. 7-day free trial · nothing due today · cancel in Apple ID settings.</p>
+          <div class="plan-rows">
+            <div class="plan-row">
+              <div>
+                <div class="plan-name">Monthly</div>
+                <div class="plan-meta">Billed monthly · 7 days free</div>
+              </div>
+              <div class="plan-amount">$9.99</div>
+            </div>
+            <div class="plan-row featured">
+              <div>
+                <div class="plan-name">Yearly <span class="save">· Save 71%</span></div>
+                <div class="plan-meta">Billed yearly · 7 days free</div>
+              </div>
+              <div class="plan-amount">$34.99</div>
+            </div>
+          </div>
           <ul class="checklist">
-            <li>Unlimited Food Snap estimates</li>
-            <li>Cycle Concierge — what to log next</li>
+            <li>Unlimited Food Snap calorie estimates</li>
+            <li>Daily tips for where you are in your shot week</li>
+            <li>Weekly Progress score and weight milestones</li>
+            <li>Doctor-ready PDF (includes calories when logged)</li>
             <li>Smart alerts</li>
             <li>Estimated medication levels</li>
-            <li>Weekly milestones</li>
-            <li>Doctor-ready report</li>
+            <li>Medication curves and titration simulator</li>
           </ul>
         </div>
       </div>
@@ -776,7 +827,7 @@
       <div class="faq">
         <details open>
           <summary>Is Shotday free?</summary>
-          <p>Yes. Shot, food, symptom, dose, refill, history, and weight tracking stay free — including one free Food Snap meal estimate. Shotday Pro is optional: 7-day free trial (nothing due today), then $9.99/month or $34.99/year (Save 71% vs paying monthly) for weekly insights, reports, milestones, alerts, and unlimited Food Snap.</p>
+          <p>Yes. Shot, food, symptom, dose, refill, history, and weight tracking stay free — including one free Food Snap meal estimate and calorie totals when you log them. Shotday Pro is optional: 7-day free trial (nothing due today), then <strong>$9.99/month</strong> or <strong>$34.99/year</strong> (Save 71% vs paying monthly) for weekly insights, medication curves, doctor PDF, milestones, alerts, and unlimited Food Snap.</p>
         </details>
         <details>
           <summary>Where is my data stored?</summary>
@@ -784,11 +835,31 @@
         </details>
         <details>
           <summary>What is Food Snap?</summary>
-          <p>Food Snap estimates calories and protein from a meal photo using AI (Google Gemini). You edit anything before saving. Protein logging by hand stays primary and free. Free users get one Food Snap; a 7-day trial or Pro unlocks unlimited estimates. Estimates only — not medical or dietary advice.</p>
+          <p>Food Snap estimates calories, protein, carbs, fat, and fiber from a meal photo using AI (Google Gemini). You edit anything before saving. Protein logging by hand stays primary and free. Free users get one Food Snap; a 7-day trial or Pro unlocks unlimited estimates. Turn AI meal analysis off in Settings anytime. Estimates only — not medical or dietary advice.</p>
+        </details>
+        <details>
+          <summary>Does Shotday track calories?</summary>
+          <p>Yes, optionally — on the free tier too. Protein stays first on the Fuel tab. When a meal has calories (usually from Food Snap), Fuel shows today’s total and a last-7-days bar view. Empty days stay blank — not zero. History → Charts shows a longer calorie view. Averages only count days where you actually logged calories.</p>
+        </details>
+        <details>
+          <summary>Can I set a calorie goal?</summary>
+          <p>Optional, in Settings → Calories. You type the number yourself. Shotday never invents a daily calorie target for you, and a goal never blocks logging. It only shows soft progress on Fuel.</p>
+        </details>
+        <details>
+          <summary>How do I restore Pro or export my data?</summary>
+          <p>Settings → Restore purchases brings Pro back after a reinstall or new phone (same Apple ID). Settings → Export data shares a PDF summary, CSV spreadsheet, or JSON backup. Settings → AI meal analysis toggles Food Snap’s Gemini path on or off.</p>
+        </details>
+        <details>
+          <summary>What is Weekly Progress?</summary>
+          <p>A Pro screen that scores this shot cycle (shot, weight, symptoms, protein), shows weight milestones, and an 8-week rhythm of check-ins. Open it from Home when Pro is active.</p>
+        </details>
+        <details>
+          <summary>What’s in the doctor report?</summary>
+          <p>With Pro, you can share a PDF that summarizes shots, symptoms, weight, protein, refills, and — when you’ve logged them — calories on days with calorie entries. Add your own notes before sharing.</p>
         </details>
         <details>
           <summary>Will updating the app erase my log or cancel Pro?</summary>
-          <p>No. Updating Shotday keeps your on-device journal and an active Apple trial or paid Pro plan. We don’t wipe your log when you install a new version. (Deleting the app still removes local data unless you exported it.)</p>
+          <p>No. Updating Shotday keeps your on-device journal and an active Apple trial or paid Pro plan. We don’t wipe your log when you install a new version. (Deleting the app still removes local data unless you exported it. After reinstall, use Restore purchases for Pro; journal data needs an iPhone backup or your export.)</p>
         </details>
         <details>
           <summary>How do I cancel a subscription?</summary>
@@ -804,7 +875,7 @@
         </details>
         <details>
           <summary>Does Shotday give medical advice?</summary>
-          <p>No. It is a tracking tool, not a medical device. Always consult your prescribing physician before starting, stopping, or changing any medication. In an emergency, call your local emergency number.</p>
+          <p>No. It is a tracking tool, not a medical device. Shot-week tips, medication-level curves, protein targets, Food Snap estimates, and refill countdowns are informational only — not diagnosis or treatment. Always consult your prescribing physician before starting, stopping, or changing any medication. In an emergency, call your local emergency number.</p>
         </details>
         <details>
           <summary>How do I get a refund?</summary>

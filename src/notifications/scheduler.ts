@@ -31,31 +31,35 @@ export function installNotificationHandler(): void {
       shouldSetBadge: false,
     }),
   });
-  // Tap-to-route. The identifier is `${CATEGORY}_${weekday}` for the
-  // recurring notifications and just `REFILL_NUDGE` for the one-shot.
-  // Either way we pluck the category off the front and let the nav
-  // helper figure out where to land. Safe to register multiple times
-  // (the `handlerInstalled` guard prevents duplicates) but we still
-  // remove any prior subscription out of paranoia.
+  // Tap-to-route. Identifiers are `${CATEGORY}_${weekday}` for weekly
+  // reminders, or the bare category for one-shots (`REFILL_NUDGE`).
+  // Do NOT blindly drop the last `_` segment — that turns REFILL_NUDGE
+  // into REFILL and lands on Home.
   responseSubscription?.remove();
   responseSubscription = Notifications.addNotificationResponseReceivedListener((response) => {
     const id = response.notification.request.identifier ?? '';
-    const category = id.split('_').slice(0, -1).join('_') || id;
-    navigateFromNotification(category);
+    navigateFromNotification(categoryFromNotificationId(id));
   });
 
-  // Also handle a notification that LAUNCHED the app from a cold
-  // start. iOS calls this `getLastNotificationResponse` and it fires
-  // once with the response that triggered launch — we route the same
-  // way as a foreground tap.
+  // Cold-start tap: same routing (navigationRef retries until ready).
   Notifications.getLastNotificationResponseAsync()
     .then((response) => {
       if (!response) return;
       const id = response.notification.request.identifier ?? '';
-      const category = id.split('_').slice(0, -1).join('_') || id;
-      navigateFromNotification(category);
+      navigateFromNotification(categoryFromNotificationId(id));
     })
     .catch(() => {});
+}
+
+/** Map a scheduled notification identifier → nav category. */
+export function categoryFromNotificationId(id: string): string {
+  if (!id) return '';
+  if (id === 'REFILL_NUDGE' || id.startsWith('REFILL_NUDGE')) return 'REFILL_NUDGE';
+  if (id.startsWith('SHOT_REMINDER')) return 'SHOT_REMINDER';
+  if (id.startsWith('SIDE_EFFECT_PROMPT')) return 'SIDE_EFFECT_PROMPT';
+  const parts = id.split('_');
+  if (parts.length >= 2) return parts.slice(0, -1).join('_');
+  return id;
 }
 
 /** True when notifications are allowed by the OS. */

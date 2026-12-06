@@ -47,12 +47,43 @@ describe('loadDb', () => {
     expect(db).toEqual(EMPTY_DB);
   });
 
-  it('returns EMPTY_DB on unknown schema version', async () => {
+  it('preserves journal + Pro cache when schema version differs (never wipe on update)', async () => {
+    const future = {
+      schemaVersion: 99,
+      profile: {
+        ...EMPTY_DB.profile,
+        onboardingComplete: true,
+        proUntil: '2099-01-01T00:00:00.000Z',
+        weight: 180,
+        weightUnit: 'LB' as const,
+      },
+      injections: [
+        {
+          id: 'inj1',
+          takenAt: '2026-06-01T09:00:00.000Z',
+          zone: 'BELLY_UL' as const,
+          doseMg: 0.5,
+        },
+      ],
+      foods: [
+        {
+          id: 'f1',
+          loggedAt: '2026-06-02T12:00:00.000Z',
+          name: 'Eggs',
+          proteinGrams: 12,
+          preset: true,
+        },
+      ],
+    };
     const store = createMemoryStore({
-      [STORAGE_KEY]: JSON.stringify({ schemaVersion: 99 }),
+      [STORAGE_KEY]: JSON.stringify(future),
     });
     const db = await loadDb(store);
-    expect(db).toEqual(EMPTY_DB);
+    expect(db.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
+    expect(db.profile.proUntil).toBe('2099-01-01T00:00:00.000Z');
+    expect(db.injections).toHaveLength(1);
+    expect(db.foods).toHaveLength(1);
+    expect(db.profile.onboardingComplete).toBe(true);
   });
 
   it('back-fills missing arrays so the app never sees undefined collections', async () => {

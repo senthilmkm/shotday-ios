@@ -33,6 +33,46 @@ describe('reviewFieldsFromSnap', () => {
       }).name,
     ).toBe('Meal');
   });
+
+  it('leaves calories blank when the estimate is missing (never fake zero)', () => {
+    expect(
+      reviewFieldsFromSnap({
+        dish_name: 'Mystery',
+        total_calories: Number.NaN,
+        total_protein_g: 20,
+        total_carbs_g: Number.NaN,
+        total_fat_g: Number.NaN,
+        total_fiber_g: Number.NaN,
+      }),
+    ).toEqual({
+      name: 'Mystery',
+      calories: '',
+      protein: '20',
+      carbs: '',
+      fat: '',
+      fiber: '',
+    });
+  });
+
+  it('leaves calories blank when the proxy sends null (Number(null) must not become 0)', () => {
+    expect(
+      reviewFieldsFromSnap({
+        dish_name: 'Mystery',
+        total_calories: null as unknown as number,
+        total_protein_g: 20,
+        total_carbs_g: null as unknown as number,
+        total_fat_g: null as unknown as number,
+        total_fiber_g: null as unknown as number,
+      }),
+    ).toEqual({
+      name: 'Mystery',
+      calories: '',
+      protein: '20',
+      carbs: '',
+      fat: '',
+      fiber: '',
+    });
+  });
 });
 
 describe('foodEntryFromSnapReview', () => {
@@ -70,6 +110,8 @@ describe('foodEntryFromSnapReview', () => {
       fat: '8',
       fiber: '6',
     });
-    expect(entry).toEqual({ error: 'Enter a protein amount (grams) before saving.' });
+    expect(entry).toEqual({
+      error: 'Protein grams are required so Fuel can track your day.',
+    });
   });
 });

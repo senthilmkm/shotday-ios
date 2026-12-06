@@ -20,8 +20,10 @@ import { TroughDayRing } from '../../components/TroughDayRing';
 import { TroughDayShareCard } from '../../components/TroughDayShareCard';
 import { QuickLogMicroBar } from '../../components/QuickLogMicroBar';
 import { buildCsv, buildJson } from '../../domain/export';
+import { buildDataExportHtml } from '../../domain/exportPdf';
+import { shareHtmlAsPdf } from '../../utils/sharePdf';
 import { shouldShowFirstShotTrialPrompt } from '../../domain/firstShotTrialPrompt';
-import { caloriesForDay } from '../../domain/foodCalories';
+import { caloriesForDay, dayHasLoggedCalories } from '../../domain/foodCalories';
 import { totalProteinForDay } from '../../domain/food';
 import {
   buildHomeComfortInsight,
@@ -240,9 +242,29 @@ export function HomeScreen(): React.ReactElement {
   const openExportDialog = (): void => {
     Alert.alert(
       'Export your data',
-      'Pick a format. Both contain your full Shotday log.',
+      'PDF is a readable summary. CSV is for spreadsheets. JSON is a full backup.',
       [
         { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'PDF (readable)',
+          onPress: () => {
+            deferPresentation(() => {
+              void (async () => {
+                try {
+                  await shareHtmlAsPdf(
+                    buildDataExportHtml(db),
+                    `Shotday-Data-Export-${new Date().toISOString().slice(0, 10)}`,
+                  );
+                } catch {
+                  Alert.alert(
+                    'PDF export failed',
+                    'Try again in a moment. PDF export needs an App Store / TestFlight build of Shotday.',
+                  );
+                }
+              })();
+            });
+          },
+        },
         {
           text: 'CSV (spreadsheet)',
           onPress: () => {
@@ -315,6 +337,7 @@ export function HomeScreen(): React.ReactElement {
     [db.foods, today],
   );
   const proteinPct = proteinProgress(proteinTodayG, proteinTarget);
+  const todayHasKcal = useMemo(() => dayHasLoggedCalories(db.foods, today), [db.foods, today]);
   const caloriesToday = useMemo(
     () => caloriesForDay(db.foods, today),
     [db.foods, today],
@@ -619,7 +642,10 @@ export function HomeScreen(): React.ReactElement {
           </Text>
         </View>
       ) : null}
-      <ScrollView contentContainerStyle={{ padding: theme.spacing.lg, paddingBottom: tabBarHeight + theme.spacing.lg }}>
+      <ScrollView
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={{ padding: theme.spacing.lg, paddingBottom: tabBarHeight + theme.spacing.lg }}
+      >
         <View style={styles.headerRow}>
           <Text style={[theme.typography.title, { color: theme.colors.text }]}>
             {greeting(today)}
@@ -754,47 +780,51 @@ export function HomeScreen(): React.ReactElement {
 
         {/* ─── One clear next step (everyone) ────────────────── */}
         {nextStep.action !== 'NONE' ? (
-          <Card
-            accent
-            style={{ marginBottom: theme.spacing.md }}
-            onPress={() => {
-              if (nextStep.action === 'SHOT') openShotLog();
-              else if (nextStep.action === 'SYMPTOMS') openSymptomsLog();
-              else openFoodLog(nextStep.foodTab ?? 'PROTEIN');
-            }}
-            accessibilityLabel={`${nextStep.badge}. ${nextStep.headline}. ${nextStep.detail}`}
-            accessibilityHint={nextStep.cta}
-          >
-            <Text style={[theme.typography.captionMedium, { color: theme.colors.primary }]}>
-              {nextStep.badge}
-            </Text>
-            <Text style={[theme.typography.heading, { color: theme.colors.text, marginTop: 4 }]}>
-              {nextStep.headline}
-            </Text>
-            <Text style={[theme.typography.caption, { color: theme.colors.textMuted, marginTop: 6, lineHeight: 18 }]}>
-              {nextStep.detail}
-            </Text>
-            <Text style={[theme.typography.bodyMedium, { color: theme.colors.primary, marginTop: 12 }]}>
-              {nextStep.cta}
-            </Text>
+          <View style={{ marginBottom: theme.spacing.md }}>
+            <Card
+              accent
+              onPress={() => {
+                if (nextStep.action === 'SHOT') openShotLog();
+                else if (nextStep.action === 'SYMPTOMS') openSymptomsLog();
+                else if (nextStep.action === 'WEIGHT') openWeightSheet();
+                else openFoodLog(nextStep.foodTab ?? 'PROTEIN');
+              }}
+              accessibilityLabel={`${nextStep.badge}. ${nextStep.headline}. ${nextStep.detail}`}
+              accessibilityHint={nextStep.cta}
+            >
+              <Text style={[theme.typography.captionMedium, { color: theme.colors.primary }]}>
+                {nextStep.badge}
+              </Text>
+              <Text style={[theme.typography.heading, { color: theme.colors.text, marginTop: 4 }]}>
+                {nextStep.headline}
+              </Text>
+              <Text style={[theme.typography.caption, { color: theme.colors.textMuted, marginTop: 6, lineHeight: 18 }]}>
+                {nextStep.detail}
+              </Text>
+              <Text style={[theme.typography.bodyMedium, { color: theme.colors.primary, marginTop: 12 }]}>
+                {nextStep.cta}
+              </Text>
+            </Card>
             {nextStep.action === 'FOOD' ? (
               <Pressable
-                onPress={(e) => {
-                  // Nested pressable — open Fuel Snap discovery without starting camera from Home.
-                  e?.stopPropagation?.();
-                  openFoodLog(nextStep.foodTab ?? 'PROTEIN', { openSnap: true });
-                }}
-                hitSlop={8}
+                onPress={() => openFoodLog(nextStep.foodTab ?? 'PROTEIN', { openSnap: true })}
+                hitSlop={10}
                 accessibilityRole="button"
                 accessibilityLabel="Or snap a meal on Fuel"
-                style={({ pressed }) => [{ marginTop: 10, opacity: pressed ? 0.6 : 1 }]}
+                style={({ pressed }) => [
+                  {
+                    marginTop: 10,
+                    paddingVertical: 8,
+                    opacity: pressed ? 0.6 : 1,
+                  },
+                ]}
               >
                 <Text style={[theme.typography.captionMedium, { color: theme.colors.primary }]}>
                   Or snap a meal on Fuel ›
                 </Text>
               </Pressable>
             ) : null}
-          </Card>
+          </View>
         ) : db.injections.length > 0 ? (
           <Card style={{ marginBottom: theme.spacing.md }}>
             <Text style={[theme.typography.captionMedium, { color: theme.colors.success }]}>
@@ -979,11 +1009,11 @@ export function HomeScreen(): React.ReactElement {
               { color: theme.colors.textMuted, marginBottom: 12, lineHeight: 18 },
             ]}
           >
-            {caloriesToday > 0
-              ? `Today · ${Math.round(caloriesToday).toLocaleString()} kcal · ${Math.round(proteinTodayG)}g protein`
+            {todayHasKcal
+              ? `Today · ${Math.round(caloriesToday).toLocaleString()} calories · ${Math.round(proteinTodayG)}g protein`
               : db.profile.hasSeenFoodSnapHomeTip
                 ? `Today · ${Math.round(proteinTodayG)}g protein`
-                : `Today · ${Math.round(proteinTodayG)}g protein — Snap meals on Fuel for calorie estimates`}
+                : `Today · ${Math.round(proteinTodayG)}g protein — Snap a meal on Fuel for calorie estimates`}
           </Text>
 
           <Pressable
@@ -1064,6 +1094,10 @@ export function HomeScreen(): React.ReactElement {
               onOpenSymptoms={openSymptomsLog}
               isMetric={isMetric}
               showSymptoms={false}
+              onToast={(msg) => {
+                setComfortToast(msg);
+                setTimeout(() => setComfortToast(null), 2200);
+              }}
             />
           </View>
         </Card>

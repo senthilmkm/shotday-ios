@@ -4,12 +4,14 @@ import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
 import { useBottomSafePad } from '../../hooks/useBottomSafePad';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import * as Application from 'expo-application';
 import Constants from 'expo-constants';
 import * as Haptics from 'expo-haptics';
 import * as Notifications from 'expo-notifications';
 import React, { useMemo, useState } from 'react';
 import {
   Alert,
+  Keyboard,
   KeyboardAvoidingView,
   Linking,
   Modal,
@@ -27,6 +29,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button } from '../../components/Button';
 import { Chip } from '../../components/Chip';
 import { DateTimePickerSheet } from '../../components/DateTimePickerSheet';
+import { padKeyboardProps, textKeyboardProps } from '../../components/KeyboardDoneBar';
 import { NOT_MEDICAL_ADVICE_SHORT } from '../../copy/disclaimers';
 import {
   PRIVACY_URL,
@@ -37,10 +40,15 @@ import { isOffLadder } from '../../domain/dose';
 import { refillStatus } from '../../domain/refill';
 import { computeEntitlement } from '../../domain/entitlement';
 import { buildCsv, buildJson } from '../../domain/export';
+import { buildDataExportHtml } from '../../domain/exportPdf';
+import { parseDailyCalorieGoal } from '../../domain/foodCalories';
+import { shareHtmlAsPdf } from '../../utils/sharePdf';
 import { proteinTargetGrams } from '../../domain/protein';
 import { isInQuietHours } from '../../notifications/schedule';
 import { restorePurchases } from '../../iap/iap';
+import { cancelAllShotdayNotifications } from '../../notifications/scheduler';
 import { deferPresentation } from '../../utils/deferPresentation';
+import { parseLocaleNumber } from '../../utils/parseLocaleNumber';
 import { useProAccess } from '../../hooks/useProAccess';
 import { useShotdayDb } from '../../hooks/useShotdayDb';
 import { useTheme } from '../../theme/ThemeProvider';
@@ -89,14 +97,47 @@ type HourField =
   | 'quietHoursStart'
   | 'quietHoursEnd';
 
+function resolveAppVersion(): string {
+  return (
+    Application.nativeApplicationVersion ??
+    Constants.nativeApplicationVersion ??
+    Constants.expoConfig?.version ??
+    '1.1.0'
+  );
+}
+
+/** iOS CFBundleVersion / Android versionCode — EAS remote build # is not in app.json. */
+function resolveAppBuild(): string {
+  const fromNative =
+    Application.nativeBuildVersion ??
+    Constants.nativeBuildVersion ??
+    null;
+  if (fromNative && String(fromNative).trim().length > 0) {
+    return String(fromNative);
+  }
+  const iosBuild = (
+    Constants.expoConfig as { ios?: { buildNumber?: string } } | null
+  )?.ios?.buildNumber;
+  if (iosBuild && String(iosBuild).trim().length > 0) {
+    return String(iosBuild);
+  }
+  const androidCode = (
+    Constants.expoConfig as { android?: { versionCode?: number } } | null
+  )?.android?.versionCode;
+  if (androidCode != null) return String(androidCode);
+  return '—';
+}
+
 export function SettingsScreen(): React.ReactElement {
   const theme = useTheme();
   const navigation = useNavigation<Nav>();
   const tabBarHeight = useBottomTabBarHeight();
   const sheetBottomPad = useBottomSafePad(20);
   const { db, updateDb, resetDb } = useShotdayDb();
-  const { requireProAccess } = useProAccess();
+  const { openPaywall } = useProAccess();
   const profile = db.profile;
+  const appVersionLabel = resolveAppVersion();
+  const appBuildLabel = resolveAppBuild();
 
   const ent = computeEntitlement(profile, new Date());
   const isDev = Boolean((globalThis as { __DEV__?: boolean }).__DEV__ ?? false);
@@ -118,6 +159,12 @@ export function SettingsScreen(): React.ReactElement {
   const [weightSheetOpen, setWeightSheetOpen] = useState(false);
   const [draftWeight, setDraftWeight] = useState<string>(String(profile.weight ?? ''));
   const [draftUnit, setDraftUnit] = useState<WeightUnit>(profile.weightUnit);
+  const [calorieGoalSheetOpen, setCalorieGoalSheetOpen] = useState(false);
+  const [draftCalorieGoal, setDraftCalorieGoal] = useState(
+    profile.dailyCalorieGoalKcal != null && profile.dailyCalorieGoalKcal > 0
+      ? String(profile.dailyCalorieGoalKcal)
+      : '',
+  );
 
   // Quiet-hours overlap warnings — if the user accidentally schedules
   // their shot reminder at 11 PM with quiet hours 10 PM → 7 AM, iOS
@@ -147,9 +194,12 @@ export function SettingsScreen(): React.ReactElement {
   };
 
   const onSaveWeight = (): void => {
-    const w = parseFloat(draftWeight);
+    const w = parseLocaleNumber(draftWeight);
     if (!Number.isFinite(w) || w <= 0) {
-      Alert.alert('Invalid', 'Enter a positive number.');
+      Alert.alert(
+        'Weight needed',
+        'Enter a positive weight so protein/water targets and your doctor report stay accurate.',
+      );
       return;
     }
     const nowIso = new Date().toISOString();
@@ -183,7 +233,10 @@ export function SettingsScreen(): React.ReactElement {
 
   const onSaveDrug = (): void => {
     if (draftDrug === 'OTHER' && draftCustomDrug.trim().length === 0) {
-      Alert.alert('Drug name needed', 'Enter a name when choosing "Something else".');
+      Alert.alert(
+        'Medication name needed',
+        'Enter a name when choosing “Something else” so shot logs and doctor reports stay accurate.',
+      );
       return;
     }
     // If the user's current dose is not a rung on the new drug's
@@ -254,9 +307,29 @@ export function SettingsScreen(): React.ReactElement {
   const onExport = (): void => {
     Alert.alert(
       'Export your data',
-      'Pick a format. Both contain your full Shotday log.',
+      'PDF is a readable summary. CSV is for spreadsheets. JSON is a full backup.',
       [
         { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'PDF (readable)',
+          onPress: () => {
+            deferPresentation(() => {
+              void (async () => {
+                try {
+                  await shareHtmlAsPdf(
+                    buildDataExportHtml(db),
+                    `Shotday-Data-Export-${new Date().toISOString().slice(0, 10)}`,
+                  );
+                } catch {
+                  Alert.alert(
+                    'PDF export failed',
+                    'Try again in a moment. PDF export needs an App Store / TestFlight build of Shotday.',
+                  );
+                }
+              })();
+            });
+          },
+        },
         {
           text: 'CSV (spreadsheet)',
           onPress: () => {
@@ -297,6 +370,7 @@ export function SettingsScreen(): React.ReactElement {
           text: 'Reset',
           style: 'destructive',
           onPress: async () => {
+            await cancelAllShotdayNotifications().catch(() => {});
             await resetDb();
             Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
           },
@@ -309,7 +383,7 @@ export function SettingsScreen(): React.ReactElement {
     <SafeAreaView style={[styles.flex, { backgroundColor: theme.colors.bg }]} edges={['top']}>
       <ScrollView
         keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="on-drag"
+        keyboardDismissMode="interactive"
         contentContainerStyle={{ padding: theme.spacing.lg, paddingBottom: tabBarHeight + theme.spacing.lg }}
       >
         <Text style={[theme.typography.title, { color: theme.colors.text }]}>Settings</Text>
@@ -532,6 +606,50 @@ export function SettingsScreen(): React.ReactElement {
           </Text>
         </Section>
 
+        {/* ─── Calories (optional guide) ─────────────────── */}
+        <Section title="CALORIES" theme={theme}>
+          <Pressable
+            onPress={() => {
+              setDraftCalorieGoal(
+                profile.dailyCalorieGoalKcal != null && profile.dailyCalorieGoalKcal > 0
+                  ? String(profile.dailyCalorieGoalKcal)
+                  : '',
+              );
+              setCalorieGoalSheetOpen(true);
+            }}
+            accessibilityRole="button"
+            accessibilityLabel="Daily calorie goal"
+            accessibilityHint="Optional soft guide shown on Fuel. Never blocks logging."
+            style={({ pressed }) => [
+              styles.row,
+              {
+                backgroundColor: theme.colors.surface,
+                borderRadius: theme.radii.md,
+                opacity: pressed ? 0.85 : 1,
+              },
+            ]}
+          >
+            <View style={{ flex: 1 }}>
+              <Text style={[theme.typography.bodyMedium, { color: theme.colors.text }]}>
+                Daily calorie goal
+              </Text>
+              <Text
+                style={[
+                  theme.typography.caption,
+                  { color: theme.colors.textMuted, marginTop: 2, lineHeight: 18 },
+                ]}
+              >
+                Optional guide on Fuel. You type the number — Shotday never invents a daily calorie target for you.
+              </Text>
+            </View>
+            <Text style={[theme.typography.bodyMedium, { color: theme.colors.primary }]}>
+              {profile.dailyCalorieGoalKcal != null && profile.dailyCalorieGoalKcal > 0
+                ? `${Math.round(profile.dailyCalorieGoalKcal).toLocaleString()} ›`
+                : 'Off ›'}
+            </Text>
+          </Pressable>
+        </Section>
+
         {/* ─── Shot day ───────────────────────────────────── */}
         <Section title="SHOT DAY" theme={theme}>
           <View style={styles.dayRow}>
@@ -587,7 +705,7 @@ export function SettingsScreen(): React.ReactElement {
                 },
               ]}
             >
-              ⚠ One or more reminder times fall inside your quiet hours and may be delayed by iOS.
+              ⚠ One or more reminder times fall inside your quiet hours — Shotday skips those alerts instead of delaying them. Move the time outside quiet hours.
             </Text>
           )}
         </Section>
@@ -745,11 +863,26 @@ export function SettingsScreen(): React.ReactElement {
         <Section title="YOUR DATA" theme={theme}>
           <Pressable
             onPress={() => {
-              if (requireProAccess()) navigation.navigate('DoctorReport');
+              if (ent === 'PRO') {
+                navigation.navigate('DoctorReport');
+                return;
+              }
+              Alert.alert(
+                'Doctor visit report',
+                'A clinician-ready GLP-1 progress summary is included with Shotday Pro. Logging shots, food, and symptoms stays free.',
+                [
+                  { text: 'Not now', style: 'cancel' },
+                  { text: 'See Pro plans', onPress: openPaywall },
+                ],
+              );
             }}
             accessibilityRole="button"
             accessibilityLabel="Doctor visit report"
-            accessibilityHint="Opens the doctor report screen to customize and share your progress summary"
+            accessibilityHint={
+              ent === 'PRO'
+                ? 'Opens the doctor report screen to customize and share your progress summary'
+                : 'Requires Shotday Pro. Tap to see plans.'
+            }
             style={({ pressed }) => [
               styles.row,
               {
@@ -764,7 +897,9 @@ export function SettingsScreen(): React.ReactElement {
                 Doctor visit report
               </Text>
               <Text style={[theme.typography.caption, { color: theme.colors.textMuted, marginTop: 2 }]}>
-                Create and share a GLP-1 progress summary. Pro.
+                {ent === 'PRO'
+                  ? 'Create and share a GLP-1 progress summary'
+                  : 'Requires Pro — tap to see plans'}
               </Text>
             </View>
             <Text style={[theme.typography.bodyMedium, { color: theme.colors.primary }]}>›</Text>
@@ -790,7 +925,7 @@ export function SettingsScreen(): React.ReactElement {
                 Export data
               </Text>
               <Text style={[theme.typography.caption, { color: theme.colors.textMuted, marginTop: 2 }]}>
-                Share a CSV or JSON copy with yourself or your clinician
+                PDF summary, CSV spreadsheet, or JSON backup
               </Text>
             </View>
             <Text style={[theme.typography.bodyMedium, { color: theme.colors.primary }]}>›</Text>
@@ -871,33 +1006,13 @@ export function SettingsScreen(): React.ReactElement {
 
         {/* ─── About ──────────────────────────────────────── */}
         <Section title="ABOUT" theme={theme}>
-          <View
-            style={[
-              styles.row,
-              {
-                backgroundColor: theme.colors.surface,
-                borderRadius: theme.radii.md,
-              },
-            ]}
-          >
-            <View style={{ flex: 1 }}>
-              <Text style={[theme.typography.bodyMedium, { color: theme.colors.text }]}>
-                Shotday
-              </Text>
-              <Text style={[theme.typography.caption, { color: theme.colors.textMuted, marginTop: 2 }]}>
-                Version{' '}
-                {Constants.nativeApplicationVersion ??
-                  Constants.expoConfig?.version ??
-                  '1.1.0'}
-                {' · '}
-                Build{' '}
-                {Constants.nativeBuildVersion ??
-                  String(
-                    (Constants.expoConfig as { ios?: { buildNumber?: string } } | null)?.ios
-                      ?.buildNumber ?? '—',
-                  )}
-              </Text>
-            </View>
+          <View style={styles.aboutBlock} accessibilityRole="text">
+            <Text style={[theme.typography.bodyMedium, { color: theme.colors.text }]}>
+              Shotday
+            </Text>
+            <Text style={[theme.typography.caption, { color: theme.colors.textMuted, marginTop: 4 }]}>
+              Version {appVersionLabel} · Build {appBuildLabel}
+            </Text>
           </View>
           <Text
             style={[theme.typography.caption, { color: theme.colors.textMuted, marginTop: 8, lineHeight: 18 }]}
@@ -1009,6 +1124,7 @@ export function SettingsScreen(): React.ReactElement {
                 accessibilityLabel="Custom drug name"
                 autoCapitalize="words"
                 autoCorrect={false}
+                {...textKeyboardProps()}
                 style={[
                   styles.modalInput,
                   theme.typography.body,
@@ -1020,13 +1136,25 @@ export function SettingsScreen(): React.ReactElement {
                 ]}
               />
             )}
-            <Button label="Save" fullWidth size="lg" onPress={onSaveDrug} style={{ marginTop: 16 }} />
+            <Button
+              label="Save"
+              fullWidth
+              size="lg"
+              onPress={() => {
+                Keyboard.dismiss();
+                onSaveDrug();
+              }}
+              style={{ marginTop: 16 }}
+            />
             <Button
               label="Cancel"
               variant="ghost"
               fullWidth
               haptic={false}
-              onPress={() => setDrugSheetOpen(false)}
+              onPress={() => {
+                Keyboard.dismiss();
+                setDrugSheetOpen(false);
+              }}
               style={{ marginTop: 8 }}
             />
           </View>
@@ -1058,7 +1186,7 @@ export function SettingsScreen(): React.ReactElement {
           >
             <Text style={[theme.typography.heading, { color: theme.colors.text }]}>Your weight</Text>
             <Text style={[theme.typography.caption, { color: theme.colors.textMuted, marginTop: 4 }]}>
-              Used to compute your daily protein target.
+              Used for protein/water targets and doctor-report trends.
             </Text>
             <View style={[styles.weightRow, { marginTop: 16 }]}>
               <TextInput
@@ -1069,12 +1197,17 @@ export function SettingsScreen(): React.ReactElement {
                 keyboardType="decimal-pad"
                 accessibilityLabel="Body weight"
                 maxLength={5}
+                {...padKeyboardProps()}
                 style={[
                   styles.weightInput,
                   theme.typography.title,
                   {
                     color: theme.colors.text,
-                    borderColor: theme.colors.border,
+                    borderColor:
+                      draftWeight.length > 0 &&
+                      !(Number.isFinite(parseLocaleNumber(draftWeight)) && parseLocaleNumber(draftWeight) > 0)
+                        ? theme.colors.warning
+                        : theme.colors.border,
                     borderRadius: theme.radii.md,
                   },
                 ]}
@@ -1084,14 +1217,151 @@ export function SettingsScreen(): React.ReactElement {
               <View style={{ width: 8 }} />
               <Chip label="kg" selected={draftUnit === 'KG'} onPress={() => setDraftUnit('KG')} large />
             </View>
-            <Button label="Save" fullWidth size="lg" onPress={onSaveWeight} style={{ marginTop: 16 }} />
+            <Text
+              style={[
+                theme.typography.caption,
+                { color: theme.colors.primary, marginTop: 10, lineHeight: 18 },
+              ]}
+            >
+              Required · Enter a positive weight to keep Fuel goals and doctor reports accurate.
+            </Text>
+            <Button
+              label="Save"
+              fullWidth
+              size="lg"
+              onPress={() => {
+                Keyboard.dismiss();
+                onSaveWeight();
+              }}
+              style={{ marginTop: 16 }}
+            />
             <Button
               label="Cancel"
               variant="ghost"
               fullWidth
               haptic={false}
-              onPress={() => setWeightSheetOpen(false)}
+              onPress={() => {
+                Keyboard.dismiss();
+                setWeightSheetOpen(false);
+              }}
               style={{ marginTop: 8 }}
+            />
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
+
+      {/* ─── Daily calorie goal sheet ───────────────────── */}
+      <Modal
+        animationType="slide"
+        transparent
+        visible={calorieGoalSheetOpen}
+        onRequestClose={() => setCalorieGoalSheetOpen(false)}
+      >
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          style={styles.modalRoot}
+        >
+          <Pressable
+            style={styles.modalBackdrop}
+            onPress={() => setCalorieGoalSheetOpen(false)}
+            accessibilityRole="button"
+            accessibilityLabel="Dismiss calorie goal sheet"
+          />
+          <View
+            style={[
+              styles.modalCard,
+              {
+                backgroundColor: theme.colors.surface,
+                borderTopLeftRadius: theme.radii.xl,
+                borderTopRightRadius: theme.radii.xl,
+                paddingBottom: sheetBottomPad,
+              },
+            ]}
+          >
+            <Text style={[theme.typography.heading, { color: theme.colors.text }]}>
+              Daily calorie goal
+            </Text>
+            <Text style={[theme.typography.caption, { color: theme.colors.textMuted, marginTop: 4, lineHeight: 18 }]}>
+              Optional guide on Fuel. Leave blank to turn it off. Not medical advice — use a number from your clinician if you have one.
+            </Text>
+            <TextInput
+              value={draftCalorieGoal}
+              onChangeText={setDraftCalorieGoal}
+              placeholder="1800"
+              placeholderTextColor={theme.colors.textMuted}
+              keyboardType="number-pad"
+              accessibilityLabel="Daily calorie goal in calories"
+              maxLength={5}
+              {...padKeyboardProps()}
+              style={[
+                styles.modalInput,
+                theme.typography.title,
+                {
+                  color: theme.colors.text,
+                  borderColor: theme.colors.border,
+                  borderRadius: theme.radii.md,
+                  marginTop: 16,
+                  textAlign: 'center',
+                },
+              ]}
+            />
+            <Text
+              style={[
+                theme.typography.caption,
+                { color: theme.colors.textMuted, marginTop: 10, lineHeight: 18 },
+              ]}
+            >
+              Shown as “left vs goal” on Fuel. Protein still comes first.
+            </Text>
+            <Button
+              label="Save goal"
+              fullWidth
+              size="lg"
+              onPress={() => {
+                Keyboard.dismiss();
+                const parsed = parseDailyCalorieGoal(draftCalorieGoal);
+                if (draftCalorieGoal.trim().length > 0 && parsed == null) {
+                  Alert.alert(
+                    'Enter a valid goal',
+                    'Use a whole number like 1800, or clear the field and tap Turn off.',
+                  );
+                  return;
+                }
+                updateDb((prev) => ({
+                  ...prev,
+                  profile: { ...prev.profile, dailyCalorieGoalKcal: parsed },
+                }));
+                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+                setCalorieGoalSheetOpen(false);
+              }}
+              style={{ marginTop: 16 }}
+            />
+            <Button
+              label="Turn off"
+              variant="secondary"
+              fullWidth
+              haptic={false}
+              onPress={() => {
+                Keyboard.dismiss();
+                updateDb((prev) => ({
+                  ...prev,
+                  profile: { ...prev.profile, dailyCalorieGoalKcal: null },
+                }));
+                setDraftCalorieGoal('');
+                setCalorieGoalSheetOpen(false);
+              }}
+              style={{ marginTop: 8 }}
+            />
+            <Button
+              label="Cancel"
+              variant="ghost"
+              fullWidth
+              haptic={false}
+              onPress={() => {
+                Keyboard.dismiss();
+                setCalorieGoalSheetOpen(false);
+              }}
+              style={{ marginTop: 4 }}
             />
           </View>
         </KeyboardAvoidingView>
@@ -1217,6 +1487,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 14,
     paddingVertical: 14,
+  },
+  aboutBlock: {
+    paddingVertical: 4,
   },
   dayRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   dayCell: { flexBasis: '30%', flexGrow: 1 },

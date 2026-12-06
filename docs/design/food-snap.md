@@ -1642,9 +1642,9 @@ Phase C: doctor report optional calorie summary — Pro-gated if desired.
 | U8 | Modal mutex vs FirstShotTrial / reminders | A | Done | `foodSnapFlowSession` gates Home sheets |
 | U9 | Settings AI meal analysis toggle | A | Done | Binds `hasConsentedAiMealAnalysis` |
 | U10 | Home §6b secondary link + one-time tip + fuel line | A | Done | Comfort priority + secondary CTA |
-| U11 | User-entered calorie goal in Settings | B | Not started | No auto TDEE |
-| U12 | Weekly wrap avg kcal line | B | Not started | |
-| U13 | Doctor report / export calorie columns | C | Deferred | |
+| U11 | User-entered calorie goal in Settings | B | Done | User-entered only — never auto target |
+| U12 | Weekly wrap avg kcal line | B | Done | Logged-day avg only |
+| U13 | Doctor report / export calorie columns | C | Done | Doctor PDF logged-day avg + optional goal |
 | U14 | Portion scale / stronger review editing | C | Deferred | |
 
 ### 28.6 Trial 7-day + privacy / store (§12.1, §13.1–§13.2)

@@ -43,10 +43,23 @@ export type FoodSnapAnalyzeInput = {
   rcAppUserId: string;
   snapUserId?: string | null;
   appVersion: string;
+  /** Abort in-flight estimate (Cancel on analyzing screen). */
+  signal?: AbortSignal;
+  /** Client timeout ms — default 45s so hung networks never trap. */
+  timeoutMs?: number;
 };
+
+/** Default client timeout for Food Snap analyze. */
+export const FOOD_SNAP_ANALYZE_TIMEOUT_MS = 45_000;
 
 function newRequestId(): string {
   return `req-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+function isAbortError(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false;
+  const name = (err as { name?: string }).name;
+  return name === 'AbortError';
 }
 
 /**
@@ -70,10 +83,29 @@ export async function analyzeFoodSnap(
     };
   }
 
+  const timeoutMs = input.timeoutMs ?? FOOD_SNAP_ANALYZE_TIMEOUT_MS;
+  const controller = new AbortController();
+  const onOuterAbort = (): void => controller.abort();
+  if (input.signal) {
+    if (input.signal.aborted) {
+      return {
+        ok: false,
+        code: 'NETWORK',
+        message: 'Estimate cancelled. You can still log protein by hand.',
+        tier: null,
+        remaining: 0,
+        request_id: requestId,
+      };
+    }
+    input.signal.addEventListener('abort', onOuterAbort);
+  }
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+
   try {
     const res = await fetchImpl(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
+      signal: controller.signal,
       body: JSON.stringify({
         image_base64: input.imageBase64,
         device_check_token: input.deviceCheckToken,
@@ -111,7 +143,20 @@ export async function analyzeFoodSnap(
       remaining: 0,
       request_id: requestId,
     };
-  } catch {
+  } catch (err) {
+    if (isAbortError(err) || controller.signal.aborted) {
+      const cancelledByUser = Boolean(input.signal?.aborted);
+      return {
+        ok: false,
+        code: 'NETWORK',
+        message: cancelledByUser
+          ? 'Estimate cancelled. You can still log protein by hand.'
+          : 'That took too long. Try again or log protein by hand.',
+        tier: null,
+        remaining: 0,
+        request_id: requestId,
+      };
+    }
     return {
       ok: false,
       code: 'NETWORK',
@@ -120,5 +165,10 @@ export async function analyzeFoodSnap(
       remaining: 0,
       request_id: requestId,
     };
+  } finally {
+    clearTimeout(timer);
+    if (input.signal) {
+      input.signal.removeEventListener('abort', onOuterAbort);
+    }
   }
 }

@@ -96,8 +96,10 @@ export function waterTargetMl(weight: number, unit: WeightUnit): number {
   if (!Number.isFinite(weight) || weight <= 0) {
     return MIN_WATER_ML;
   }
-  const targetOz = waterTargetOz(weight, unit);
-  return ozToMl(targetOz);
+  // Clamp in ml so the clinical floor/ceiling stay exact (oz→ml alone
+  // would make the 64 oz minimum read as 1893 ml).
+  const fromOz = ozToMl(waterTargetOz(weight, unit));
+  return Math.min(MAX_WATER_ML, Math.max(MIN_WATER_ML, fromOz));
 }
 
 /**

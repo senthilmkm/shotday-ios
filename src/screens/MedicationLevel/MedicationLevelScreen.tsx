@@ -30,6 +30,7 @@ import {
   simulateTitration,
   summarizeActiveLevel,
 } from '../../domain/medicationLevel';
+import { convertWeight } from '../../domain/weight';
 import { useShotdayDb } from '../../hooks/useShotdayDb';
 import type { AppStackParamList } from '../../navigation/AppNavigator';
 import { useTheme } from '../../theme/ThemeProvider';
@@ -65,15 +66,19 @@ export function MedicationLevelScreen(): React.ReactElement {
     const stepHours = timeframe <= 7 ? 3 : timeframe <= 30 ? 6 : 12;
     const curve = generateMedicationCurve(db.injections, db.profile.drug, start, end, stepHours);
 
+    const unit = db.profile.weightUnit;
     const weights = db.weightEntries
       .filter((w) => {
         const wDate = new Date(w.loggedAt);
         return wDate >= start && wDate <= end;
       })
-      .map((w) => ({ date: new Date(w.loggedAt), weight: w.weight }));
+      .map((w) => ({
+        date: new Date(w.loggedAt),
+        weight: convertWeight(w.weight, w.unit, unit),
+      }));
 
     return { curvePoints: curve, weightPlotPoints: weights };
-  }, [db.injections, db.profile.drug, db.weightEntries, timeframe, today]);
+  }, [db.injections, db.profile.drug, db.profile.weightUnit, db.weightEntries, timeframe, today]);
 
   // Dose Ladder for Titration Simulator
   const ladderRungs = useMemo(() => rungsForDrug(db.profile.drug), [db.profile.drug]);
@@ -288,7 +293,9 @@ export function MedicationLevelScreen(): React.ReactElement {
             {/* Timeframe Filter Buttons */}
             <View style={styles.filterRow}>
               <Text style={[theme.typography.captionMedium, { color: theme.colors.textMuted }]}>
-                {viewMode === 'curve' ? 'ACTIVE BLOOD LEVEL (MG)' : 'MEDICATION VS WEIGHT (LBS)'}
+                {viewMode === 'curve'
+                  ? 'ACTIVE BLOOD LEVEL (MG)'
+                  : `MEDICATION VS WEIGHT (${db.profile.weightUnit === 'KG' ? 'KG' : 'LB'})`}
               </Text>
               <View style={styles.timeframeRow}>
                 {([7, 30, 90] as Timeframe[]).map((tf) => (

@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { AppState, type AppStateStatus } from 'react-native';
 import { loadDb, saveDb, clearDb, type KeyValueStore } from '../storage/storage';
 import type { ShotdayDb } from '../types/domain';
 import { EMPTY_DB } from '../types/domain';
@@ -32,6 +33,7 @@ export function ShotdayDbProvider({ store = asyncStorageWrapper, children }: Pro
   const [hydrated, setHydrated] = useState(false);
   const [db, setDbState] = useState<ShotdayDb>(EMPTY_DB);
   const persistTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingDb = useRef<ShotdayDb | null>(null);
 
   // Hydrate once on mount.
   useEffect(() => {
@@ -48,12 +50,44 @@ export function ShotdayDbProvider({ store = asyncStorageWrapper, children }: Pro
     };
   }, [store]);
 
+  const flushPersist = useCallback(() => {
+    if (persistTimer.current) {
+      clearTimeout(persistTimer.current);
+      persistTimer.current = null;
+    }
+    const next = pendingDb.current;
+    if (!next) return;
+    pendingDb.current = null;
+    saveDb(store, next).catch((e) => console.warn('[shotday] saveDb failed', e));
+  }, [store]);
+
+  // Flush pending writes when the app backgrounds — protects trial/Pro + journal
+  // from loss if the process is killed inside the debounce window.
+  useEffect(() => {
+    const onChange = (state: AppStateStatus): void => {
+      if (state === 'background' || state === 'inactive') {
+        flushPersist();
+      }
+    };
+    const sub = AppState.addEventListener('change', onChange);
+    return () => {
+      sub.remove();
+      flushPersist();
+    };
+  }, [flushPersist]);
+
   // Debounced persistence — coalesces rapid writes (e.g., onboarding form edits).
   const schedulePersist = useCallback(
     (next: ShotdayDb) => {
+      pendingDb.current = next;
       if (persistTimer.current) clearTimeout(persistTimer.current);
       persistTimer.current = setTimeout(() => {
-        saveDb(store, next).catch((e) => console.warn('[shotday] saveDb failed', e));
+        persistTimer.current = null;
+        const toSave = pendingDb.current;
+        pendingDb.current = null;
+        if (toSave) {
+          saveDb(store, toSave).catch((e) => console.warn('[shotday] saveDb failed', e));
+        }
       }, 250);
     },
     [store],
@@ -80,6 +114,8 @@ export function ShotdayDbProvider({ store = asyncStorageWrapper, children }: Pro
 
   const resetDb = useCallback(async () => {
     if (persistTimer.current) clearTimeout(persistTimer.current);
+    persistTimer.current = null;
+    pendingDb.current = null;
     await clearDb(store);
     setDbState(EMPTY_DB);
   }, [store]);

@@ -89,7 +89,7 @@ describe('medicationLevel domain', () => {
       expect(summary.headline).toContain('Peak');
     });
 
-    it('identifies TROUGH_FOOD_NOISE around day 6', () => {
+    it('identifies TROUGH_FOOD_NOISE around day 6 with peak-relative copy', () => {
       const now = new Date('2026-08-26T12:00:00Z');
       const shot = new Date('2026-08-20T12:00:00Z'); // 6 days ago (144h)
       const injections: Injection[] = [
@@ -98,7 +98,9 @@ describe('medicationLevel domain', () => {
 
       const summary = summarizeActiveLevel(injections, 'ZEPBOUND', now);
       expect(summary.phase).toBe('TROUGH_FOOD_NOISE');
-      expect(summary.insight).toContain('food noise');
+      expect(summary.insight).toMatch(/% of this cycle/);
+      expect(summary.insight).not.toContain('~50%');
+      expect(summary.insight.toLowerCase()).toContain('food noise');
     });
 
     it('identifies OVERDUE after >8 days', () => {

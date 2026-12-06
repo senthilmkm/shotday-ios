@@ -6,6 +6,7 @@
 // app like Cronometer.
 
 import type { FoodEntry } from '../types/domain';
+import { dateOnly } from './dateMath';
 
 export interface FoodPreset {
   id: string;
@@ -57,14 +58,14 @@ export function buildCustomEntry(name: string, proteinGrams: number, now: Date):
  * "Same calendar day" uses local time — midnight rollover resets the gauge.
  */
 export function totalProteinForDay(foods: FoodEntry[], now: Date): number {
-  const startOfDay = new Date(now);
-  startOfDay.setHours(0, 0, 0, 0);
-  const startMs = startOfDay.getTime();
-  const endMs = startMs + 24 * 60 * 60 * 1000;
+  // Calendar-day match (local dateOnly) — same honesty as calorie bucketing;
+  // avoids DST 24h-window drift vs midnight.
+  const dayStart = dateOnly(now).getTime();
   let sum = 0;
   for (const f of foods) {
-    const t = new Date(f.loggedAt).getTime();
-    if (t >= startMs && t < endMs) sum += f.proteinGrams;
+    if (dateOnly(new Date(f.loggedAt)).getTime() === dayStart) {
+      sum += f.proteinGrams;
+    }
   }
   return sum;
 }
@@ -74,14 +75,8 @@ export function totalProteinForDay(foods: FoodEntry[], now: Date): number {
  * Used by the "Today" section of the food log screen.
  */
 export function entriesForDay(foods: FoodEntry[], now: Date): FoodEntry[] {
-  const startOfDay = new Date(now);
-  startOfDay.setHours(0, 0, 0, 0);
-  const startMs = startOfDay.getTime();
-  const endMs = startMs + 24 * 60 * 60 * 1000;
+  const dayStart = dateOnly(now).getTime();
   return foods
-    .filter((f) => {
-      const t = new Date(f.loggedAt).getTime();
-      return t >= startMs && t < endMs;
-    })
+    .filter((f) => dateOnly(new Date(f.loggedAt)).getTime() === dayStart)
     .sort((a, b) => new Date(b.loggedAt).getTime() - new Date(a.loggedAt).getTime());
 }

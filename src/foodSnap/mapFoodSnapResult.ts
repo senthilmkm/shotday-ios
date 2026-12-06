@@ -1,4 +1,5 @@
 import type { FoodEntry } from '../types/domain';
+import { parseLocaleNumber } from '../utils/parseLocaleNumber';
 import type { FoodSnapAnalyzeSuccess } from './foodSnapAnalyzeClient';
 
 /** Map proxy success payload → editable review defaults (strings for TextInputs). */
@@ -12,12 +13,29 @@ export function reviewFieldsFromSnap(data: FoodSnapAnalyzeSuccess['data']): {
 } {
   return {
     name: data.dish_name?.trim() || 'Meal',
-    calories: String(Math.round(Number(data.total_calories) || 0)),
-    protein: String(Math.round(Number(data.total_protein_g) || 0)),
-    carbs: String(Math.round(Number(data.total_carbs_g) || 0)),
-    fat: String(Math.round(Number(data.total_fat_g) || 0)),
-    fiber: String(Math.round(Number(data.total_fiber_g) || 0)),
+    // Missing calorie estimate → blank (not "0") so Fuel never treats empty as zero.
+    calories: optionalMacroString(data.total_calories),
+    protein: optionalMacroString(data.total_protein_g, { allowZeroDefault: true }),
+    carbs: optionalMacroString(data.total_carbs_g),
+    fat: optionalMacroString(data.total_fat_g),
+    fiber: optionalMacroString(data.total_fiber_g),
   };
+}
+
+/** Format a snap macro for review TextInputs. Invalid/missing → blank unless allowZeroDefault. */
+function optionalMacroString(
+  raw: unknown,
+  opts?: { allowZeroDefault?: boolean },
+): string {
+  // null/undefined/'' must stay blank — Number(null)===0 would fake a zero calorie day.
+  if (raw === null || raw === undefined || raw === '') {
+    return opts?.allowZeroDefault ? '0' : '';
+  }
+  const n = typeof raw === 'number' ? raw : Number(raw);
+  if (!Number.isFinite(n) || n < 0) {
+    return opts?.allowZeroDefault ? '0' : '';
+  }
+  return String(Math.round(n));
 }
 
 /** Build a SNAP FoodEntry from edited review fields (never stores a photo). */
@@ -31,24 +49,44 @@ export function foodEntryFromSnapReview(input: {
   fat: string;
   fiber: string;
 }): FoodEntry | { error: string } {
-  const proteinGrams = parseFloat(input.protein);
-  if (!Number.isFinite(proteinGrams) || proteinGrams < 0) {
-    return { error: 'Enter a protein amount (grams) before saving.' };
+  const proteinRaw = input.protein.trim();
+  if (proteinRaw.length === 0) {
+    return { error: 'Protein grams are required so Fuel can track your day.' };
   }
-  const calories = parseFloat(input.calories);
-  const carbs = parseFloat(input.carbs);
-  const fat = parseFloat(input.fat);
-  const fiber = parseFloat(input.fiber);
+  const proteinGrams = parseLocaleNumber(proteinRaw);
+  if (!Number.isFinite(proteinGrams) || proteinGrams < 0) {
+    return { error: 'Enter a valid protein amount (0 or more grams).' };
+  }
+
+  const parseOptional = (raw: string, label: string): number | null | { error: string } => {
+    const t = raw.trim();
+    if (t.length === 0) return null;
+    const n = parseLocaleNumber(t);
+    if (!Number.isFinite(n) || n < 0) {
+      return { error: `${label} needs a valid number (or leave it blank).` };
+    }
+    return n;
+  };
+
+  const calories = parseOptional(input.calories, 'Calories');
+  if (calories && typeof calories === 'object' && 'error' in calories) return calories;
+  const carbs = parseOptional(input.carbs, 'Carbs');
+  if (carbs && typeof carbs === 'object' && 'error' in carbs) return carbs;
+  const fat = parseOptional(input.fat, 'Fat');
+  if (fat && typeof fat === 'object' && 'error' in fat) return fat;
+  const fiber = parseOptional(input.fiber, 'Fiber');
+  if (fiber && typeof fiber === 'object' && 'error' in fiber) return fiber;
+
   return {
     id: input.id,
     loggedAt: input.loggedAt,
     name: input.name.trim() || 'Meal',
     proteinGrams,
     preset: false,
-    calories: Number.isFinite(calories) ? calories : null,
-    carbsGrams: Number.isFinite(carbs) ? carbs : null,
-    fatGrams: Number.isFinite(fat) ? fat : null,
-    fiberGrams: Number.isFinite(fiber) ? fiber : null,
+    calories: typeof calories === 'number' ? calories : null,
+    carbsGrams: typeof carbs === 'number' ? carbs : null,
+    fatGrams: typeof fat === 'number' ? fat : null,
+    fiberGrams: typeof fiber === 'number' ? fiber : null,
     source: 'SNAP',
     snapMeta: { analyzedAt: new Date().toISOString(), hadPhoto: true },
   };

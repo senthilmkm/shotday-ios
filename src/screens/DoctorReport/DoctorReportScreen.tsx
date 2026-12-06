@@ -5,9 +5,9 @@ import { X } from 'lucide-react-native';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Alert,
+  Keyboard,
   Pressable,
   ScrollView,
-  Share,
   StyleSheet,
   Text,
   TextInput,
@@ -16,10 +16,17 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button } from '../../components/Button';
 import { Card } from '../../components/Card';
-import { buildDoctorReport, buildDoctorReportText } from '../../domain/doctorReport';
+import { padKeyboardProps } from '../../components/KeyboardDoneBar';
+import { buildDoctorReport } from '../../domain/doctorReport';
+import { buildDoctorReportHtml } from '../../domain/doctorReportPdf';
+import {
+  trackingGapsForDoctorReport,
+  type TrackingGap,
+} from '../../domain/trackingReadiness';
 import { useShotdayDb } from '../../hooks/useShotdayDb';
 import { useTheme } from '../../theme/ThemeProvider';
 import type { AppStackParamList } from '../../navigation/AppNavigator';
+import { shareHtmlAsPdf } from '../../utils/sharePdf';
 
 type Nav = NativeStackNavigationProp<AppStackParamList, 'DoctorReport'>;
 
@@ -30,6 +37,7 @@ const INCLUDED = [
   'Side effects by week',
   'Weight trend',
   'Protein & hydration trend',
+  'Calories (logged days)',
   'Refill history',
 ];
 
@@ -38,9 +46,31 @@ export function DoctorReportScreen(): React.ReactElement {
   const navigation = useNavigation<Nav>();
   const { db, updateDb } = useShotdayDb();
   const [notes, setNotes] = useState('');
+  const [sharing, setSharing] = useState(false);
 
-  const report = useMemo(() => buildDoctorReport(db, new Date(), notes), [db, notes]);
+  const now = useMemo(() => new Date(), [db]);
+  const report = useMemo(() => buildDoctorReport(db, now, notes), [db, notes, now]);
+  const gaps = useMemo(() => trackingGapsForDoctorReport(db, now), [db, now]);
   const proteinHits = report.proteinTrend.days.filter((day) => day.hitTarget === true).length;
+
+  const openGap = (gap: TrackingGap): void => {
+    Haptics.selectionAsync().catch(() => {});
+    switch (gap.id) {
+      case 'DOSE':
+        navigation.navigate('DoseLadder');
+        return;
+      case 'WEIGHT':
+      case 'WEIGHT_TREND':
+        navigation.navigate('MainTabs', { screen: 'Home' });
+        return;
+      case 'SHOT':
+        navigation.navigate('MainTabs', { screen: 'Shot' });
+        return;
+      case 'SYMPTOMS':
+        navigation.navigate('MainTabs', { screen: 'Symptoms' });
+        return;
+    }
+  };
 
   useEffect(() => {
     const nowIso = new Date().toISOString();
@@ -54,15 +84,47 @@ export function DoctorReportScreen(): React.ReactElement {
   }, [updateDb]);
 
   const onShare = async (): Promise<void> => {
+    Keyboard.dismiss();
+    if (gaps.length > 0) {
+      Alert.alert(
+        'Share with a thinner report?',
+        `${gaps[0]!.title}${gaps.length > 1 ? ` (plus ${gaps.length - 1} more)` : ''} can make this summary less useful for your clinician. You can still share now.`,
+        [
+          { text: 'Keep editing', style: 'cancel' },
+          {
+            text: 'Fix first',
+            onPress: () => openGap(gaps[0]!),
+          },
+          {
+            text: 'Share anyway',
+            onPress: () => {
+              void shareReport();
+            },
+          },
+        ],
+      );
+      return;
+    }
+    await shareReport();
+  };
+
+  const shareReport = async (): Promise<void> => {
+    if (sharing) return;
+    setSharing(true);
     try {
       Haptics.selectionAsync().catch(() => {});
       const freshReport = buildDoctorReport(db, new Date(), notes);
-      await Share.share({
-        title: 'Shotday Doctor Report',
-        message: buildDoctorReportText(freshReport),
-      });
+      await shareHtmlAsPdf(
+        buildDoctorReportHtml(freshReport),
+        `Shotday-Doctor-Report-${new Date().toISOString().slice(0, 10)}`,
+      );
     } catch {
-      Alert.alert('Could not share', 'Please try again.');
+      Alert.alert(
+        'Could not create PDF',
+        'Try again in a moment. PDF sharing needs an App Store / TestFlight build of Shotday.',
+      );
+    } finally {
+      setSharing(false);
     }
   };
 
@@ -74,7 +136,7 @@ export function DoctorReportScreen(): React.ReactElement {
             Doctor report
           </Text>
           <Text style={[theme.typography.caption, { color: theme.colors.textMuted, marginTop: 4 }]}>
-            Add notes, then share a clean GLP-1 progress summary.
+            Add notes, then share a PDF progress summary with your clinician.
           </Text>
         </View>
         <Pressable
@@ -97,8 +159,14 @@ export function DoctorReportScreen(): React.ReactElement {
 
       <ScrollView
         style={styles.flex}
-        contentContainerStyle={{ padding: theme.spacing.lg, paddingTop: theme.spacing.md, paddingBottom: theme.spacing.lg }}
+        contentContainerStyle={{
+          padding: theme.spacing.lg,
+          paddingTop: theme.spacing.md,
+          // Clear sticky Share bar so preview / notes aren't buried.
+          paddingBottom: theme.spacing.lg + 72,
+        }}
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="interactive"
         showsVerticalScrollIndicator={false}
       >
         <Card style={{ marginBottom: theme.spacing.md }}>
@@ -114,6 +182,46 @@ export function DoctorReportScreen(): React.ReactElement {
           </View>
         </Card>
 
+        {gaps.length > 0 ? (
+          <Card style={{ marginBottom: theme.spacing.md }} accent>
+            <Text style={[theme.typography.captionMedium, { color: theme.colors.primary }]}>
+              MAKE THIS REPORT STRONGER
+            </Text>
+            <Text
+              style={[
+                theme.typography.caption,
+                { color: theme.colors.textMuted, marginTop: 6, lineHeight: 18 },
+              ]}
+            >
+              Optional — fill these when you can so your clinician sees a fuller picture. Sharing still works.
+            </Text>
+            {gaps.map((gap) => (
+              <Pressable
+                key={gap.id}
+                onPress={() => openGap(gap)}
+                accessibilityRole="button"
+                accessibilityLabel={gap.title}
+                style={({ pressed }) => [{ marginTop: 12, opacity: pressed ? 0.7 : 1 }]}
+              >
+                <Text style={[theme.typography.bodyMedium, { color: theme.colors.text }]}>
+                  {gap.title}
+                </Text>
+                <Text
+                  style={[
+                    theme.typography.caption,
+                    { color: theme.colors.textMuted, marginTop: 2, lineHeight: 17 },
+                  ]}
+                >
+                  {gap.detail}
+                </Text>
+                <Text style={[theme.typography.captionMedium, { color: theme.colors.primary, marginTop: 4 }]}>
+                  {gap.cta}
+                </Text>
+              </Pressable>
+            ))}
+          </Card>
+        ) : null}
+
         <Text style={[theme.typography.captionMedium, { color: theme.colors.textMuted, marginBottom: 8 }]}>
           NOTES FOR YOUR DOCTOR
         </Text>
@@ -125,6 +233,7 @@ export function DoctorReportScreen(): React.ReactElement {
           placeholder="Add questions, symptoms, concerns, or dose changes you want to discuss."
           placeholderTextColor={theme.colors.textMuted}
           accessibilityLabel="Notes for your doctor"
+          {...padKeyboardProps()}
           style={[
             styles.notesInput,
             theme.typography.body,
@@ -178,6 +287,14 @@ export function DoctorReportScreen(): React.ReactElement {
                 : `${proteinHits} of ${report.proteinTrend.days.length} days hit target`
             }
           />
+          <PreviewRow
+            label="Calories"
+            value={
+              report.calorieTrend.avgOnLoggedDays == null || report.calorieTrend.loggedDays === 0
+                ? 'No calorie logs yet'
+                : `Avg ~${Math.round(report.calorieTrend.avgOnLoggedDays)} cal on ${report.calorieTrend.loggedDays} of last ${report.calorieTrend.windowDays} days`
+            }
+          />
           <PreviewRow label="Refills" value={`${report.refillHistory.length} event${report.refillHistory.length === 1 ? '' : 's'}`} last />
         </Card>
 
@@ -199,10 +316,14 @@ export function DoctorReportScreen(): React.ReactElement {
         ]}
       >
         <Button
-          label="Share doctor report"
+          label={sharing ? 'Preparing PDF…' : 'Share PDF report'}
           fullWidth
           size="lg"
-          onPress={onShare}
+          loading={sharing}
+          disabled={sharing}
+          onPress={() => {
+            void onShare();
+          }}
         />
       </View>
     </SafeAreaView>

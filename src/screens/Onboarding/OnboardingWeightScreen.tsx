@@ -1,20 +1,24 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import React, { useMemo } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Keyboard, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Button } from '../../components/Button';
 import { Chip } from '../../components/Chip';
+import { FieldGuide } from '../../components/FieldGuide';
+import { padKeyboardProps } from '../../components/KeyboardDoneBar';
 import { proteinTargetGrams } from '../../domain/protein';
 import { useTheme } from '../../theme/ThemeProvider';
+import { parseLocaleNumber } from '../../utils/parseLocaleNumber';
 import { OnboardingChrome } from './OnboardingChrome';
 import { useOnboardingDraft } from './OnboardingDraftContext';
 import type { OnboardingStackParamList } from './OnboardingNavigator';
+import { OnboardingSkipLink } from './OnboardingSkipLink';
 
 type Props = NativeStackScreenProps<OnboardingStackParamList, 'OnboardingWeight'>;
 
 export function OnboardingWeightScreen({ navigation }: Props): React.ReactElement {
   const theme = useTheme();
   const { draft, patch } = useOnboardingDraft();
-  const parsed = parseFloat(draft.weightStr);
+  const parsed = parseLocaleNumber(draft.weightStr);
   const valid = Number.isFinite(parsed) && parsed > 0;
 
   const preview = useMemo(() => {
@@ -29,12 +33,20 @@ export function OnboardingWeightScreen({ navigation }: Props): React.ReactElemen
   const goNext = (): void => navigation.navigate('OnboardingReminders');
 
   const continueWithWeight = (): void => {
-    if (!valid) return;
+    if (!valid) {
+      Alert.alert(
+        'Weight helps tracking',
+        'Enter a positive weight for protein and water targets (and doctor-report trends) — or Skip for now.',
+      );
+      return;
+    }
+    Keyboard.dismiss();
     patch({ weight: parsed });
     goNext();
   };
 
   const skip = (): void => {
+    Keyboard.dismiss();
     patch({ weight: 0, weightStr: '' });
     goNext();
   };
@@ -43,27 +55,12 @@ export function OnboardingWeightScreen({ navigation }: Props): React.ReactElemen
     <OnboardingChrome
       step={4}
       title="Your weight"
-      subtitle="Used for a protein target. Skip if you prefer."
+      subtitle="Used for protein and water targets, plus doctor-report trends. Skip if you prefer."
       onBack={() => navigation.goBack()}
       footer={
-        <View style={{ gap: 10 }}>
-          <Button
-            label="Continue"
-            fullWidth
-            size="lg"
-            disabled={!valid}
-            onPress={continueWithWeight}
-          />
-          <Pressable onPress={skip} accessibilityRole="button" accessibilityLabel="Skip for now">
-            <Text
-              style={[
-                theme.typography.bodyMedium,
-                { color: theme.colors.primary, textAlign: 'center' },
-              ]}
-            >
-              Skip for now
-            </Text>
-          </Pressable>
+        <View style={{ gap: 4 }}>
+          <Button label="Continue" fullWidth size="lg" onPress={continueWithWeight} />
+          <OnboardingSkipLink onPress={skip} />
         </View>
       }
     >
@@ -86,13 +83,15 @@ export function OnboardingWeightScreen({ navigation }: Props): React.ReactElemen
         keyboardType="decimal-pad"
         placeholderTextColor={theme.colors.textMuted}
         accessibilityLabel="Weight"
+        {...padKeyboardProps()}
         style={[
           styles.input,
           theme.typography.body,
           {
             color: theme.colors.text,
             backgroundColor: theme.colors.surface,
-            borderColor: theme.colors.border,
+            borderColor:
+              draft.weightStr.length > 0 && !valid ? theme.colors.warning : theme.colors.border,
             borderRadius: theme.radii.md,
             marginTop: theme.spacing.md,
           },
@@ -107,7 +106,16 @@ export function OnboardingWeightScreen({ navigation }: Props): React.ReactElemen
         >
           {preview}
         </Text>
-      ) : null}
+      ) : (
+        <FieldGuide
+          message={
+            draft.weightStr.length > 0 && !valid
+              ? 'Enter a positive number — or Skip for now.'
+              : 'Optional now. Adding it unlocks daily protein/water goals and clearer doctor reports.'
+          }
+          required={draft.weightStr.length > 0 && !valid}
+        />
+      )}
     </OnboardingChrome>
   );
 }

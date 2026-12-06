@@ -7,6 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { AddWeightSheet } from '../../components/AddWeightSheet';
 import { Button } from '../../components/Button';
 import { Card } from '../../components/Card';
+import { NOT_MEDICAL_ADVICE_SHORT } from '../../copy/disclaimers';
 import { weightMilestoneSummary } from '../../domain/weight';
 import { buildWeeklyRewardSummary } from '../../domain/weeklyReward';
 import { useShotdayDb } from '../../hooks/useShotdayDb';
@@ -187,6 +188,22 @@ export function WeeklyProgressScreen(): React.ReactElement {
             {reward.focusDetail}
           </Text>
         </Card>
+
+        <Text
+          style={[
+            theme.typography.caption,
+            {
+              color: theme.colors.textMuted,
+              textAlign: 'center',
+              lineHeight: 18,
+              marginTop: theme.spacing.sm,
+              marginBottom: theme.spacing.md,
+              paddingHorizontal: theme.spacing.sm,
+            },
+          ]}
+        >
+          {NOT_MEDICAL_ADVICE_SHORT}
+        </Text>
       </ScrollView>
       <AddWeightSheet
         visible={weightSheetOpen}

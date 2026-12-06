@@ -9,6 +9,7 @@ import { flushOnboardingDraft } from './flushOnboardingDraft';
 import { OnboardingChrome } from './OnboardingChrome';
 import { useOnboardingDraft } from './OnboardingDraftContext';
 import type { OnboardingStackParamList } from './OnboardingNavigator';
+import { OnboardingSkipLink } from './OnboardingSkipLink';
 
 type Props = NativeStackScreenProps<OnboardingStackParamList, 'OnboardingReminders'>;
 
@@ -18,14 +19,16 @@ export function OnboardingRemindersScreen({ navigation }: Props): React.ReactEle
   const { updateDb } = useShotdayDb();
   const [busy, setBusy] = useState(false);
 
-  const onContinue = async (): Promise<void> => {
-    if (draft.shotDay === null) return;
+  const finish = async (notificationsEnabled: boolean): Promise<void> => {
+    const shotDay = draft.shotDay ?? 'SUNDAY';
+    const nextDraft = { ...draft, shotDay, notificationsEnabled };
     setBusy(true);
     try {
-      if (draft.notificationsEnabled) {
+      if (notificationsEnabled) {
         await Notifications.requestPermissionsAsync().catch(() => {});
       }
-      updateDb((prev) => flushOnboardingDraft(prev, draft));
+      patch({ shotDay, notificationsEnabled });
+      updateDb((prev) => flushOnboardingDraft(prev, nextDraft));
       navigation.navigate('SetupComplete');
     } finally {
       setBusy(false);
@@ -39,14 +42,21 @@ export function OnboardingRemindersScreen({ navigation }: Props): React.ReactEle
       subtitle="Optional. Stays on this iPhone."
       onBack={() => navigation.goBack()}
       footer={
-        <Button
-          label="Continue"
-          fullWidth
-          size="lg"
-          loading={busy}
-          disabled={busy}
-          onPress={onContinue}
-        />
+        <View style={{ gap: 4 }}>
+          <Button
+            label="Continue"
+            fullWidth
+            size="lg"
+            loading={busy}
+            disabled={busy}
+            onPress={() => void finish(draft.notificationsEnabled)}
+          />
+          <OnboardingSkipLink
+            disabled={busy}
+            label="Continue without reminders"
+            onPress={() => void finish(false)}
+          />
+        </View>
       }
     >
       <View

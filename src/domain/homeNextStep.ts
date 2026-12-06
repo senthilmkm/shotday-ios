@@ -8,7 +8,7 @@ import { totalProteinForDay } from './food';
 import { totalWaterForDay } from './water';
 import type { ShotdayDb } from '../types/domain';
 
-export type NextStepAction = 'SHOT' | 'SYMPTOMS' | 'FOOD' | 'NONE';
+export type NextStepAction = 'SHOT' | 'SYMPTOMS' | 'FOOD' | 'WEIGHT' | 'NONE';
 
 export interface HomeNextStep {
   badge: string;
@@ -33,20 +33,35 @@ function loggedSymptomsToday(db: ShotdayDb, now: Date): boolean {
   return (db.sideEffects ?? []).some((e) => dateOnly(new Date(e.loggedAt)).getTime() === today);
 }
 
+function weightStep(): HomeNextStep {
+  return {
+    badge: 'FINISH SETUP',
+    headline: 'Add your weight',
+    detail: 'Needed for protein and water targets — takes a few seconds.',
+    cta: 'Add weight ›',
+    action: 'WEIGHT',
+  };
+}
+
 function fuelStep(
   proteinDone: boolean,
   waterDone: boolean,
   troughTone: boolean,
+  firstShotDay: boolean,
 ): HomeNextStep {
   if (!proteinDone) {
     return {
-      badge: troughTone ? 'TROUGH DAY' : 'TODAY',
+      badge: troughTone ? 'TROUGH DAY' : firstShotDay ? 'NEXT' : 'TODAY',
       headline: troughTone
         ? 'Food noise can feel louder — prioritize protein'
-        : 'Log protein next',
+        : firstShotDay
+          ? 'Shot logged — log protein next'
+          : 'Log protein next',
       detail: troughTone
         ? 'That’s the weekly curve, not failure. A few grams still count.'
-        : 'Hit protein while appetite is quiet. Muscle needs the fuel.',
+        : firstShotDay
+          ? 'Appetite is often quiet after a shot. A few grams still count — then we’ll nudge water.'
+          : 'Hit protein while appetite is quiet. Muscle needs the fuel.',
       cta: 'Log protein ›',
       action: 'FOOD',
       foodTab: 'PROTEIN',
@@ -65,7 +80,9 @@ function fuelStep(
   return {
     badge: 'CAUGHT UP',
     headline: 'You’re set for today',
-    detail: 'Come back tomorrow — or log more anytime from Fuel and Symptoms.',
+    detail: firstShotDay
+      ? 'Tomorrow Home may ask how you feel. Log more anytime from Fuel and Symptoms.'
+      : 'Come back tomorrow — or log more anytime from Fuel and Symptoms.',
     cta: '',
     action: 'NONE',
   };
@@ -76,6 +93,8 @@ export function buildHomeNextStep(db: ShotdayDb, now: Date = new Date()): HomeNe
   const proteinDone = loggedProteinToday(db, now);
   const waterDone = loggedWaterToday(db, now);
   const symptomsDone = loggedSymptomsToday(db, now);
+  const shotCount = Math.max(db.profile.lifetimeInjectionsCount ?? 0, db.injections.length);
+  const firstShotDay = shotCount <= 1;
 
   if (since === null) {
     return {
@@ -97,9 +116,14 @@ export function buildHomeNextStep(db: ShotdayDb, now: Date = new Date()): HomeNe
     };
   }
 
+  // Missing weight blocks protein/water targets — finish that before fuel nudges.
+  if (db.profile.weight <= 0) {
+    return weightStep();
+  }
+
   // Shot day: fuel first (symptoms usually start day 1+).
   if (since === 0) {
-    return fuelStep(proteinDone, waterDone, false);
+    return fuelStep(proteinDone, waterDone, false, firstShotDay);
   }
 
   // Peak / early post-shot: symptoms once, then fuel.
@@ -113,14 +137,14 @@ export function buildHomeNextStep(db: ShotdayDb, now: Date = new Date()): HomeNe
         action: 'SYMPTOMS',
       };
     }
-    return fuelStep(proteinDone, waterDone, false);
+    return fuelStep(proteinDone, waterDone, false, false);
   }
 
   // Trough window: protein matters most.
   if (since >= 5 && since <= 6) {
-    return fuelStep(proteinDone, waterDone, true);
+    return fuelStep(proteinDone, waterDone, true, false);
   }
 
   // Mid-cycle steady days.
-  return fuelStep(proteinDone, waterDone, false);
+  return fuelStep(proteinDone, waterDone, false, false);
 }

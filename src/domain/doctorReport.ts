@@ -1,4 +1,9 @@
 import { calendarDaysBetween, dateOnly, DAY_OF_WEEK_INDEX } from './dateMath';
+import {
+  avgCaloriesOnLoggedDays,
+  calorieSeriesLastDays,
+  calorieWeekOverWeek,
+} from './foodCalories';
 import { totalProteinForDay } from './food';
 import { proteinTargetGrams } from './protein';
 import { refillEventsInRange } from './refillHistory';
@@ -38,6 +43,14 @@ export interface DoctorReport {
     targetG: number | null;
     days: { date: string; proteinG: number; hitTarget: boolean | null }[];
   };
+  /** Calories on days with logged kcal only — never treats empty as zero. */
+  calorieTrend: {
+    windowDays: number;
+    loggedDays: number;
+    avgOnLoggedDays: number | null;
+    weekOverWeekDelta: number | null;
+    goalKcal: number | null;
+  };
   refillHistory: RefillHistoryEntry[];
   notesForDoctor: string;
 }
@@ -58,6 +71,7 @@ export interface WeeklySideEffectSummary {
 
 const DEFAULT_REPORT_DAYS = 90;
 const DEFAULT_PROTEIN_DAYS = 14;
+const DEFAULT_CALORIE_DAYS = 14;
 
 export function buildDoctorReport(
   db: ShotdayDb,
@@ -108,8 +122,28 @@ export function buildDoctorReport(
           }
         : null,
     proteinTrend: proteinTrend(db, now, DEFAULT_PROTEIN_DAYS),
+    calorieTrend: calorieTrend(db, now, DEFAULT_CALORIE_DAYS),
     refillHistory: refillEventsInRange(db, start, now),
     notesForDoctor: notesForDoctor.trim(),
+  };
+}
+
+function calorieTrend(
+  db: ShotdayDb,
+  now: Date,
+  windowDays: number,
+): DoctorReport['calorieTrend'] {
+  const series = calorieSeriesLastDays(db.foods, now, windowDays);
+  const loggedDays = series.filter((p) => p.hasKcal).length;
+  const avg = avgCaloriesOnLoggedDays(db.foods, now, windowDays);
+  const wow = calorieWeekOverWeek(db.foods, now);
+  const goal = db.profile.dailyCalorieGoalKcal;
+  return {
+    windowDays,
+    loggedDays,
+    avgOnLoggedDays: avg,
+    weekOverWeekDelta: wow?.delta ?? null,
+    goalKcal: goal != null && goal > 0 ? goal : null,
   };
 }
 
@@ -198,6 +232,25 @@ export function buildDoctorReportText(report: DoctorReport): string {
   }
   lines.push('');
 
+  lines.push('Calories (logged days only)');
+  if (report.calorieTrend.avgOnLoggedDays == null || report.calorieTrend.loggedDays === 0) {
+    lines.push('- No meals with calorie estimates in this window yet.');
+  } else {
+    lines.push(
+      `- Avg ~${Math.round(report.calorieTrend.avgOnLoggedDays)} kcal on ${report.calorieTrend.loggedDays} logged day${report.calorieTrend.loggedDays === 1 ? '' : 's'} (last ${report.calorieTrend.windowDays} days)`,
+    );
+    if (report.calorieTrend.goalKcal != null) {
+      lines.push(`- Soft daily guide: ${Math.round(report.calorieTrend.goalKcal)} kcal (user-entered)`);
+    }
+    if (report.calorieTrend.weekOverWeekDelta != null) {
+      const d = Math.round(report.calorieTrend.weekOverWeekDelta);
+      lines.push(
+        `- vs prior week avg: ${d > 0 ? '+' : ''}${d} kcal (logged-day averages)`,
+      );
+    }
+  }
+  lines.push('');
+
   lines.push('Refill history');
   if (report.refillHistory.length === 0) {
     lines.push('- No refill events logged in this report window.');
@@ -236,9 +289,10 @@ export function missedLateShots(
   );
   const today = dateOnly(now);
   const out: MissedLateShot[] = [];
+  const claimed = new Set<string>();
 
   for (const expected = firstExpected; expected.getTime() <= today.getTime(); expected.setDate(expected.getDate() + 7)) {
-    const actual = firstInjectionInWindow(sorted, expected);
+    const actual = closestInjectionForExpected(sorted, expected, claimed);
     if (!actual) {
       if (expected.getTime() >= today.getTime()) continue;
       out.push({
@@ -247,7 +301,9 @@ export function missedLateShots(
       });
       continue;
     }
+    claimed.add(actual.id);
     const daysLate = calendarDaysBetween(expected, new Date(actual.takenAt));
+    // Early by 1 day (day-before shot day) counts as on time — not LATE.
     if (daysLate > 1) {
       out.push({
         expectedOn: expected.toISOString(),
@@ -323,13 +379,38 @@ function displayDrug(db: ShotdayDb): string {
     : db.profile.drug;
 }
 
-function firstInjectionInWindow(injections: Injection[], expected: Date): Injection | null {
-  const start = dateOnly(expected).getTime();
-  const end = start + 7 * 24 * 60 * 60 * 1000;
-  return injections.find((injection) => {
+/**
+ * Match a shot to an expected shot day.
+ * Window is [expected − 1 day, expected + 7 days) so a day-before injection
+ * (common when users take the shot the evening before) is not attributed to
+ * the previous cycle as "6 days late". Prefers the closest unclaimed shot.
+ */
+function closestInjectionForExpected(
+  injections: Injection[],
+  expected: Date,
+  claimed: Set<string>,
+): Injection | null {
+  const expectedDay = dateOnly(expected);
+  const start = new Date(expectedDay);
+  start.setDate(start.getDate() - 1);
+  const end = new Date(expectedDay);
+  end.setDate(end.getDate() + 7);
+  const startMs = start.getTime();
+  const endMs = end.getTime();
+
+  let best: Injection | null = null;
+  let bestAbs = Number.POSITIVE_INFINITY;
+  for (const injection of injections) {
+    if (claimed.has(injection.id)) continue;
     const t = new Date(injection.takenAt).getTime();
-    return t >= start && t < end;
-  }) ?? null;
+    if (t < startMs || t >= endMs) continue;
+    const abs = Math.abs(calendarDaysBetween(expectedDay, new Date(injection.takenAt)));
+    if (abs < bestAbs) {
+      best = injection;
+      bestAbs = abs;
+    }
+  }
+  return best;
 }
 
 function nextDateForWeekday(start: Date, targetIdx: number): Date {

@@ -1,14 +1,18 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import React, { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Keyboard, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Button } from '../../components/Button';
 import { Chip } from '../../components/Chip';
 import { DateTimePickerSheet } from '../../components/DateTimePickerSheet';
+import { FieldGuide } from '../../components/FieldGuide';
+import { padKeyboardProps } from '../../components/KeyboardDoneBar';
 import { rungsForDrug } from '../../domain/dose';
 import { useTheme } from '../../theme/ThemeProvider';
+import { parseLocaleNumber } from '../../utils/parseLocaleNumber';
 import { OnboardingChrome } from './OnboardingChrome';
 import { useOnboardingDraft } from './OnboardingDraftContext';
 import type { OnboardingStackParamList } from './OnboardingNavigator';
+import { OnboardingSkipLink } from './OnboardingSkipLink';
 
 type Props = NativeStackScreenProps<OnboardingStackParamList, 'OnboardingDose'>;
 
@@ -23,9 +27,13 @@ export function OnboardingDoseScreen({ navigation }: Props): React.ReactElement 
     draft.currentDoseMg > 0 && !hasLadder ? String(draft.currentDoseMg) : '',
   );
 
-  const goNext = (): void => navigation.navigate('OnboardingShotDay');
+  const goNext = (): void => {
+    Keyboard.dismiss();
+    navigation.navigate('OnboardingShotDay');
+  };
 
   const skip = (): void => {
+    Keyboard.dismiss();
     patch({ currentDoseMg: 0, currentDoseLabel: '' });
     goNext();
   };
@@ -34,21 +42,12 @@ export function OnboardingDoseScreen({ navigation }: Props): React.ReactElement 
     <OnboardingChrome
       step={2}
       title="Current dose?"
-      subtitle="Optional — skip if you’re not sure."
+      subtitle="Optional — helps shot logs and doctor reports. Skip if you’re not sure."
       onBack={() => navigation.goBack()}
       footer={
-        <View style={{ gap: 10 }}>
+        <View style={{ gap: 4 }}>
           <Button label="Continue" fullWidth size="lg" onPress={goNext} />
-          <Pressable onPress={skip} accessibilityRole="button" accessibilityLabel="Skip for now">
-            <Text
-              style={[
-                theme.typography.bodyMedium,
-                { color: theme.colors.primary, textAlign: 'center' },
-              ]}
-            >
-              Skip for now
-            </Text>
-          </Pressable>
+          <OnboardingSkipLink onPress={skip} />
         </View>
       }
     >
@@ -69,7 +68,7 @@ export function OnboardingDoseScreen({ navigation }: Props): React.ReactElement 
           value={customStr}
           onChangeText={(v) => {
             setCustomStr(v);
-            const n = parseFloat(v);
+            const n = parseLocaleNumber(v);
             if (Number.isFinite(n) && n > 0) {
               patch({ currentDoseMg: n, currentDoseLabel: `${n} mg` });
             } else {
@@ -80,6 +79,7 @@ export function OnboardingDoseScreen({ navigation }: Props): React.ReactElement 
           keyboardType="decimal-pad"
           placeholderTextColor={theme.colors.textMuted}
           accessibilityLabel="Dose in milligrams"
+          {...padKeyboardProps()}
           style={[
             styles.input,
             theme.typography.body,
@@ -92,6 +92,15 @@ export function OnboardingDoseScreen({ navigation }: Props): React.ReactElement 
           ]}
         />
       )}
+
+      <FieldGuide
+        message={
+          draft.currentDoseMg > 0
+            ? 'This dose stamps future shot logs and appears on your doctor report.'
+            : 'Skip is fine — you can set dose later from Shot or Settings before your next log.'
+        }
+        style={{ marginTop: 12 }}
+      />
 
       {draft.currentDoseMg > 0 ? (
         <Pressable

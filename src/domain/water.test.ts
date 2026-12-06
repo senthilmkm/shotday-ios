@@ -68,9 +68,13 @@ describe('water domain logic', () => {
 
       // 50 kg -> ~110 lb -> 55 oz -> clamped to min 64 oz
       expect(waterTargetOz(50, 'KG')).toBe(64);
+      // ml target uses the clinical 2,000 ml floor (not ozToMl(64)=1893)
+      expect(waterTargetMl(50, 'KG')).toBe(MIN_WATER_ML);
 
-      // 150 kg -> ~330 lb -> clamped to max 128 oz
+      // 150 kg -> ~330 lb -> clamped to max 128 oz (~3785 ml, under 3800 ceiling)
       expect(waterTargetOz(150, 'KG')).toBe(MAX_WATER_OZ);
+      expect(waterTargetMl(150, 'KG')).toBe(ozToMl(MAX_WATER_OZ));
+      expect(waterTargetMl(150, 'KG')).toBeLessThanOrEqual(MAX_WATER_ML);
     });
   });
 

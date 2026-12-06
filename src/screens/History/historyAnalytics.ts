@@ -67,9 +67,9 @@ export interface ProteinHitRateInfo {
  * day — counting an unfinished day would unfairly drag the rate down.
  *
  * Returns null only when no protein target is computable (no weight).
- * Otherwise always returns a sensible object — `days = 0` when the user
- * has no past food entries at all, in which case `rate` is null and the
- * UI can show "—" or a friendly empty state.
+ * Otherwise always returns a sensible object. Unlogged past days count as
+ * misses (`days` stays `windowDays`), so a fresh install with no food yet
+ * reads `0/14` / 0% — not a blank rate.
  *
  * Bug fix: previously included today as one of N days, making fresh
  * installs read as 0% even when the user had perfect adherence.

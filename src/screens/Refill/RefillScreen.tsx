@@ -5,6 +5,7 @@ import { X } from 'lucide-react-native';
 import React, { useMemo, useState } from 'react';
 import {
   Alert,
+  Keyboard,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -16,11 +17,14 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button } from '../../components/Button';
 import { DateTimePickerSheet } from '../../components/DateTimePickerSheet';
+import { padKeyboardProps } from '../../components/KeyboardDoneBar';
+import { NOT_MEDICAL_ADVICE_SHORT } from '../../copy/disclaimers';
 import { dateOnly } from '../../domain/dateMath';
 import { defaultDosesPerPen, refillStatus } from '../../domain/refill';
 import { useShotdayDb } from '../../hooks/useShotdayDb';
 import { useTheme } from '../../theme/ThemeProvider';
 import type { AppStackParamList } from '../../navigation/AppNavigator';
+import { parseLocaleNumber } from '../../utils/parseLocaleNumber';
 
 type Nav = NativeStackNavigationProp<AppStackParamList>;
 
@@ -50,17 +54,22 @@ export function RefillScreen(): React.ReactElement {
     [existing, db.injections, today],
   );
 
-  const dosesPerPenNum = parseInt(dosesPerPen, 10);
+  const dosesPerPenNum = Math.round(parseLocaleNumber(dosesPerPen));
   const validDoses = Number.isFinite(dosesPerPenNum) && dosesPerPenNum > 0;
-  const canSave = validDoses && filledDate !== null;
 
   const onSaveSetup = (): void => {
     if (!validDoses) {
-      Alert.alert('Invalid', 'Doses per pen must be a positive whole number.');
+      Alert.alert(
+        'Doses per pen needed',
+        'Enter a positive whole number so Shotday can estimate when you’ll run low.',
+      );
       return;
     }
     if (!filledDate) {
-      Alert.alert('Pick a date', 'Tap "Last filled" and choose when this pen was filled.');
+      Alert.alert(
+        'Last filled date needed',
+        'Tap “Last filled” and choose when this pen was filled — required for refill countdown.',
+      );
       return;
     }
     updateDb((prev) => {
@@ -221,8 +230,8 @@ export function RefillScreen(): React.ReactElement {
       </View>
       <ScrollView
         keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="on-drag"
-        contentContainerStyle={{ padding: theme.spacing.lg, paddingTop: 0 }}
+        keyboardDismissMode="interactive"
+        contentContainerStyle={{ padding: theme.spacing.lg, paddingTop: 0, paddingBottom: theme.spacing['2xl'] }}
       >
 
         {/* ─── Status pill (only if configured) ────────────── */}
@@ -298,6 +307,7 @@ export function RefillScreen(): React.ReactElement {
             placeholder="custom"
             placeholderTextColor={theme.colors.textMuted}
             accessibilityLabel="Custom doses per pen"
+            {...padKeyboardProps()}
             style={[
               styles.input,
               theme.typography.body,
@@ -393,7 +403,10 @@ export function RefillScreen(): React.ReactElement {
                 label="Turn on refill tracking"
                 fullWidth
                 size="lg"
-                onPress={onSaveSetup}
+                onPress={() => {
+                  Keyboard.dismiss();
+                  onSaveSetup();
+                }}
                 style={{ marginTop: 24 }}
               />
             );
@@ -409,15 +422,20 @@ export function RefillScreen(): React.ReactElement {
                   label="I picked up my refill"
                   fullWidth
                   size="lg"
-                  onPress={onMarkPickedUp}
+                  onPress={() => {
+                    Keyboard.dismiss();
+                    onMarkPickedUp();
+                  }}
                   style={{ marginTop: 24 }}
                 />
                 <Button
                   label="Save changes"
                   variant="secondary"
                   fullWidth
-                  disabled={!canSave}
-                  onPress={onSaveSetup}
+                  onPress={() => {
+                    Keyboard.dismiss();
+                    onSaveSetup();
+                  }}
                   style={{ marginTop: 12 }}
                 />
               </>
@@ -430,15 +448,20 @@ export function RefillScreen(): React.ReactElement {
                 label="Save changes"
                 fullWidth
                 size="lg"
-                disabled={!canSave}
-                onPress={onSaveSetup}
+                onPress={() => {
+                  Keyboard.dismiss();
+                  onSaveSetup();
+                }}
                 style={{ marginTop: 24 }}
               />
               <Button
                 label="I picked up my refill"
                 variant="secondary"
                 fullWidth
-                onPress={onMarkPickedUp}
+                onPress={() => {
+                  Keyboard.dismiss();
+                  onMarkPickedUp();
+                }}
                 style={{ marginTop: 12 }}
               />
             </>
@@ -485,6 +508,21 @@ export function RefillScreen(): React.ReactElement {
             style={{ marginTop: 12 }}
           />
         )}
+
+        <Text
+          style={[
+            theme.typography.caption,
+            {
+              color: theme.colors.textMuted,
+              textAlign: 'center',
+              lineHeight: 18,
+              marginTop: theme.spacing.lg,
+              paddingHorizontal: theme.spacing.sm,
+            },
+          ]}
+        >
+          {NOT_MEDICAL_ADVICE_SHORT}
+        </Text>
       </ScrollView>
 
       <DateTimePickerSheet

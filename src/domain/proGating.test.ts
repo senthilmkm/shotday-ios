@@ -3,6 +3,7 @@ import {
   FREE_FOREVER_SUMMARY,
   PRO_ONLY_FEATURES,
   PRO_PAYWALL_BENEFITS,
+  PRO_PAYWALL_BULLETS,
 } from './proGating';
 
 describe('pro gating contract', () => {
@@ -44,7 +45,7 @@ describe('pro gating contract', () => {
       'Daily tips that match your shot week',
       'Helpful reminders at the right time',
       'Weekly progress you can see',
-      'A report ready for your doctor visit',
+      'A PDF report ready for your doctor visit',
       'Unlimited Food Snap estimates',
     ]);
   });
@@ -54,6 +55,13 @@ describe('pro gating contract', () => {
     expect(FREE_FOREVER_SUMMARY.join(' ').toLowerCase()).toMatch(/food snap/);
     expect(FREE_FOREVER_SUMMARY.join(' ').toLowerCase()).not.toContain('doctor');
     expect(PRO_PAYWALL_BENEFITS.map((b) => b.title).join(' ').toLowerCase()).toMatch(/food snap/);
+  });
+
+  it('paywall bullets stay short and include Food Snap + Pro insights', () => {
+    expect(PRO_PAYWALL_BULLETS).toHaveLength(5);
+    expect(PRO_PAYWALL_BULLETS.join(' ').toLowerCase()).toMatch(/food snap/);
+    expect(PRO_PAYWALL_BULLETS.join(' ').toLowerCase()).toMatch(/pdf|calorie/);
+    expect(PRO_PAYWALL_BULLETS.join(' ').toLowerCase()).toMatch(/weekly progress|medication/);
   });
 });
 

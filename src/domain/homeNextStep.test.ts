@@ -2,10 +2,17 @@ import { buildHomeNextStep } from './homeNextStep';
 import { DEFAULT_PROFILE, EMPTY_DB, type ShotdayDb } from '../types/domain';
 
 function dbWith(partial: Partial<ShotdayDb>): ShotdayDb {
+  const baseProfile = {
+    ...DEFAULT_PROFILE,
+    onboardingComplete: true,
+    shotDay: 'SUNDAY' as const,
+    weight: 180,
+    weightUnit: 'LB' as const,
+  };
   return {
     ...EMPTY_DB,
-    profile: { ...DEFAULT_PROFILE, onboardingComplete: true, shotDay: 'SUNDAY' },
     ...partial,
+    profile: { ...baseProfile, ...(partial.profile ?? {}) },
   };
 }
 
@@ -14,6 +21,23 @@ describe('buildHomeNextStep', () => {
     const step = buildHomeNextStep(dbWith({ injections: [] }), new Date(2026, 8, 16));
     expect(step.action).toBe('SHOT');
     expect(step.headline.toLowerCase()).toContain('first shot');
+  });
+
+  it('asks for weight when profile weight is missing after a shot', () => {
+    const now = new Date(2026, 8, 16, 10, 0, 0);
+    const step = buildHomeNextStep(
+      dbWith({
+        profile: {
+          ...DEFAULT_PROFILE,
+          onboardingComplete: true,
+          shotDay: 'SUNDAY',
+          weight: 0,
+        },
+        injections: [{ id: '1', takenAt: now.toISOString(), zone: 'BELLY_UL', doseMg: 5 }],
+      }),
+      now,
+    );
+    expect(step.action).toBe('WEIGHT');
   });
 
   it('points to protein on shot day before fuel is logged', () => {
@@ -26,6 +50,7 @@ describe('buildHomeNextStep', () => {
     );
     expect(step.action).toBe('FOOD');
     expect(step.foodTab).toBe('PROTEIN');
+    expect(step.headline.toLowerCase()).toContain('protein');
   });
 
   it('advances to water after protein on shot day', () => {

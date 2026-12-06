@@ -4,6 +4,11 @@ import React, { useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Line, Polyline, Rect, Text as SvgText } from 'react-native-svg';
 import { MedicationLevelChart } from '../../components/MedicationLevelChart';
+import {
+  avgCaloriesOnLoggedDays,
+  calorieSeriesLastDays,
+  calorieWeekOverWeek,
+} from '../../domain/foodCalories';
 import { generateMedicationCurve } from '../../domain/medicationLevel';
 import type { AppStackParamList } from '../../navigation/AppNavigator';
 import { Lock } from 'lucide-react-native';
@@ -34,17 +39,19 @@ type Nav = NativeStackNavigationProp<AppStackParamList>;
 const CHART_WIDTH = 320;
 const CHART_HEIGHT = 160;
 const PROTEIN_WINDOW_DAYS = 14;
+const CALORIE_WINDOW_DAYS = 14;
 const SYMPTOM_RECENT_N = 12;
 const SYMPTOM_AVG_WINDOW_DAYS = 28;
 
 /**
- * Four at-a-glance charts plus a 4-cell stats strip.
+ * At-a-glance charts plus a 4-cell stats strip.
  *
  *   Stats:    avg days between shots · avg peak symptom · protein hit-rate · top zone
  *   Chart 1:  Active medication levels (last 30 days + forecast)
  *   Chart 2:  Symptom intensity trend (line, peak per check-in, last 12)
  *   Chart 3:  Protein vs target (bars, up to last 14 days, today in-progress)
- *   Chart 4:  Injection sites used (horizontal bars, all-time counts)
+ *   Chart 4:  Calories on logged days (bars, last 14; empty ≠ zero)
+ *   Chart 5:  Injection sites used (horizontal bars, all-time counts)
  */
 export function HistoryCharts({ db }: HistoryChartsProps): React.ReactElement {
   const theme = useTheme();
@@ -84,6 +91,43 @@ export function HistoryCharts({ db }: HistoryChartsProps): React.ReactElement {
     [db, today],
   );
   const proteinTakeaway = proteinTakeawayText(proteinData);
+
+  // ─── Calories (logged days only) ────────────────────────
+  const calorieSeries = useMemo(
+    () => calorieSeriesLastDays(db.foods, today, CALORIE_WINDOW_DAYS),
+    [db.foods, today],
+  );
+  const calorieAvg = useMemo(
+    () => avgCaloriesOnLoggedDays(db.foods, today, CALORIE_WINDOW_DAYS),
+    [db.foods, today],
+  );
+  const calorieWow = useMemo(() => calorieWeekOverWeek(db.foods, today), [db.foods, today]);
+  const calorieGoal = db.profile.dailyCalorieGoalKcal ?? null;
+  const calorieLoggedCount = calorieSeries.filter((p) => p.hasKcal).length;
+  const calorieYMax = Math.max(
+    calorieGoal && calorieGoal > 0 ? calorieGoal : 0,
+    ...calorieSeries.map((p) => (p.hasKcal ? p.calories : 0)),
+    1,
+  );
+  const calorieTakeaway = (() => {
+    if (calorieLoggedCount === 0) return null;
+    const parts: string[] = [];
+    if (calorieAvg != null) {
+      parts.push(`Avg ~${Math.round(calorieAvg)} kcal on ${calorieLoggedCount} logged day${calorieLoggedCount === 1 ? '' : 's'}.`);
+    }
+    if (calorieWow != null) {
+      const d = Math.round(calorieWow.delta);
+      parts.push(
+        d === 0
+          ? 'Similar to prior week.'
+          : `${d > 0 ? '+' : ''}${d} kcal vs prior week avg.`,
+      );
+    }
+    if (calorieGoal != null && calorieGoal > 0) {
+      parts.push(`Soft guide ${Math.round(calorieGoal).toLocaleString()} kcal.`);
+    }
+    return parts.join(' ') || null;
+  })();
 
   // ─── Site rotation ──────────────────────────────────────
   const zoneSeriesAll = useMemo(() => zoneCounts(db), [db]);
@@ -283,7 +327,60 @@ export function HistoryCharts({ db }: HistoryChartsProps): React.ReactElement {
         )}
       </ChartCard>
 
-      {/* ─── Chart 3: Site rotation ─────────────────────────── */}
+      {/* ─── Chart: Calories (logged days) ─────────────────── */}
+      <ChartCard
+        title={`Calories — last ${CALORIE_WINDOW_DAYS} days`}
+        takeaway={calorieTakeaway}
+        emptyMessage={
+          calorieLoggedCount === 0
+            ? 'Snap meals with calories on Fuel to see your trend. Empty days stay blank — not zero.'
+            : null
+        }
+        theme={theme}
+      >
+        {calorieLoggedCount > 0 && (
+          <BarChart
+            values={calorieSeries.map((p) => (p.hasKcal ? p.calories : 0))}
+            width={CHART_WIDTH}
+            height={CHART_HEIGHT}
+            ymin={0}
+            ymax={calorieYMax}
+            barColors={calorieSeries.map((p) => {
+              if (!p.hasKcal) return theme.colors.surfaceMuted;
+              if (p.isToday) return theme.colors.primary;
+              return theme.colors.primary + '88';
+            })}
+            baselineColor={theme.colors.border}
+            textColor={theme.colors.textMuted}
+            highlightFractions={
+              calorieGoal != null && calorieGoal > 0
+                ? [Math.min(1, calorieGoal / calorieYMax)]
+                : []
+            }
+            highlightColor={theme.colors.primary}
+            highlightLabel={
+              calorieGoal != null && calorieGoal > 0
+                ? String(Math.round(calorieGoal))
+                : undefined
+            }
+            yMaxLabel={String(Math.round(calorieYMax))}
+            yMinLabel="0"
+          />
+        )}
+        {calorieLoggedCount > 0 && (
+          <Text
+            style={[
+              theme.typography.caption,
+              { color: theme.colors.textMuted, marginTop: 8, textAlign: 'center', lineHeight: 16 },
+            ]}
+          >
+            Faded bars mean no calories logged that day — not a zero-calorie day. Protein still comes
+            first on Fuel.
+          </Text>
+        )}
+      </ChartCard>
+
+      {/* ─── Chart: Site rotation ─────────────────────────── */}
       <ChartCard
         title="Injection sites used"
         takeaway={zoneTakeaway}
@@ -485,6 +582,8 @@ interface BarChartProps {
   /** Fractions in [0,1] of the y-axis to draw a horizontal highlight line at. */
   highlightFractions?: number[];
   highlightColor?: string;
+  /** Label at the highlight line (protein uses "100%"; calories use goal kcal). */
+  highlightLabel?: string;
   /** Optional override for the y-axis labels (defaults to numeric ymin/ymax). */
   yMinLabel?: string;
   yMaxLabel?: string;
@@ -501,6 +600,7 @@ function BarChart({
   textColor,
   highlightFractions = [],
   highlightColor,
+  highlightLabel = '100%',
   yMinLabel,
   yMaxLabel,
 }: BarChartProps): React.ReactElement | null {
@@ -548,7 +648,7 @@ function BarChart({
           fill={highlightColor ?? textColor}
           textAnchor="end"
         >
-          100%
+          {highlightLabel}
         </SvgText>
       ) : (
         <SvgText

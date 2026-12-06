@@ -47,8 +47,9 @@ export function OnboardingNavigator(): React.ReactElement {
           name="Paywall"
           component={PaywallScreen}
           options={{
-            presentation: 'modal',
-            animation: 'slide_from_bottom',
+            // Card (not modal): Root can swap to AppNavigator cleanly when
+            // Skip sets onboardingComplete. Modal + tree unmount often ate taps.
+            animation: 'slide_from_right',
             gestureEnabled: true,
           }}
         />

@@ -1,10 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import {
   Alert,
+  Keyboard,
   KeyboardAvoidingView,
   Modal,
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -13,8 +15,11 @@ import {
 import { useBottomSafePad } from '../hooks/useBottomSafePad';
 import { useTheme } from '../theme/ThemeProvider';
 import type { WeightUnit } from '../types/domain';
+import { parseLocaleNumber } from '../utils/parseLocaleNumber';
 import { Button } from './Button';
 import { Chip } from './Chip';
+import { FieldGuide } from './FieldGuide';
+import { padKeyboardProps, textKeyboardProps } from './KeyboardDoneBar';
 
 interface AddWeightSheetProps {
   visible: boolean;
@@ -44,13 +49,37 @@ export function AddWeightSheet({
     setNote('');
   }, [initialUnit, initialWeight, visible]);
 
+  const parsed = parseLocaleNumber(weightStr);
+  const weightValid = Number.isFinite(parsed) && parsed > 0;
+  const weightLooksOdd =
+    weightValid &&
+    ((unit === 'LB' && (parsed < 70 || parsed > 500)) ||
+      (unit === 'KG' && (parsed < 30 || parsed > 230)));
+
   const handleSave = (): void => {
-    const weight = parseFloat(weightStr);
-    if (!Number.isFinite(weight) || weight <= 0) {
-      Alert.alert('Invalid weight', 'Enter a positive number.');
+    if (!weightValid) {
+      Alert.alert(
+        'Weight needed',
+        'Enter a positive weight so protein/water targets and your doctor report stay accurate.',
+      );
       return;
     }
-    onSave(weight, unit, note.trim() || undefined);
+    const save = (): void => {
+      Keyboard.dismiss();
+      onSave(parsed, unit, note.trim() || undefined);
+    };
+    if (weightLooksOdd) {
+      Alert.alert(
+        'Does this look right?',
+        `${parsed} ${unit === 'LB' ? 'lb' : 'kg'} seems unusual. Save anyway?`,
+        [
+          { text: 'Edit', style: 'cancel' },
+          { text: 'Save', onPress: save },
+        ],
+      );
+      return;
+    }
+    save();
   };
 
   return (
@@ -77,66 +106,98 @@ export function AddWeightSheet({
           ]}
           accessibilityViewIsModal
         >
-          <Text style={[theme.typography.title, { color: theme.colors.text }]}>
-            Add weight
-          </Text>
-          <Text style={[theme.typography.caption, { color: theme.colors.textMuted, marginTop: 4 }]}>
-            Log once per shot cycle so Weekly Progress and Doctor Report can show a real trend.
-          </Text>
+          <ScrollView
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="interactive"
+            bounces={false}
+            contentContainerStyle={{ paddingBottom: 4 }}
+          >
+            <Text style={[theme.typography.title, { color: theme.colors.text }]}>
+              Add weight
+            </Text>
+            <Text style={[theme.typography.caption, { color: theme.colors.textMuted, marginTop: 4 }]}>
+              Log once per shot cycle so Weekly Progress and Doctor Report can show a real trend.
+            </Text>
 
-          <Text style={[theme.typography.captionMedium, { color: theme.colors.textMuted, marginTop: 20, marginBottom: 8 }]}>
-            CURRENT WEIGHT
-          </Text>
-          <View style={styles.weightRow}>
+            <Text style={[theme.typography.captionMedium, { color: theme.colors.textMuted, marginTop: 20, marginBottom: 8 }]}>
+              CURRENT WEIGHT
+            </Text>
+            <View style={styles.weightRow}>
+              <TextInput
+                value={weightStr}
+                onChangeText={setWeightStr}
+                keyboardType="decimal-pad"
+                placeholder={unit === 'LB' ? '203.5' : '92.3'}
+                placeholderTextColor={theme.colors.textMuted}
+                accessibilityLabel="Current weight"
+                {...padKeyboardProps()}
+                style={[
+                  styles.weightInput,
+                  theme.typography.hero,
+                  {
+                    color: theme.colors.text,
+                    backgroundColor: theme.colors.surface,
+                    borderColor:
+                      weightStr.length > 0 && !weightValid
+                        ? theme.colors.warning
+                        : theme.colors.border,
+                    borderRadius: theme.radii.lg,
+                  },
+                ]}
+                maxLength={6}
+              />
+              <View style={styles.unitCol}>
+                <Chip label="lb" selected={unit === 'LB'} onPress={() => setUnit('LB')} />
+                <Chip label="kg" selected={unit === 'KG'} onPress={() => setUnit('KG')} />
+              </View>
+            </View>
+            <FieldGuide
+              required={!weightValid}
+              message={
+                !weightValid
+                  ? 'Required — used for protein/water goals and doctor-report trends.'
+                  : weightLooksOdd
+                    ? 'That number looks unusual — double-check before saving.'
+                    : 'Saved to your log and used for Fuel targets + doctor reports.'
+              }
+            />
+
+            <Text style={[theme.typography.captionMedium, { color: theme.colors.textMuted, marginTop: 18, marginBottom: 8 }]}>
+              NOTE OPTIONAL
+            </Text>
             <TextInput
-              value={weightStr}
-              onChangeText={setWeightStr}
-              keyboardType="decimal-pad"
-              placeholder={unit === 'LB' ? '203.5' : '92.3'}
+              value={note}
+              onChangeText={setNote}
+              placeholder="Morning weight, doctor office, etc."
               placeholderTextColor={theme.colors.textMuted}
-              accessibilityLabel="Current weight"
+              accessibilityLabel="Weight note"
+              {...textKeyboardProps()}
               style={[
-                styles.weightInput,
-                theme.typography.hero,
+                styles.noteInput,
+                theme.typography.body,
                 {
                   color: theme.colors.text,
                   backgroundColor: theme.colors.surface,
                   borderColor: theme.colors.border,
-                  borderRadius: theme.radii.lg,
+                  borderRadius: theme.radii.md,
                 },
               ]}
-              maxLength={6}
+              maxLength={80}
             />
-            <View style={styles.unitCol}>
-              <Chip label="lb" selected={unit === 'LB'} onPress={() => setUnit('LB')} />
-              <Chip label="kg" selected={unit === 'KG'} onPress={() => setUnit('KG')} />
-            </View>
-          </View>
 
-          <Text style={[theme.typography.captionMedium, { color: theme.colors.textMuted, marginTop: 18, marginBottom: 8 }]}>
-            NOTE OPTIONAL
-          </Text>
-          <TextInput
-            value={note}
-            onChangeText={setNote}
-            placeholder="Morning weight, doctor office, etc."
-            placeholderTextColor={theme.colors.textMuted}
-            accessibilityLabel="Weight note"
-            style={[
-              styles.noteInput,
-              theme.typography.body,
-              {
-                color: theme.colors.text,
-                backgroundColor: theme.colors.surface,
-                borderColor: theme.colors.border,
-                borderRadius: theme.radii.md,
-              },
-            ]}
-            maxLength={80}
-          />
-
-          <Button label="Save weight" fullWidth size="lg" onPress={handleSave} style={{ marginTop: 18 }} />
-          <Button label="Cancel" variant="ghost" fullWidth haptic={false} onPress={onClose} style={{ marginTop: 8 }} />
+            <Button label="Save weight" fullWidth size="lg" onPress={handleSave} style={{ marginTop: 18 }} />
+            <Button
+              label="Cancel"
+              variant="ghost"
+              fullWidth
+              haptic={false}
+              onPress={() => {
+                Keyboard.dismiss();
+                onClose();
+              }}
+              style={{ marginTop: 8 }}
+            />
+          </ScrollView>
         </View>
       </KeyboardAvoidingView>
     </Modal>

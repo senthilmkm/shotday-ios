@@ -34,10 +34,10 @@ export function IntensityRow({ label, value, onChange }: IntensityRowProps): Rea
   };
 
   return (
-    <View style={[styles.row, { paddingVertical: theme.spacing.md }]}>
+    <View style={[styles.row, { paddingVertical: 6 }]}>
       <View style={styles.headerRow}>
-        <Text style={[theme.typography.bodyMedium, { color: theme.colors.text }]}>{label}</Text>
-        <Text style={[theme.typography.caption, { color: theme.colors.textMuted }]}>
+        <Text style={[theme.typography.captionMedium, { color: theme.colors.text }]}>{label}</Text>
+        <Text style={[theme.typography.caption, { color: theme.colors.textMuted, fontSize: 11 }]}>
           {INTENSITY_LABELS[value]}
         </Text>
       </View>
@@ -51,25 +51,31 @@ export function IntensityRow({ label, value, onChange }: IntensityRowProps): Rea
               accessibilityRole="button"
               accessibilityLabel={`${label} ${INTENSITY_LABELS[rank]}`}
               accessibilityState={{ selected: isCurrent }}
-              hitSlop={6}
+              hitSlop={12}
               onPress={() => {
                 Haptics.selectionAsync().catch(() => {});
                 onChange(rank);
               }}
               style={({ pressed }) => [
-                styles.dot,
-                {
-                  backgroundColor: filled ? colorFor(rank) : 'transparent',
-                  borderColor: filled
-                    ? colorFor(rank)
-                    : isCurrent
-                      ? theme.colors.text
-                      : theme.colors.border,
-                  borderWidth: isCurrent ? 2.5 : 2,
-                  transform: [{ scale: pressed ? 0.92 : 1 }],
-                },
+                styles.dotHit,
+                { opacity: pressed ? 0.7 : 1 },
               ]}
-            />
+            >
+              <View
+                style={[
+                  styles.dot,
+                  {
+                    backgroundColor: filled ? colorFor(rank) : 'transparent',
+                    borderColor: filled
+                      ? colorFor(rank)
+                      : isCurrent
+                        ? theme.colors.text
+                        : theme.colors.border,
+                    borderWidth: isCurrent ? 1.5 : 1,
+                  },
+                ]}
+              />
+            </Pressable>
           );
         })}
       </View>
@@ -83,16 +89,24 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'baseline',
-    marginBottom: 8,
+    marginBottom: 4,
   },
   dotRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  /** Larger press target around the tiny visual dot. */
+  dotHit: {
+    width: 36,
+    height: 28,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   dot: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    borderWidth: 2,
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+    borderWidth: 1,
   },
 });

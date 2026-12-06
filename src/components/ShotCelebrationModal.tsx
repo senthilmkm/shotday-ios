@@ -69,8 +69,8 @@ export function ShotCelebrationModal({
 
           <Text style={[theme.typography.body, { color: theme.colors.textMuted, textAlign: 'center', marginTop: 6, lineHeight: 20 }]}>
             {weekCount <= 1
-              ? 'Nice start. Next up on Home: protein and water while appetite is quiet.'
-              : 'Consistency protects your progress. Next on Home: protein, water, and how you feel.'}
+              ? 'Nice start. Home will walk you through what’s next — weight if needed, then protein and water.'
+              : 'Consistency protects your progress. Home shows the next detail to complete today.'}
           </Text>
 
           {/* Dose & Site Recap */}

@@ -13,25 +13,32 @@ export const navigationRef = createNavigationContainerRef<AppStackParamList>();
 
 /**
  * Route the user to the appropriate destination for a tapped
- * notification. Defensive about navigation readiness — if the
- * container isn't mounted yet (e.g. cold launch racing the listener)
- * we silently skip; the user lands on Home which is the safe default.
+ * notification. Retries briefly when the container isn't ready yet
+ * (cold launch racing the notification listener).
  */
 export function navigateFromNotification(category: string): void {
-  if (!navigationRef.isReady()) return;
-  switch (category) {
-    case 'SHOT_REMINDER':
-      // The Shot tab already pins the "Log injection" CTA; no need
-      // to push anything else.
-      navigationRef.navigate('MainTabs', { screen: 'Shot' });
-      return;
-    case 'SIDE_EFFECT_PROMPT':
-      navigationRef.navigate('MainTabs', { screen: 'Symptoms' });
-      return;
-    case 'REFILL_NUDGE':
-      navigationRef.navigate('Refill');
-      return;
-    default:
-      navigationRef.navigate('MainTabs', { screen: 'Home' });
-  }
+  const go = (): boolean => {
+    if (!navigationRef.isReady()) return false;
+    switch (category) {
+      case 'SHOT_REMINDER':
+        navigationRef.navigate('MainTabs', { screen: 'Shot' });
+        return true;
+      case 'SIDE_EFFECT_PROMPT':
+        navigationRef.navigate('MainTabs', { screen: 'Symptoms' });
+        return true;
+      case 'REFILL_NUDGE':
+        navigationRef.navigate('Refill');
+        return true;
+      default:
+        navigationRef.navigate('MainTabs', { screen: 'Home' });
+        return true;
+    }
+  };
+
+  if (go()) return;
+  let tries = 0;
+  const timer = setInterval(() => {
+    tries += 1;
+    if (go() || tries >= 40) clearInterval(timer);
+  }, 250);
 }

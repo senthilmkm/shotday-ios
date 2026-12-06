@@ -5,6 +5,7 @@ import { X } from 'lucide-react-native';
 import React, { useMemo, useState } from 'react';
 import {
   Alert,
+  Keyboard,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -17,6 +18,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button } from '../../components/Button';
+import { padKeyboardProps } from '../../components/KeyboardDoneBar';
 import { useBottomSafePad } from '../../hooks/useBottomSafePad';
 import { DOSE_CHANGE_DISCLAIMER } from '../../copy/disclaimers';
 import {
@@ -32,6 +34,7 @@ import { useShotdayDb } from '../../hooks/useShotdayDb';
 import { useTheme } from '../../theme/ThemeProvider';
 import type { DoseRung } from '../../types/domain';
 import type { AppStackParamList } from '../../navigation/AppNavigator';
+import { parseLocaleNumber } from '../../utils/parseLocaleNumber';
 
 type Nav = NativeStackNavigationProp<AppStackParamList>;
 
@@ -129,7 +132,7 @@ export function DoseLadderScreen(): React.ReactElement {
   };
 
   const onSaveCustom = (): void => {
-    const val = parseFloat(customMg);
+    const val = parseLocaleNumber(customMg);
     if (!Number.isFinite(val) || val <= 0) {
       Alert.alert('Invalid', `Enter a positive number of ${customUnit === 'MG' ? 'milligrams' : 'units'}.`);
       return;
@@ -174,7 +177,11 @@ export function DoseLadderScreen(): React.ReactElement {
           <X size={18} color={theme.colors.text} strokeWidth={2} />
         </Pressable>
       </View>
-      <ScrollView contentContainerStyle={{ padding: theme.spacing.lg, paddingTop: 0 }}>
+      <ScrollView
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="interactive"
+        contentContainerStyle={{ padding: theme.spacing.lg, paddingTop: 0, paddingBottom: theme.spacing['2xl'] }}
+      >
 
         {/* ─── Eligibility / off-ladder banner ──────────────── */}
         <View
@@ -213,7 +220,7 @@ export function DoseLadderScreen(): React.ReactElement {
                 ? 'PICK A STARTING DOSE'
                 : eligible
                   ? 'WHEN YOU’RE READY'
-                  : `${daysToBump} DAYS ON THIS DOSE`}
+                  : `${daysToBump} DAY${daysToBump === 1 ? '' : 'S'} LEFT ON THIS DOSE`}
           </Text>
           <Text style={[theme.typography.body, { color: theme.colors.text, marginTop: 4 }]}>
             {stranded
@@ -429,6 +436,7 @@ export function DoseLadderScreen(): React.ReactElement {
               placeholderTextColor={theme.colors.textMuted}
               keyboardType="decimal-pad"
               accessibilityLabel={customUnit === 'MG' ? 'Custom dose in milligrams' : 'Custom dose in syringe units'}
+              {...padKeyboardProps()}
               style={[
                 styles.modalInput,
                 theme.typography.body,
@@ -442,13 +450,25 @@ export function DoseLadderScreen(): React.ReactElement {
             <Text style={[theme.typography.caption, { color: theme.colors.textMuted, marginTop: 6, textAlign: 'center' }]}>
               {customUnit === 'MG' ? 'milligrams (mg)' : 'insulin syringe units (e.g. U-100 mark)'}
             </Text>
-            <Button label="Save" fullWidth size="lg" onPress={onSaveCustom} style={{ marginTop: 16 }} />
+            <Button
+              label="Save"
+              fullWidth
+              size="lg"
+              onPress={() => {
+                Keyboard.dismiss();
+                onSaveCustom();
+              }}
+              style={{ marginTop: 16 }}
+            />
             <Button
               label="Cancel"
               variant="ghost"
               fullWidth
               haptic={false}
-              onPress={() => setCustomOpen(false)}
+              onPress={() => {
+                Keyboard.dismiss();
+                setCustomOpen(false);
+              }}
               style={{ marginTop: 8 }}
             />
           </View>

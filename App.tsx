@@ -5,11 +5,13 @@ import { ActivityIndicator, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ErrorBoundary } from './src/components/ErrorBoundary';
+import { KeyboardDoneBar } from './src/components/KeyboardDoneBar';
 import { configureIap } from './src/iap/iap';
 import { AppNavigator } from './src/navigation/AppNavigator';
 import { navigationRef } from './src/navigation/navigationRef';
 import { OnboardingNavigator } from './src/screens/Onboarding/OnboardingNavigator';
 import { ShotdayDbProvider, useShotdayDb } from './src/hooks/useShotdayDb';
+import { useProEntitlementSync } from './src/hooks/useProEntitlementSync';
 import { useNotificationSync } from './src/notifications/useNotificationSync';
 import { ThemeProvider, useTheme } from './src/theme/ThemeProvider';
 
@@ -17,6 +19,7 @@ function Root(): React.ReactElement {
   const theme = useTheme();
   const { hydrated, db } = useShotdayDb();
   useNotificationSync();
+  useProEntitlementSync();
 
   if (!hydrated) {
     return (
@@ -63,6 +66,7 @@ function ThemedRoot(): React.ReactElement {
           instead of a blank app. */}
       <ErrorBoundary>
         <Root />
+        <KeyboardDoneBar />
       </ErrorBoundary>
     </ThemeProvider>
   );

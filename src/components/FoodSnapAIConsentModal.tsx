@@ -33,10 +33,11 @@ export function FoodSnapAIConsentModal({
 
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onDecline}>
+      {/* pageSheet already clears the status bar — only pad the home indicator. */}
       <View
         style={[
           styles.flex,
-          { backgroundColor: theme.colors.bg, paddingTop: insets.top + 12, paddingBottom: insets.bottom + 12 },
+          { backgroundColor: theme.colors.bg, paddingTop: 16, paddingBottom: Math.max(insets.bottom, 12) },
         ]}
       >
         <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 24 }}>
@@ -115,7 +116,9 @@ export function FoodSnapAIConsentModal({
           <Pressable
             onPress={() => Linking.openURL(PRIVACY_URL).catch(() => {})}
             accessibilityRole="link"
-            style={{ marginTop: 8, marginBottom: 16 }}
+            accessibilityLabel="Read Shotday Privacy Policy"
+            hitSlop={8}
+            style={{ marginTop: 8, marginBottom: 16, minHeight: 44, justifyContent: 'center' }}
           >
             <Text style={[theme.typography.bodyMedium, { color: theme.colors.primary }]}>
               Read Shotday Privacy Policy ›

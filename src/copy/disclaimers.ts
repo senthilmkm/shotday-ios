@@ -6,9 +6,9 @@
 // apps for clear "not medical advice" language; tweak with care.
 
 /**
- * One-line tag used as a footer on screens where the user is making a
- * decision that influences their treatment (dose ladder, side-effect
- * log, refill setup, paywall, settings about). Short, low-friction.
+ * One-line tag used as a footer on health-adjacent surfaces (dose ladder,
+ * side-effect log, refill, paywall, weekly progress, settings about).
+ * Short, low-friction. Keep wording consistent for App Review.
  */
 export const NOT_MEDICAL_ADVICE_SHORT =
   'Shotday is a tracking tool, not medical advice. Talk to your doctor before changing your dose.';

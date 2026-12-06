@@ -3,6 +3,7 @@ import React from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useTheme } from '../theme/ThemeProvider';
 import { APPLE_TRIAL_LABEL } from '../domain/entitlement';
+import { Button } from './Button';
 
 interface FirstShotTrialSheetProps {
   visible: boolean;
@@ -74,40 +75,12 @@ export function FirstShotTrialSheet({
           </Text>
 
           <View style={styles.actions}>
-            <Pressable
-              onPress={onNotNow}
-              accessibilityRole="button"
-              accessibilityLabel="Not now, keep logging free"
-              style={({ pressed }) => [
-                styles.secondaryButton,
-                {
-                  borderColor: theme.colors.border,
-                  borderRadius: theme.radii.full,
-                  opacity: pressed ? 0.7 : 1,
-                },
-              ]}
-            >
-              <Text style={[theme.typography.captionMedium, { color: theme.colors.text }]}>
-                Not now
-              </Text>
-            </Pressable>
-            <Pressable
-              onPress={onStartTrial}
-              accessibilityRole="button"
-              accessibilityLabel={`Start ${APPLE_TRIAL_LABEL}`}
-              style={({ pressed }) => [
-                styles.primaryButton,
-                {
-                  backgroundColor: theme.colors.primary,
-                  borderRadius: theme.radii.full,
-                  opacity: pressed ? 0.82 : 1,
-                },
-              ]}
-            >
-              <Text style={[theme.typography.captionMedium, { color: theme.colors.onPrimary }]}>
-                Start {APPLE_TRIAL_LABEL}
-              </Text>
-            </Pressable>
+            <View style={styles.actionSlot}>
+              <Button label="Not now" variant="secondary" fullWidth haptic={false} onPress={onNotNow} />
+            </View>
+            <View style={styles.actionSlot}>
+              <Button label={`Start ${APPLE_TRIAL_LABEL}`} fullWidth onPress={onStartTrial} />
+            </View>
           </View>
 
           <Text
@@ -160,17 +133,7 @@ const styles = StyleSheet.create({
     marginTop: 18,
     alignSelf: 'stretch',
   },
-  secondaryButton: {
+  actionSlot: {
     flex: 1,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 11,
-  },
-  primaryButton: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 11,
   },
 });

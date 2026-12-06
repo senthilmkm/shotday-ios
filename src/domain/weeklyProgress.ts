@@ -56,13 +56,16 @@ export interface ProgressWindow {
   end: Date;
 }
 
-const MS_PER_DAY = 24 * 60 * 60 * 1000;
 const TREND_THRESHOLD = 0.3;
 
 export function summarizeWeeklyProgress(db: ShotdayDb, now: Date): WeeklyProgress {
   const currentWindow = currentShotWindow(db.profile.shotDay, now);
+  // Calendar arithmetic (not raw ms) so DST spring/fall does not shift the
+  // previous window off midnight or stretch it to 8 local days.
+  const previousStart = new Date(currentWindow.start);
+  previousStart.setDate(previousStart.getDate() - 7);
   const previousWindow = {
-    start: new Date(currentWindow.start.getTime() - 7 * MS_PER_DAY),
+    start: previousStart,
     end: currentWindow.start,
   };
 
@@ -107,7 +110,8 @@ function summarizeShot(
     };
   }
 
-  const current = injectionsInWindow(injections, window).sort(byTakenAtAsc);
+  // Include the day before shot day so an early evening injection still counts.
+  const current = injectionsInWindow(injections, window, { earlyDays: 1 }).sort(byTakenAtAsc);
   if (current.length === 0) {
     const daysSinceExpected = Math.max(0, calendarDaysBetween(window.start, now));
     return {
@@ -126,11 +130,11 @@ function summarizeShot(
   }
 
   const first = current[0]!;
-  const daysLate = Math.max(0, calendarDaysBetween(window.start, new Date(first.takenAt)));
-  if (daysLate === 0) {
+  const daysLate = calendarDaysBetween(window.start, new Date(first.takenAt));
+  if (daysLate <= 0) {
     return {
       status: 'ON_TIME',
-      label: 'Shot logged on time',
+      label: daysLate < 0 ? 'Shot logged a day early' : 'Shot logged on time',
       detail: `Logged on ${formatShortDate(first.takenAt)}.`,
       takenAt: first.takenAt,
       daysLate: 0,
@@ -360,10 +364,17 @@ function averagePeakInWindow(
   return { average: Math.round(average * 10) / 10, count: peaks.length };
 }
 
-function injectionsInWindow(injections: Injection[], window: ProgressWindow): Injection[] {
+function injectionsInWindow(
+  injections: Injection[],
+  window: ProgressWindow,
+  opts?: { earlyDays?: number },
+): Injection[] {
+  const earlyDays = opts?.earlyDays ?? 0;
+  const start = new Date(window.start);
+  if (earlyDays > 0) start.setDate(start.getDate() - earlyDays);
   return injections.filter((injection) => {
     const t = new Date(injection.takenAt).getTime();
-    return t >= window.start.getTime() && t < window.end.getTime();
+    return t >= start.getTime() && t < window.end.getTime();
   });
 }
 

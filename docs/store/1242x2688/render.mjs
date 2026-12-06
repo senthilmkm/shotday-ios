@@ -1,4 +1,4 @@
-// Renders screens.html -> 10 App Store PNGs (1242x2688).
+// Renders screens.html -> App Store PNGs (1242x2688).
 //
 // Setup (once, inside this folder; do NOT add to the app's package.json):
 //   npm install puppeteer-core --no-save
@@ -42,6 +42,7 @@ const OUTPUTS = [
   ['shot-08', 'screenshot-08-history-1242x2688.png'],
   ['shot-09', 'screenshot-09-paywall-1242x2688.png'],
   ['shot-10', 'screenshot-10-privacy-1242x2688.png'],
+  ['shot-11', 'screenshot-11-weekly-progress-1242x2688.png'],
 ];
 
 const WIDTH = 1242;

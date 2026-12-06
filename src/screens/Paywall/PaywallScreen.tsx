@@ -1,6 +1,6 @@
 import { useNavigation, useRoute } from '@react-navigation/native';
 import * as Haptics from 'expo-haptics';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -14,6 +14,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button } from '../../components/Button';
 import { CircleBackButton } from '../../components/CircleBackButton';
+import { NOT_MEDICAL_ADVICE_SHORT } from '../../copy/disclaimers';
 import {
   MANAGE_SUBSCRIPTIONS_URL,
   NOTHING_DUE_TODAY,
@@ -23,7 +24,7 @@ import {
   TERMS_URL,
 } from '../../copy/subscription';
 import { APPLE_TRIAL_LABEL, computeEntitlement } from '../../domain/entitlement';
-import { FREE_FOREVER_SUMMARY, PRO_PAYWALL_BENEFITS } from '../../domain/proGating';
+import { FREE_FOREVER_SUMMARY, PRO_PAYWALL_BULLETS } from '../../domain/proGating';
 import { useShotdayDb } from '../../hooks/useShotdayDb';
 import {
   fetchProducts,
@@ -44,10 +45,16 @@ export function PaywallScreen(): React.ReactElement {
   const theme = useTheme();
   const navigation = useNavigation();
   const route = useRoute();
-  const fromOnboarding = Boolean(
+  const { db, updateDb } = useShotdayDb();
+  const finishingRef = useRef(false);
+
+  // Prefer route param; fall back to incomplete profile so Skip always
+  // exits setup even if params were dropped on a remount / modal edge case.
+  const fromOnboardingParam = Boolean(
     (route.params as PaywallParams | undefined)?.fromOnboarding,
   );
-  const { db, updateDb } = useShotdayDb();
+  const fromOnboarding = fromOnboardingParam || !db.profile.onboardingComplete;
+
   const [products, setProducts] = useState<SubscriptionProduct[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -56,25 +63,35 @@ export function PaywallScreen(): React.ReactElement {
 
   const ent = computeEntitlement(db.profile, new Date());
 
-  const finishOnboardingIfNeeded = (): void => {
-    if (!fromOnboarding) return;
-    updateDb((prev) => ({
-      ...prev,
-      profile: {
-        ...prev.profile,
-        onboardingComplete: true,
-        hasSeenOnboardingPaywall: true,
-      },
-    }));
-  };
+  const completeOnboarding = useCallback((): void => {
+    if (finishingRef.current) return;
+    finishingRef.current = true;
+    updateDb((prev) => {
+      if (prev.profile.onboardingComplete && prev.profile.hasSeenOnboardingPaywall) {
+        return prev;
+      }
+      return {
+        ...prev,
+        profile: {
+          ...prev.profile,
+          onboardingComplete: true,
+          hasSeenOnboardingPaywall: true,
+        },
+      };
+    });
+  }, [updateDb]);
 
-  const dismiss = (): void => {
-    finishOnboardingIfNeeded();
-    if (!fromOnboarding && navigation.canGoBack()) {
+  const dismiss = useCallback((): void => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    if (!db.profile.onboardingComplete) {
+      // Root swaps OnboardingNavigator → AppNavigator when this flips.
+      completeOnboarding();
+      return;
+    }
+    if (navigation.canGoBack()) {
       navigation.goBack();
     }
-    // fromOnboarding: Root swaps to AppNavigator when onboardingComplete flips.
-  };
+  }, [completeOnboarding, db.profile.onboardingComplete, navigation]);
 
   const loadProducts = async (): Promise<void> => {
     setLoading(true);
@@ -113,6 +130,15 @@ export function PaywallScreen(): React.ReactElement {
     });
   }, [fromOnboarding, updateDb]);
 
+  // Swipe-dismiss / back must also finish onboarding — never trap on SetupComplete.
+  useEffect(() => {
+    if (db.profile.onboardingComplete) return;
+    const unsub = navigation.addListener('beforeRemove', () => {
+      completeOnboarding();
+    });
+    return unsub;
+  }, [completeOnboarding, db.profile.onboardingComplete, navigation]);
+
   const onPurchase = async (): Promise<void> => {
     if (!selectedId) return;
     if (!isIapAvailable()) {
@@ -124,23 +150,23 @@ export function PaywallScreen(): React.ReactElement {
     const result = await purchaseProduct(selectedId);
     setPurchasing(false);
     if (result.success && result.proUntil) {
+      const finishing = !db.profile.onboardingComplete;
       updateDb((prev) => ({
         ...prev,
         profile: {
           ...prev.profile,
           proUntil: result.proUntil,
-          onboardingComplete: fromOnboarding ? true : prev.profile.onboardingComplete,
-          hasSeenOnboardingPaywall: fromOnboarding
-            ? true
-            : prev.profile.hasSeenOnboardingPaywall,
+          onboardingComplete: finishing ? true : prev.profile.onboardingComplete,
+          hasSeenOnboardingPaywall: finishing ? true : prev.profile.hasSeenOnboardingPaywall,
         },
       }));
+      if (finishing) finishingRef.current = true;
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
       Alert.alert('Welcome to Pro', 'Thanks for supporting Shotday.', [
         {
           text: 'OK',
           onPress: () => {
-            if (!fromOnboarding && navigation.canGoBack()) navigation.goBack();
+            if (!finishing && navigation.canGoBack()) navigation.goBack();
           },
         },
       ]);
@@ -154,22 +180,22 @@ export function PaywallScreen(): React.ReactElement {
     const result = await restorePurchases();
     setRestoring(false);
     if (result.success && result.proUntil) {
+      const finishing = !db.profile.onboardingComplete;
       updateDb((prev) => ({
         ...prev,
         profile: {
           ...prev.profile,
           proUntil: result.proUntil,
-          onboardingComplete: fromOnboarding ? true : prev.profile.onboardingComplete,
-          hasSeenOnboardingPaywall: fromOnboarding
-            ? true
-            : prev.profile.hasSeenOnboardingPaywall,
+          onboardingComplete: finishing ? true : prev.profile.onboardingComplete,
+          hasSeenOnboardingPaywall: finishing ? true : prev.profile.hasSeenOnboardingPaywall,
         },
       }));
+      if (finishing) finishingRef.current = true;
       Alert.alert('Restored', 'Your subscription is active again.', [
         {
           text: 'OK',
           onPress: () => {
-            if (!fromOnboarding && navigation.canGoBack()) navigation.goBack();
+            if (!finishing && navigation.canGoBack()) navigation.goBack();
           },
         },
       ]);
@@ -193,10 +219,10 @@ export function PaywallScreen(): React.ReactElement {
   const hasIntroTrial = Boolean(selectedProduct?.introLabel);
   const headline = isPro ? 'You’re Pro' : 'Unlock Shotday Pro';
   const description = isPro
-    ? 'Thanks. You’re helping keep Shotday private, account-free, and ad-free.'
+    ? 'Thanks for supporting private, ad-free logging.'
     : fromOnboarding
-      ? `Logging stays free forever. Try Pro free for 7 days — including unlimited Food Snap — or skip and log your first shot.`
-      : `Logging stays free forever. Pro adds weekly insights, reminders, reports, and unlimited Food Snap — with a ${APPLE_TRIAL_LABEL} via Apple when you subscribe.`;
+      ? 'Logging stays free. Try Pro free for 7 days — or skip and log your first shot.'
+      : `Logging stays free. Pro adds weekly tips, a doctor PDF, calorie trends, and unlimited Food Snap — ${APPLE_TRIAL_LABEL} via Apple.`;
 
   const purchaseLabel = purchasing
     ? 'Processing…'
@@ -244,106 +270,68 @@ export function PaywallScreen(): React.ReactElement {
       </View>
 
       <ScrollView
+        style={styles.flex}
         contentContainerStyle={{
           padding: theme.spacing.lg,
-          paddingTop: 8,
-          // Keep last plan/legal lines clear of the sticky Not now / Done button.
-          paddingBottom: theme.spacing['2xl'],
+          paddingTop: 4,
+          paddingBottom: theme.spacing.lg,
         }}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
       >
-        <Text style={[theme.typography.hero, { color: theme.colors.text }]}>{headline}</Text>
-        <Text style={[theme.typography.body, { color: theme.colors.textMuted, marginTop: 6 }]}>
+        <Text style={[theme.typography.title, { color: theme.colors.text }]}>{headline}</Text>
+        <Text
+          style={[
+            theme.typography.body,
+            { color: theme.colors.textMuted, marginTop: 6, lineHeight: 22 },
+          ]}
+        >
           {description}
         </Text>
 
-        {!isPro && (
-          <Pressable
-            onPress={dismiss}
-            accessibilityRole="button"
-            accessibilityLabel={skipLabel}
-            hitSlop={8}
-            style={({ pressed }) => [{ marginTop: 12, opacity: pressed ? 0.55 : 1 }]}
-          >
-            <Text
-              style={[
-                theme.typography.captionMedium,
-                { color: theme.colors.primary, textAlign: 'left' },
-              ]}
-            >
-              {skipLabel}
-            </Text>
-          </Pressable>
-        )}
-
-        {ent !== 'PRO' && (
-          <View
-            style={[
-              styles.contrastBlock,
-              {
-                backgroundColor: theme.colors.surfaceMuted,
-                borderRadius: theme.radii.lg,
-                marginTop: 20,
-              },
-            ]}
-          >
-            <Text style={[theme.typography.captionMedium, { color: theme.colors.textMuted }]}>
-              FREE FOREVER
-            </Text>
-            {FREE_FOREVER_SUMMARY.map((line) => (
-              <Text
-                key={line}
-                style={[
-                  theme.typography.caption,
-                  { color: theme.colors.text, marginTop: 6, lineHeight: 18 },
-                ]}
-              >
-                · {line}
-              </Text>
-            ))}
-          </View>
-        )}
-
-        <View style={{ marginTop: ent === 'PRO' ? 28 : 16 }}>
-          {ent !== 'PRO' && (
-            <Text
-              style={[
-                theme.typography.captionMedium,
-                { color: theme.colors.primary, marginBottom: 10 },
-              ]}
-            >
-              PRO INCLUDES
-            </Text>
-          )}
-          {PRO_PAYWALL_BENEFITS.map((b) => (
-            <View
-              key={b.title}
-              style={[
-                styles.benefit,
-                { backgroundColor: theme.colors.surface, borderRadius: theme.radii.lg },
-              ]}
-            >
-              <Text style={[theme.typography.heading, { color: theme.colors.text }]}>{b.title}</Text>
-              <Text
-                style={[theme.typography.caption, { color: theme.colors.textMuted, marginTop: 4 }]}
-              >
-                {b.body}
-              </Text>
-            </View>
-          ))}
-        </View>
-
-        {ent !== 'PRO' && (
+        {ent !== 'PRO' ? (
           <>
             <Text
               style={[
                 theme.typography.captionMedium,
-                { color: theme.colors.textMuted, marginTop: 32, marginBottom: 12 },
+                { color: theme.colors.textMuted, marginTop: 14, marginBottom: 4 },
+              ]}
+            >
+              STILL FREE
+            </Text>
+            <Text
+              style={[
+                theme.typography.caption,
+                { color: theme.colors.textMuted, lineHeight: 18 },
+              ]}
+            >
+              {FREE_FOREVER_SUMMARY.join(' · ')}
+            </Text>
+
+            <View style={{ marginTop: 14, marginBottom: 4 }}>
+              {PRO_PAYWALL_BULLETS.map((line) => (
+                <Text
+                  key={line}
+                  style={[
+                    theme.typography.caption,
+                    { color: theme.colors.text, marginTop: 6, lineHeight: 18 },
+                  ]}
+                >
+                  · {line}
+                </Text>
+              ))}
+            </View>
+
+            <Text
+              style={[
+                theme.typography.captionMedium,
+                { color: theme.colors.textMuted, marginTop: 18, marginBottom: 10 },
               ]}
             >
               CHOOSE A PLAN
             </Text>
             {loading ? (
-              <ActivityIndicator color={theme.colors.primary} style={{ marginVertical: 24 }} />
+              <ActivityIndicator color={theme.colors.primary} style={{ marginVertical: 16 }} />
             ) : (
               products.map((p) => (
                 <Pressable
@@ -358,14 +346,14 @@ export function PaywallScreen(): React.ReactElement {
                       backgroundColor: theme.colors.surface,
                       borderColor:
                         selectedId === p.id ? theme.colors.primary : theme.colors.border,
-                      borderRadius: theme.radii.lg,
+                      borderRadius: theme.radii.md,
                       borderWidth: selectedId === p.id ? 2 : 1,
                       opacity: pressed ? 0.9 : 1,
                     },
                   ]}
                 >
                   <View style={{ flex: 1 }}>
-                    <Text style={[theme.typography.heading, { color: theme.colors.text }]}>
+                    <Text style={[theme.typography.bodyMedium, { color: theme.colors.text }]}>
                       {p.title}
                       {p.period === 'YEAR' && (
                         <Text
@@ -383,45 +371,19 @@ export function PaywallScreen(): React.ReactElement {
                         { color: theme.colors.textMuted, marginTop: 2 },
                       ]}
                     >
-                      {p.period === 'YEAR' ? 'Billed once a year' : 'Billed every month'}
+                      {p.period === 'YEAR' ? 'Billed yearly' : 'Billed monthly'}
                       {p.introLabel ? ` · ${p.introLabel}` : ''}
                     </Text>
                   </View>
-                  <Text style={[theme.typography.heading, { color: theme.colors.primary }]}>
+                  <Text style={[theme.typography.bodyMedium, { color: theme.colors.primary, fontWeight: '700' }]}>
                     {p.priceString}
                   </Text>
                 </Pressable>
               ))
             )}
 
-            <Button
-              label={purchaseLabel}
-              fullWidth
-              size="lg"
-              loading={purchasing}
-              disabled={!selectedId || purchasing}
-              onPress={onPurchase}
-              style={{ marginTop: 16 }}
-            />
-
-            {hasIntroTrial && !isPro ? (
-              <Text
-                style={[
-                  theme.typography.bodyMedium,
-                  {
-                    color: theme.colors.text,
-                    marginTop: 12,
-                    textAlign: 'center',
-                    lineHeight: 22,
-                  },
-                ]}
-              >
-                {NOTHING_DUE_TODAY}
-              </Text>
-            ) : null}
-
             {offeringsUnavailable && (
-              <Pressable onPress={loadProducts} style={{ marginTop: 10 }}>
+              <Pressable onPress={loadProducts} style={{ marginTop: 8 }}>
                 <Text
                   style={[
                     theme.typography.captionMedium,
@@ -439,8 +401,8 @@ export function PaywallScreen(): React.ReactElement {
                 {
                   color: theme.colors.textMuted,
                   marginTop: 8,
-                  marginBottom: 4,
                   textAlign: 'center',
+                  lineHeight: 16,
                 },
               ]}
             >
@@ -450,7 +412,7 @@ export function PaywallScreen(): React.ReactElement {
             <Pressable
               onPress={onRestore}
               disabled={restoring}
-              style={({ pressed }) => [{ marginTop: 14, opacity: pressed ? 0.5 : 1 }]}
+              style={({ pressed }) => [{ marginTop: 12, opacity: pressed ? 0.5 : 1 }]}
             >
               <Text
                 style={[
@@ -462,20 +424,6 @@ export function PaywallScreen(): React.ReactElement {
               </Text>
             </Pressable>
 
-            <Text
-              style={[
-                theme.typography.caption,
-                {
-                  color: theme.colors.textMuted,
-                  marginTop: 24,
-                  textAlign: 'center',
-                  lineHeight: 18,
-                },
-              ]}
-            >
-              {SUBSCRIPTION_DISCLOSURE}
-            </Text>
-
             <View style={styles.linkRow}>
               <Pressable
                 onPress={() => Linking.openURL(TERMS_URL).catch(() => {})}
@@ -485,7 +433,7 @@ export function PaywallScreen(): React.ReactElement {
                 style={({ pressed }) => [{ opacity: pressed ? 0.5 : 1 }]}
               >
                 <Text style={[theme.typography.captionMedium, { color: theme.colors.primary }]}>
-                  Terms of Use
+                  Terms
                 </Text>
               </Pressable>
               <Text
@@ -504,17 +452,44 @@ export function PaywallScreen(): React.ReactElement {
                 style={({ pressed }) => [{ opacity: pressed ? 0.5 : 1 }]}
               >
                 <Text style={[theme.typography.captionMedium, { color: theme.colors.primary }]}>
-                  Privacy Policy
+                  Privacy
                 </Text>
               </Pressable>
             </View>
-          </>
-        )}
 
-        {ent === 'PRO' && (
+            <Text
+              style={[
+                theme.typography.caption,
+                {
+                  color: theme.colors.textMuted,
+                  marginTop: 12,
+                  textAlign: 'center',
+                  lineHeight: 16,
+                  fontSize: 11,
+                },
+              ]}
+            >
+              {SUBSCRIPTION_DISCLOSURE}
+            </Text>
+            <Text
+              style={[
+                theme.typography.caption,
+                {
+                  color: theme.colors.textMuted,
+                  marginTop: 10,
+                  textAlign: 'center',
+                  lineHeight: 16,
+                  fontSize: 11,
+                },
+              ]}
+            >
+              {NOT_MEDICAL_ADVICE_SHORT}
+            </Text>
+          </>
+        ) : (
           <Pressable
             onPress={() => Linking.openURL(MANAGE_SUBSCRIPTIONS_URL).catch(() => {})}
-            style={({ pressed }) => [{ marginTop: 12, opacity: pressed ? 0.5 : 1 }]}
+            style={({ pressed }) => [{ marginTop: 20, opacity: pressed ? 0.5 : 1 }]}
           >
             <Text
               style={[
@@ -528,14 +503,55 @@ export function PaywallScreen(): React.ReactElement {
         )}
       </ScrollView>
 
-      <Button
-        label={isPro ? 'Done' : skipLabel}
-        variant="ghost"
-        fullWidth
-        haptic={false}
-        onPress={dismiss}
-        style={{ margin: theme.spacing.lg, marginTop: 0 }}
-      />
+      <View
+        style={[
+          styles.footer,
+          {
+            backgroundColor: theme.colors.bg,
+            borderTopColor: theme.colors.border,
+            paddingHorizontal: theme.spacing.lg,
+            paddingTop: theme.spacing.md,
+            paddingBottom: theme.spacing.md,
+            gap: 8,
+          },
+        ]}
+        pointerEvents="box-none"
+      >
+        {ent !== 'PRO' ? (
+          <>
+            <Button
+              label={purchaseLabel}
+              fullWidth
+              size="lg"
+              loading={purchasing}
+              disabled={!selectedId || purchasing || loading}
+              onPress={onPurchase}
+            />
+            {hasIntroTrial && !isPro ? (
+              <Text
+                style={[
+                  theme.typography.captionMedium,
+                  {
+                    color: theme.colors.text,
+                    textAlign: 'center',
+                    lineHeight: 18,
+                  },
+                ]}
+              >
+                {NOTHING_DUE_TODAY}
+              </Text>
+            ) : null}
+          </>
+        ) : null}
+        <Button
+          label={isPro ? 'Done' : skipLabel}
+          variant={isPro ? 'ghost' : 'secondary'}
+          fullWidth
+          size="lg"
+          haptic={false}
+          onPress={dismiss}
+        />
+      </View>
     </SafeAreaView>
   );
 }
@@ -566,19 +582,22 @@ const styles = StyleSheet.create({
     paddingTop: 4,
     paddingBottom: 4,
   },
-  contrastBlock: { padding: 14 },
-  benefit: { padding: 14, marginBottom: 10 },
+  footer: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    zIndex: 2,
+    elevation: 4,
+  },
   planCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 14,
-    marginBottom: 10,
+    paddingVertical: 12,
+    paddingHorizontal: 12,
+    marginBottom: 8,
   },
   linkRow: {
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
-    marginTop: 16,
-    marginBottom: 8,
+    marginTop: 14,
   },
 });

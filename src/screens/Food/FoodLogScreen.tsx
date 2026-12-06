@@ -5,11 +5,13 @@ import { useNavigation, useRoute } from '@react-navigation/native';
 import Constants from 'expo-constants';
 import * as Haptics from 'expo-haptics';
 import * as ImagePicker from 'expo-image-picker';
-import { Plus } from 'lucide-react-native';
-import React, { useEffect, useMemo, useState } from 'react';
+import { Camera } from 'lucide-react-native';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActionSheetIOS,
   Alert,
+  Image,
+  Keyboard,
   KeyboardAvoidingView,
   Linking,
   Modal,
@@ -24,8 +26,19 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AddWeightSheet } from '../../components/AddWeightSheet';
 import { Button } from '../../components/Button';
+import { CalorieWeekBars } from '../../components/CalorieWeekBars';
+import { FieldGuide } from '../../components/FieldGuide';
 import { FoodSnapAIConsentModal } from '../../components/FoodSnapAIConsentModal';
-import { caloriesForDay } from '../../domain/foodCalories';
+import { FoodSnapAnalyzingModal } from '../../components/FoodSnapAnalyzingModal';
+import { padKeyboardProps, textKeyboardProps } from '../../components/KeyboardDoneBar';
+import { NOT_MEDICAL_ADVICE_SHORT } from '../../copy/disclaimers';
+import {
+  avgCaloriesOnLoggedDays,
+  calorieGoalProgress,
+  calorieSeriesLastDays,
+  caloriesForDay,
+  dayHasLoggedCalories,
+} from '../../domain/foodCalories';
 import {
   buildCustomEntry,
   buildPresetEntry,
@@ -61,6 +74,7 @@ import { useShotdayDb } from '../../hooks/useShotdayDb';
 import { useTheme } from '../../theme/ThemeProvider';
 import type { MainTabsParamList } from '../../navigation/MainTabs';
 import type { FoodEntry, WaterEntry } from '../../types/domain';
+import { parseLocaleNumber } from '../../utils/parseLocaleNumber';
 import { queueComfortToast } from '../../utils/comfortToast';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { AppStackParamList } from '../../navigation/AppNavigator';
@@ -86,6 +100,10 @@ export function FoodLogScreen(): React.ReactElement {
   const [analyzing, setAnalyzing] = useState(false);
   const [reviewOpen, setReviewOpen] = useState(false);
   const [savingSnap, setSavingSnap] = useState(false);
+  /** Session-only meal photo for Review (never persisted). */
+  const [reviewImageUri, setReviewImageUri] = useState<string | null>(null);
+  /** Shown behind Estimating… while analyze runs. */
+  const [pendingSnapUri, setPendingSnapUri] = useState<string | null>(null);
   /** Tier from last successful estimate — used to warn free users before Discard. */
   const [reviewTier, setReviewTier] = useState<'free' | 'trial' | 'pro' | null>(null);
   const [reviewName, setReviewName] = useState('');
@@ -94,6 +112,7 @@ export function FoodLogScreen(): React.ReactElement {
   const [reviewCarbs, setReviewCarbs] = useState('');
   const [reviewFat, setReviewFat] = useState('');
   const [reviewFiber, setReviewFiber] = useState('');
+  const analyzeAbortRef = useRef<AbortController | null>(null);
 
   const stackNav = useNavigation<NativeStackNavigationProp<AppStackParamList>>();
 
@@ -116,6 +135,17 @@ export function FoodLogScreen(): React.ReactElement {
   }, [consentOpen, chooserOpen, picking, analyzing, reviewOpen]);
 
   const todayKcal = useMemo(() => caloriesForDay(db.foods, now), [db.foods, now]);
+  const todayHasKcal = useMemo(() => dayHasLoggedCalories(db.foods, now), [db.foods, now]);
+  const calorieGoal = db.profile.dailyCalorieGoalKcal ?? null;
+  const calorieProgress = useMemo(
+    () => (todayHasKcal ? calorieGoalProgress(todayKcal, calorieGoal) : calorieGoalProgress(0, calorieGoal)),
+    [todayHasKcal, todayKcal, calorieGoal],
+  );
+  const weekSeries = useMemo(() => calorieSeriesLastDays(db.foods, now, 7), [db.foods, now]);
+  const weekAvg = useMemo(() => avgCaloriesOnLoggedDays(db.foods, now, 7), [db.foods, now]);
+  const weekAvgLabel =
+    weekAvg != null ? `Avg ${Math.round(weekAvg)} on logged days` : null;
+  const hasAnyWeekKcal = weekSeries.some((p) => p.hasKcal);
 
   const openFoodSnap = (): void => {
     if (analyzing || picking || reviewOpen || savingSnap) return;
@@ -187,7 +217,8 @@ export function FoodLogScreen(): React.ReactElement {
           );
           return;
         }
-        await runAnalyze(prepared.base64);
+        setPendingSnapUri(asset.uri);
+        await runAnalyze(prepared.base64, asset.uri);
       } catch {
         Alert.alert('Couldn’t open camera', 'Try again or log protein by hand.');
       } finally {
@@ -216,8 +247,25 @@ export function FoodLogScreen(): React.ReactElement {
     }
   };
 
-  const runAnalyze = async (imageBase64: string): Promise<void> => {
+  const clearSnapReviewDraft = (): void => {
+    setReviewOpen(false);
+    setReviewTier(null);
+    setReviewImageUri(null);
+    setPendingSnapUri(null);
+  };
+
+  const cancelAnalyze = (): void => {
+    analyzeAbortRef.current?.abort();
+    analyzeAbortRef.current = null;
+    setAnalyzing(false);
+    setPendingSnapUri(null);
+  };
+
+  const runAnalyze = async (imageBase64: string, imageUri: string): Promise<void> => {
     if (analyzing) return;
+    analyzeAbortRef.current?.abort();
+    const abort = new AbortController();
+    analyzeAbortRef.current = abort;
     setAnalyzing(true);
     try {
       let snapUserId = db.profile.snapUserId ?? null;
@@ -232,14 +280,25 @@ export function FoodLogScreen(): React.ReactElement {
         getDeviceCheckToken(),
         getRcAppUserId(snapUserId),
       ]);
+      if (abort.signal.aborted) return;
       const result = await analyzeFoodSnap({
         imageBase64,
         deviceCheckToken,
         rcAppUserId,
         snapUserId,
         appVersion: Constants.expoConfig?.version ?? '1.1.0',
+        signal: abort.signal,
       });
+      if (abort.signal.aborted) return;
       if (!result.ok) {
+        setPendingSnapUri(null);
+        // User Cancel — quiet exit, no error alert.
+        if (
+          result.code === 'NETWORK' &&
+          result.message.toLowerCase().includes('cancelled')
+        ) {
+          return;
+        }
         if (result.code === 'QUOTA_EXCEEDED' || result.upgrade) {
           Alert.alert('Free Food Snap used', result.message, [
             { text: 'Not now', style: 'cancel' },
@@ -266,6 +325,8 @@ export function FoodLogScreen(): React.ReactElement {
       }
       const fields = reviewFieldsFromSnap(result.data);
       setReviewTier(result.tier);
+      setReviewImageUri(imageUri);
+      setPendingSnapUri(null);
       setReviewName(fields.name);
       setReviewCalories(fields.calories);
       setReviewProtein(fields.protein);
@@ -274,6 +335,9 @@ export function FoodLogScreen(): React.ReactElement {
       setReviewFiber(fields.fiber);
       setReviewOpen(true);
     } finally {
+      if (analyzeAbortRef.current === abort) {
+        analyzeAbortRef.current = null;
+      }
       setAnalyzing(false);
     }
   };
@@ -293,12 +357,11 @@ export function FoodLogScreen(): React.ReactElement {
         fiber: reviewFiber,
       });
       if ('error' in mapped) {
-        Alert.alert('Check protein', mapped.error);
+        Alert.alert('Check this meal', mapped.error);
         return;
       }
       updateDb((prev) => ({ ...prev, foods: [...prev.foods, mapped] }));
-      setReviewOpen(false);
-      setReviewTier(null);
+      clearSnapReviewDraft();
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
       queueComfortToast('Meal saved to Fuel');
     } finally {
@@ -309,8 +372,7 @@ export function FoodLogScreen(): React.ReactElement {
   const discardSnapReview = (): void => {
     if (savingSnap) return;
     const close = (): void => {
-      setReviewOpen(false);
-      setReviewTier(null);
+      clearSnapReviewDraft();
     };
     if (reviewTier === 'free') {
       Alert.alert(
@@ -378,9 +440,12 @@ export function FoodLogScreen(): React.ReactElement {
   };
 
   const onSaveCustomProtein = (): void => {
-    const grams = parseFloat(customProteinGrams);
+    const grams = parseLocaleNumber(customProteinGrams);
     if (!Number.isFinite(grams) || grams <= 0) {
-      Alert.alert('Enter protein grams', 'A positive number is required.');
+      Alert.alert(
+        'Protein grams needed',
+        'Enter a positive number so Fuel can track today’s protein for you and your clinician.',
+      );
       return;
     }
     try {
@@ -392,7 +457,7 @@ export function FoodLogScreen(): React.ReactElement {
       setCustomProteinGrams('');
       setJustLogged('PROTEIN');
     } catch {
-      Alert.alert('Invalid', 'Enter a positive protein gram count.');
+      Alert.alert('Protein grams needed', 'Enter a positive protein gram count.');
     }
   };
 
@@ -412,8 +477,10 @@ export function FoodLogScreen(): React.ReactElement {
 
   // Water handlers
   const onWaterPreset = (preset: WaterPreset): void => {
+    // Metric UI shows amountMl — persist the matching ml volume (not the oz twin).
+    const amountOz = isMetric ? mlToOz(preset.amountMl) : preset.amountOz;
     const label = isMetric ? `${preset.name} (${preset.amountMl} ml)` : `${preset.name} (${preset.amountOz} oz)`;
-    const entry = buildWaterEntry(preset.amountOz, label, new Date());
+    const entry = buildWaterEntry(amountOz, label, new Date());
     updateDb((prev) => ({
       ...prev,
       waterEntries: [entry, ...(prev.waterEntries ?? [])],
@@ -423,9 +490,12 @@ export function FoodLogScreen(): React.ReactElement {
   };
 
   const onSaveCustomWater = (): void => {
-    const rawVal = parseFloat(customWaterAmount);
+    const rawVal = parseLocaleNumber(customWaterAmount);
     if (!Number.isFinite(rawVal) || rawVal <= 0) {
-      Alert.alert('Enter water amount', 'A positive number is required.');
+      Alert.alert(
+        'Water amount needed',
+        `Enter a positive ${isMetric ? 'ml' : 'oz'} amount so hydration tracking stays accurate.`,
+      );
       return;
     }
     const amountOz = isMetric ? mlToOz(rawVal) : rawVal;
@@ -501,7 +571,7 @@ export function FoodLogScreen(): React.ReactElement {
     <SafeAreaView style={[styles.flex, { backgroundColor: theme.colors.bg }]} edges={['top']}>
       <ScrollView
         keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="on-drag"
+        keyboardDismissMode="interactive"
         contentContainerStyle={{ padding: theme.spacing.lg, paddingBottom: tabBarHeight + theme.spacing.lg }}
       >
         {/* ─── Screen Title Header ────────────────────── */}
@@ -514,23 +584,27 @@ export function FoodLogScreen(): React.ReactElement {
                 { color: theme.colors.textMuted, marginTop: 4 },
               ]}
             >
-              Protein first. Snap a meal when you want calorie estimates.
+              Protein first. Calories stay in view when you log them.
             </Text>
           </View>
           <Pressable
             onPress={openFoodSnap}
             accessibilityRole="button"
-            accessibilityLabel="Add meal snap"
+            accessibilityLabel="Snap a meal photo"
+            accessibilityHint="Estimates calories and macros from a meal photo"
             hitSlop={8}
             style={({ pressed }) => [
-              styles.plusBtn,
+              styles.snapBtn,
               {
                 backgroundColor: theme.colors.primary,
                 opacity: pressed ? 0.75 : 1,
               },
             ]}
           >
-            <Plus size={22} color="#fff" strokeWidth={2.4} />
+            <Camera size={16} color="#fff" strokeWidth={2.4} />
+            <Text style={[theme.typography.captionMedium, { color: '#fff', marginLeft: 6 }]}>
+              Snap
+            </Text>
           </Pressable>
         </View>
         <Text
@@ -539,7 +613,10 @@ export function FoodLogScreen(): React.ReactElement {
             { color: theme.colors.textMuted, marginTop: 10, marginBottom: 16 },
           ]}
         >
-          Today · {todayKcal > 0 ? `${Math.round(todayKcal)} kcal · ` : ''}
+          Today ·{' '}
+          {todayHasKcal
+            ? `${Math.round(todayKcal).toLocaleString()} calories · `
+            : 'No calories logged · '}
           {Math.round(totalProteinForDay(db.foods, now))} g protein
         </Text>
 
@@ -690,6 +767,123 @@ export function FoodLogScreen(): React.ReactElement {
               </Pressable>
             )}
 
+            {/* ─── Calories (secondary to protein) ─────────── */}
+            <View
+              style={[
+                styles.calorieCard,
+                {
+                  backgroundColor: theme.colors.surface,
+                  borderColor: theme.colors.border,
+                  borderRadius: theme.radii.lg,
+                  marginTop: 16,
+                },
+              ]}
+            >
+              <View style={styles.calorieTop}>
+                <View style={{ flex: 1 }}>
+                  <Text style={[theme.typography.captionMedium, { color: theme.colors.primary }]}>
+                    CALORIES LOGGED
+                  </Text>
+                  <Text style={[theme.typography.heading, { color: theme.colors.text, marginTop: 4 }]}>
+                    {todayHasKcal ? Math.round(todayKcal).toLocaleString() : '—'}
+                    <Text style={[theme.typography.caption, { color: theme.colors.textMuted }]}>
+                      {' '}
+                      calories
+                    </Text>
+                  </Text>
+                </View>
+                {calorieProgress && calorieGoal ? (
+                  <Pressable
+                    onPress={() => navigation.navigate('Settings')}
+                    accessibilityRole="button"
+                    accessibilityLabel="Edit daily calorie goal in Settings"
+                    hitSlop={8}
+                  >
+                    <Text
+                      style={[
+                        theme.typography.caption,
+                        { color: theme.colors.textMuted, textAlign: 'right', lineHeight: 16 },
+                      ]}
+                    >
+                      Goal {Math.round(calorieGoal).toLocaleString()} ›
+                      {'\n'}
+                      {!todayHasKcal
+                        ? 'Guide set'
+                        : (calorieProgress.remaining ?? 0) === 0
+                          ? 'At your guide so far'
+                          : `${(calorieProgress.remaining ?? 0).toLocaleString()} left vs meals logged`}
+                    </Text>
+                  </Pressable>
+                ) : (
+                  <Pressable
+                    onPress={() => navigation.navigate('Settings')}
+                    accessibilityRole="button"
+                    accessibilityLabel="Set optional calorie goal in Settings"
+                    hitSlop={8}
+                  >
+                    <Text
+                      style={[
+                        theme.typography.caption,
+                        {
+                          color: theme.colors.primary,
+                          textAlign: 'right',
+                          maxWidth: 130,
+                          lineHeight: 16,
+                        },
+                      ]}
+                    >
+                      Optional goal in Settings ›
+                    </Text>
+                  </Pressable>
+                )}
+              </View>
+              {calorieGoal && calorieProgress ? (
+                <View
+                  style={[styles.bar, { backgroundColor: theme.colors.surfaceMuted, marginTop: 10 }]}
+                >
+                  <View
+                    style={{
+                      width: `${todayHasKcal ? calorieProgress.progress * 100 : 0}%`,
+                      height: '100%',
+                      backgroundColor: theme.colors.primary + 'CC',
+                      borderRadius: 4,
+                    }}
+                  />
+                </View>
+              ) : null}
+              <Text
+                style={[
+                  theme.typography.caption,
+                  { color: theme.colors.textMuted, marginTop: 8, lineHeight: 16 },
+                ]}
+              >
+                {todayHasKcal
+                  ? 'From Food Snap meals (edit calories before you save). Protein still comes first.'
+                  : 'Snap a meal photo on Fuel to estimate calories. Empty days stay blank — not zero.'}
+              </Text>
+            </View>
+
+            {hasAnyWeekKcal ? (
+              <>
+                <CalorieWeekBars
+                  series={weekSeries}
+                  goalKcal={calorieGoal}
+                  avgLabel={weekAvgLabel}
+                />
+                <Pressable
+                  onPress={() => stackNav.navigate('History', { initialMode: 'charts' })}
+                  accessibilityRole="button"
+                  accessibilityLabel="Open History charts for a longer calorie view"
+                  hitSlop={8}
+                  style={({ pressed }) => [{ marginTop: 10, opacity: pressed ? 0.7 : 1 }]}
+                >
+                  <Text style={[theme.typography.captionMedium, { color: theme.colors.primary }]}>
+                    See 14-day calorie chart ›
+                  </Text>
+                </Pressable>
+              </>
+            ) : null}
+
             {/* ─── Protein Preset Grid ──────────────────────── */}
             <Text
               style={[
@@ -714,13 +908,13 @@ export function FoodLogScreen(): React.ReactElement {
                   {
                     backgroundColor: theme.colors.surface,
                     borderColor: theme.colors.border,
-                    borderRadius: theme.radii.lg,
+                    borderRadius: theme.radii.md,
                     opacity: pressed ? 0.85 : 1,
                   },
                 ]}
               >
-                <Text style={[theme.typography.hero, { color: theme.colors.primary }]}>+</Text>
-                <Text style={[theme.typography.captionMedium, { color: theme.colors.textMuted, marginTop: 2 }]}>
+                <Text style={[theme.typography.heading, { color: theme.colors.primary, fontSize: 22 }]}>+</Text>
+                <Text style={[theme.typography.captionMedium, { color: theme.colors.textMuted }]}>
                   Custom
                 </Text>
               </Pressable>
@@ -748,11 +942,10 @@ export function FoodLogScreen(): React.ReactElement {
               todayFoodEntries.map((e) => (
                 <Pressable
                   key={e.id}
-                  onLongPress={() => removeFoodEntry(e)}
-                  delayLongPress={350}
+                  onPress={() => removeFoodEntry(e)}
                   accessibilityRole="button"
-                  accessibilityLabel={`${e.name}, ${e.proteinGrams} grams of protein, logged at ${timeOf(e.loggedAt)}`}
-                  accessibilityHint="Long press to remove this entry"
+                  accessibilityLabel={`${e.name}, ${e.proteinGrams} grams of protein${e.calories != null && Number.isFinite(e.calories) ? `, ${Math.round(e.calories)} calories` : ''}, logged at ${timeOf(e.loggedAt)}`}
+                  accessibilityHint="Tap to remove this entry"
                   style={({ pressed }) => [
                     styles.entryRow,
                     {
@@ -791,22 +984,12 @@ export function FoodLogScreen(): React.ReactElement {
                       {e.source !== 'SNAP' && !e.preset ? ' · custom' : ''}
                     </Text>
                   </View>
-                  <Text style={[theme.typography.bodyMedium, { color: theme.colors.primary }]}>
-                    +{e.proteinGrams} g
+                  <Text style={[theme.typography.captionMedium, { color: theme.colors.danger }]}>
+                    Remove
                   </Text>
                 </Pressable>
               ))
             )}
-            {todayFoodEntries.length > 0 ? (
-              <Text
-                style={[
-                  theme.typography.caption,
-                  { color: theme.colors.textMuted, marginTop: 12, textAlign: 'center' },
-                ]}
-              >
-                Long-press an entry to remove it.
-              </Text>
-            ) : null}
           </>
         ) : (
           <>
@@ -815,37 +998,77 @@ export function FoodLogScreen(): React.ReactElement {
               Today's hydration
             </Text>
 
-            {/* ─── Water Gauge ──────────────────────────────── */}
-            <View style={[styles.gaugeRow, { marginTop: 12 }]}>
-              <Text style={[theme.typography.hero, { color: theme.colors.text }]}>
-                {isMetric ? todayWaterTotal.ml.toLocaleString() : todayWaterTotal.oz}
-              </Text>
-              <Text
-                style={[theme.typography.body, { color: theme.colors.textMuted, marginLeft: 6, marginBottom: 6 }]}
+            {db.profile.weight <= 0 ? (
+              <Pressable
+                onPress={() => setWeightSheetOpen(true)}
+                accessibilityRole="button"
+                accessibilityLabel="Add weight to personalize water target"
+                style={({ pressed }) => [
+                  {
+                    backgroundColor: theme.colors.surfaceMuted,
+                    borderRadius: theme.radii.md,
+                    padding: 14,
+                    marginTop: 12,
+                    opacity: pressed ? 0.85 : 1,
+                  },
+                ]}
               >
-                / {isMetric ? targetWaterMl.toLocaleString() : targetWaterOz} {isMetric ? 'ml' : 'oz'}
-              </Text>
-            </View>
-            <View style={[styles.bar, { backgroundColor: theme.colors.surfaceMuted }]}>
-              <View
-                style={{
-                  width: `${waterPct * 100}%`,
-                  height: '100%',
-                  backgroundColor: waterPct >= 1 ? theme.colors.success : theme.colors.primary,
-                  borderRadius: 4,
-                }}
-              />
-            </View>
-            <Text
-              style={[
-                theme.typography.captionMedium,
-                { color: waterPct >= 1 ? theme.colors.success : theme.colors.textMuted, marginTop: 8 },
-              ]}
-            >
-              {waterPct >= 1
-                ? 'Target hit. Optimal hydration for GLP-1.'
-                : 'GLP-1 blunts thirst signals. Staying hydrated prevents constipation and headaches.'}
-            </Text>
+                <Text style={[theme.typography.bodyMedium, { color: theme.colors.text }]}>
+                  Using a default water target
+                </Text>
+                <Text
+                  style={[
+                    theme.typography.caption,
+                    { color: theme.colors.textMuted, marginTop: 4, lineHeight: 18 },
+                  ]}
+                >
+                  Add your weight for a personal hydration goal. You can still log water below.
+                </Text>
+                <Text style={[theme.typography.bodyMedium, { color: theme.colors.primary, marginTop: 8 }]}>
+                  Add weight ›
+                </Text>
+              </Pressable>
+            ) : (
+              <>
+                <View style={[styles.gaugeRow, { marginTop: 12 }]}>
+                  <Text style={[theme.typography.hero, { color: theme.colors.text }]}>
+                    {isMetric ? todayWaterTotal.ml.toLocaleString() : todayWaterTotal.oz}
+                  </Text>
+                  <Text
+                    style={[
+                      theme.typography.body,
+                      { color: theme.colors.textMuted, marginLeft: 6, marginBottom: 6 },
+                    ]}
+                  >
+                    / {isMetric ? targetWaterMl.toLocaleString() : targetWaterOz}{' '}
+                    {isMetric ? 'ml' : 'oz'}
+                  </Text>
+                </View>
+                <View style={[styles.bar, { backgroundColor: theme.colors.surfaceMuted }]}>
+                  <View
+                    style={{
+                      width: `${waterPct * 100}%`,
+                      height: '100%',
+                      backgroundColor: waterPct >= 1 ? theme.colors.success : theme.colors.primary,
+                      borderRadius: 4,
+                    }}
+                  />
+                </View>
+                <Text
+                  style={[
+                    theme.typography.captionMedium,
+                    {
+                      color: waterPct >= 1 ? theme.colors.success : theme.colors.textMuted,
+                      marginTop: 8,
+                    },
+                  ]}
+                >
+                  {waterPct >= 1
+                    ? 'Target hit. Optimal hydration for GLP-1.'
+                    : 'GLP-1 blunts thirst signals. Staying hydrated prevents constipation and headaches.'}
+                </Text>
+              </>
+            )}
 
             {/* ─── Water Preset Grid ────────────────────────── */}
             <Text
@@ -876,13 +1099,13 @@ export function FoodLogScreen(): React.ReactElement {
                   {
                     backgroundColor: theme.colors.surface,
                     borderColor: theme.colors.border,
-                    borderRadius: theme.radii.lg,
+                    borderRadius: theme.radii.md,
                     opacity: pressed ? 0.85 : 1,
                   },
                 ]}
               >
-                <Text style={[theme.typography.hero, { color: theme.colors.primary }]}>+</Text>
-                <Text style={[theme.typography.captionMedium, { color: theme.colors.textMuted, marginTop: 2 }]}>
+                <Text style={[theme.typography.heading, { color: theme.colors.primary, fontSize: 22 }]}>+</Text>
+                <Text style={[theme.typography.captionMedium, { color: theme.colors.textMuted }]}>
                   Custom
                 </Text>
               </Pressable>
@@ -912,11 +1135,10 @@ export function FoodLogScreen(): React.ReactElement {
                 return (
                   <Pressable
                     key={e.id}
-                    onLongPress={() => removeWaterEntry(e)}
-                    delayLongPress={350}
+                    onPress={() => removeWaterEntry(e)}
                     accessibilityRole="button"
                     accessibilityLabel={`${e.label ?? 'Water'}, ${amountDisplay}, logged at ${timeOf(e.loggedAt)}`}
-                    accessibilityHint="Long press to remove this entry"
+                    accessibilityHint="Tap to remove this entry"
                     style={({ pressed }) => [
                       styles.entryRow,
                       {
@@ -935,25 +1157,31 @@ export function FoodLogScreen(): React.ReactElement {
                         {timeOf(e.loggedAt)}
                       </Text>
                     </View>
-                    <Text style={[theme.typography.bodyMedium, { color: theme.colors.primary }]}>
-                      +{amountDisplay}
+                    <Text style={[theme.typography.captionMedium, { color: theme.colors.danger }]}>
+                      Remove
                     </Text>
                   </Pressable>
                 );
               })
             )}
-            {todayWaterEntries.length > 0 ? (
-              <Text
-                style={[
-                  theme.typography.caption,
-                  { color: theme.colors.textMuted, marginTop: 12, textAlign: 'center' },
-                ]}
-              >
-                Long-press an entry to remove it.
-              </Text>
-            ) : null}
           </>
         )}
+
+        <Text
+          style={[
+            theme.typography.caption,
+            {
+              color: theme.colors.textMuted,
+              textAlign: 'center',
+              lineHeight: 18,
+              marginTop: 28,
+              marginBottom: 8,
+              paddingHorizontal: 8,
+            },
+          ]}
+        >
+          {NOT_MEDICAL_ADVICE_SHORT}
+        </Text>
       </ScrollView>
 
       <AddWeightSheet
@@ -999,33 +1227,11 @@ export function FoodLogScreen(): React.ReactElement {
         }}
       />
 
-      <Modal visible={analyzing} transparent animationType="fade">
-        <View style={[styles.modalRoot, { justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.35)' }]}>
-          <View
-            style={[
-              styles.modalCard,
-              {
-                backgroundColor: theme.colors.surface,
-                borderRadius: theme.radii.lg,
-                marginHorizontal: 32,
-                alignItems: 'center',
-              },
-            ]}
-          >
-            <Text style={[theme.typography.heading, { color: theme.colors.text }]}>
-              Estimating…
-            </Text>
-            <Text
-              style={[
-                theme.typography.caption,
-                { color: theme.colors.textMuted, marginTop: 8, textAlign: 'center' },
-              ]}
-            >
-              Looking at your meal photo
-            </Text>
-          </View>
-        </View>
-      </Modal>
+      <FoodSnapAnalyzingModal
+        visible={analyzing}
+        imageUri={pendingSnapUri}
+        onCancel={cancelAnalyze}
+      />
 
       <Modal
         visible={reviewOpen}
@@ -1034,54 +1240,170 @@ export function FoodLogScreen(): React.ReactElement {
         onRequestClose={discardSnapReview}
       >
         <SafeAreaView style={[styles.flex, { backgroundColor: theme.colors.bg }]} edges={['top', 'bottom']}>
-          <ScrollView contentContainerStyle={{ padding: theme.spacing.lg }}>
-            <Text style={[theme.typography.title, { color: theme.colors.text }]}>Review estimate</Text>
+          <KeyboardAvoidingView
+            style={styles.flex}
+            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          >
+          <ScrollView
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="interactive"
+            contentContainerStyle={{ padding: theme.spacing.lg, paddingBottom: theme.spacing.lg }}
+          >
+            <Text style={[theme.typography.title, { color: theme.colors.text }]}>Review</Text>
             <Text
               style={[
                 theme.typography.caption,
-                { color: theme.colors.textMuted, marginTop: 6, marginBottom: 16, lineHeight: 18 },
+                { color: theme.colors.textMuted, marginTop: 6, marginBottom: 14, lineHeight: 18 },
               ]}
             >
               Edit anything before saving. Estimates aren’t medical advice.
             </Text>
-            {(
-              [
-                ['Meal name', reviewName, setReviewName, 'default'],
-                ['Calories', reviewCalories, setReviewCalories, 'decimal-pad'],
-                ['Protein (g)', reviewProtein, setReviewProtein, 'decimal-pad'],
-                ['Carbs (g)', reviewCarbs, setReviewCarbs, 'decimal-pad'],
-                ['Fat (g)', reviewFat, setReviewFat, 'decimal-pad'],
-                ['Fiber (g)', reviewFiber, setReviewFiber, 'decimal-pad'],
-              ] as const
-            ).map(([label, value, setter, keyboard]) => (
-              <View key={label} style={{ marginBottom: 12 }}>
-                <Text style={[theme.typography.captionMedium, { color: theme.colors.textMuted }]}>
-                  {label}
-                </Text>
-                <TextInput
-                  value={value}
-                  onChangeText={setter}
-                  keyboardType={keyboard === 'decimal-pad' ? 'decimal-pad' : 'default'}
-                  placeholderTextColor={theme.colors.textMuted}
+
+            {reviewImageUri ? (
+              <View
+                style={[
+                  styles.reviewPhotoWrap,
+                  { backgroundColor: theme.colors.surfaceMuted, borderRadius: theme.radii.lg },
+                ]}
+              >
+                <Image
+                  source={{ uri: reviewImageUri }}
+                  style={styles.reviewPhoto}
+                  resizeMode="contain"
+                  accessibilityLabel="Meal photo used for this estimate"
+                />
+                <View
                   style={[
-                    styles.modalInput,
-                    theme.typography.body,
+                    styles.reviewMacroOverlay,
+                    { backgroundColor: 'rgba(15, 23, 42, 0.55)' },
+                  ]}
+                >
+                  <View style={styles.reviewMacroKcal}>
+                    <Text style={styles.reviewMacroKcalValue}>{reviewCalories || '—'}</Text>
+                    <Text style={styles.reviewMacroKcalUnit}>kcal</Text>
+                  </View>
+                  <View style={styles.reviewMacroRow}>
+                    {(
+                      [
+                        [reviewProtein, 'Protein'],
+                        [reviewCarbs, 'Carbs'],
+                        [reviewFat, 'Fat'],
+                      ] as const
+                    ).map(([value, label]) => (
+                      <View key={label} style={styles.reviewMacroItem}>
+                        <Text style={styles.reviewMacroValue}>{value || '—'}</Text>
+                        <Text style={styles.reviewMacroLabel}>{label}</Text>
+                      </View>
+                    ))}
+                  </View>
+                </View>
+              </View>
+            ) : null}
+
+            <Text
+              style={[
+                theme.typography.captionMedium,
+                { color: theme.colors.textMuted, marginTop: 16, marginBottom: 6 },
+              ]}
+            >
+              Adjust if anything looks off
+            </Text>
+
+            <Text style={[theme.typography.captionMedium, { color: theme.colors.textMuted }]}>
+              Meal name
+            </Text>
+            <TextInput
+              value={reviewName}
+              onChangeText={setReviewName}
+              placeholder="Meal"
+              placeholderTextColor={theme.colors.textMuted}
+              {...textKeyboardProps()}
+              style={[
+                styles.modalInput,
+                styles.reviewNameInput,
+                theme.typography.body,
+                {
+                  color: theme.colors.text,
+                  backgroundColor: theme.colors.surface,
+                  borderColor: theme.colors.border,
+                  borderRadius: theme.radii.md,
+                  marginBottom: 10,
+                },
+              ]}
+            />
+            <FieldGuide
+              required
+              message="Protein grams are required. Other macros are optional — edit anything that looks off."
+              style={{ marginBottom: 10 }}
+            />
+
+            <View style={styles.macroEditGrid}>
+              {(
+                [
+                  ['Calories', reviewCalories, setReviewCalories, 'kcal'],
+                  ['Protein', reviewProtein, setReviewProtein, 'g'],
+                  ['Carbs', reviewCarbs, setReviewCarbs, 'g'],
+                  ['Fat', reviewFat, setReviewFat, 'g'],
+                  ['Fiber', reviewFiber, setReviewFiber, 'g'],
+                ] as const
+              ).map(([label, value, setter, unit]) => (
+                <View
+                  key={label}
+                  style={[
+                    styles.macroEditTile,
                     {
-                      color: theme.colors.text,
-                      backgroundColor: theme.colors.surface,
+                      backgroundColor: theme.colors.surfaceMuted,
                       borderColor: theme.colors.border,
-                      borderRadius: theme.radii.md,
+                      borderRadius: theme.radii.sm,
                     },
                   ]}
-                />
-              </View>
-            ))}
+                >
+                  <Text style={[theme.typography.caption, { color: theme.colors.textMuted, fontSize: 11 }]}>
+                    {label}
+                  </Text>
+                  <View style={styles.macroEditRow}>
+                    <TextInput
+                      value={value}
+                      onChangeText={setter}
+                      keyboardType="decimal-pad"
+                      placeholderTextColor={theme.colors.textMuted}
+                      {...padKeyboardProps()}
+                      style={[
+                        theme.typography.bodyMedium,
+                        styles.macroEditInput,
+                        { color: theme.colors.text, fontWeight: '700' },
+                      ]}
+                    />
+                    <Text style={[theme.typography.caption, { color: theme.colors.textMuted, fontSize: 11 }]}>
+                      {unit}
+                    </Text>
+                  </View>
+                </View>
+              ))}
+            </View>
+          </ScrollView>
+
+          <View
+            style={[
+              styles.reviewFooter,
+              {
+                borderTopColor: theme.colors.border,
+                backgroundColor: theme.colors.bg,
+                paddingHorizontal: theme.spacing.lg,
+                paddingTop: theme.spacing.md,
+                paddingBottom: theme.spacing.md,
+              },
+            ]}
+          >
             <Button
               label={savingSnap ? 'Saving…' : 'Save to Fuel'}
               fullWidth
               size="lg"
               disabled={savingSnap}
-              onPress={saveSnapReview}
+              onPress={() => {
+                Keyboard.dismiss();
+                saveSnapReview();
+              }}
             />
             <Button
               label="Discard"
@@ -1090,10 +1412,14 @@ export function FoodLogScreen(): React.ReactElement {
               size="lg"
               haptic={false}
               disabled={savingSnap}
-              onPress={discardSnapReview}
-              style={{ marginTop: 8 }}
+              onPress={() => {
+                Keyboard.dismiss();
+                discardSnapReview();
+              }}
+              style={{ marginTop: 4 }}
             />
-          </ScrollView>
+          </View>
+          </KeyboardAvoidingView>
         </SafeAreaView>
       </Modal>
 
@@ -1110,7 +1436,10 @@ export function FoodLogScreen(): React.ReactElement {
         >
           <Pressable
             style={styles.modalBackdrop}
-            onPress={() => setCustomProteinOpen(false)}
+            onPress={() => {
+              Keyboard.dismiss();
+              setCustomProteinOpen(false);
+            }}
             accessibilityRole="button"
             accessibilityLabel="Dismiss custom entry sheet"
           />
@@ -1125,16 +1454,18 @@ export function FoodLogScreen(): React.ReactElement {
               },
             ]}
           >
+            <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" bounces={false}>
             <Text style={[theme.typography.heading, { color: theme.colors.text }]}>Custom protein entry</Text>
             <Text style={[theme.typography.caption, { color: theme.colors.textMuted, marginTop: 4 }]}>
-              Food name + protein grams.
+              Name is optional. Protein grams are required for tracking.
             </Text>
             <TextInput
               value={customProteinName}
               onChangeText={setCustomProteinName}
-              placeholder="e.g. Smoothie"
+              placeholder="e.g. Smoothie (optional)"
               placeholderTextColor={theme.colors.textMuted}
               accessibilityLabel="Food name"
+              {...textKeyboardProps()}
               style={[
                 styles.modalInput,
                 theme.typography.body,
@@ -1152,25 +1483,47 @@ export function FoodLogScreen(): React.ReactElement {
               placeholderTextColor={theme.colors.textMuted}
               keyboardType="decimal-pad"
               accessibilityLabel="Protein in grams"
+              {...padKeyboardProps()}
               style={[
                 styles.modalInput,
                 theme.typography.body,
                 {
                   color: theme.colors.text,
-                  borderColor: theme.colors.border,
+                  borderColor:
+                    customProteinGrams.length > 0 &&
+                    !(Number.isFinite(parseLocaleNumber(customProteinGrams)) && parseLocaleNumber(customProteinGrams) > 0)
+                      ? theme.colors.warning
+                      : theme.colors.border,
                   borderRadius: theme.radii.md,
                 },
               ]}
             />
-            <Button label="Save" fullWidth size="lg" onPress={onSaveCustomProtein} />
+            <FieldGuide
+              required
+              message="Protein grams required — used for today’s Fuel total and doctor-report trends."
+              style={{ marginBottom: 12 }}
+            />
+            <Button
+              label="Save"
+              fullWidth
+              size="lg"
+              onPress={() => {
+                Keyboard.dismiss();
+                onSaveCustomProtein();
+              }}
+            />
             <Button
               label="Cancel"
               variant="ghost"
               fullWidth
               haptic={false}
-              onPress={() => setCustomProteinOpen(false)}
+              onPress={() => {
+                Keyboard.dismiss();
+                setCustomProteinOpen(false);
+              }}
               style={{ marginTop: 8 }}
             />
+            </ScrollView>
           </View>
         </KeyboardAvoidingView>
       </Modal>
@@ -1188,7 +1541,10 @@ export function FoodLogScreen(): React.ReactElement {
         >
           <Pressable
             style={styles.modalBackdrop}
-            onPress={() => setCustomWaterOpen(false)}
+            onPress={() => {
+              Keyboard.dismiss();
+              setCustomWaterOpen(false);
+            }}
             accessibilityRole="button"
             accessibilityLabel="Dismiss custom water entry sheet"
           />
@@ -1203,10 +1559,16 @@ export function FoodLogScreen(): React.ReactElement {
               },
             ]}
           >
+            <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" bounces={false}>
             <Text style={[theme.typography.heading, { color: theme.colors.text }]}>Custom water entry</Text>
             <Text style={[theme.typography.caption, { color: theme.colors.textMuted, marginTop: 4 }]}>
-              Enter amount in {isMetric ? 'milliliters (ml)' : 'fluid ounces (oz)'}.
+              Amount in {isMetric ? 'milliliters (ml)' : 'fluid ounces (oz)'} is required.
             </Text>
+            <FieldGuide
+              required
+              message="Hydration totals feed Fuel and your doctor-report trends."
+              style={{ marginBottom: 8 }}
+            />
             <TextInput
               value={customWaterAmount}
               onChangeText={setCustomWaterAmount}
@@ -1214,6 +1576,7 @@ export function FoodLogScreen(): React.ReactElement {
               placeholderTextColor={theme.colors.textMuted}
               keyboardType="decimal-pad"
               accessibilityLabel="Water amount"
+              {...padKeyboardProps()}
               style={[
                 styles.modalInput,
                 theme.typography.body,
@@ -1230,6 +1593,7 @@ export function FoodLogScreen(): React.ReactElement {
               placeholder="Label (optional, e.g. Tea, Tumbler)"
               placeholderTextColor={theme.colors.textMuted}
               accessibilityLabel="Optional container label"
+              {...textKeyboardProps()}
               style={[
                 styles.modalInput,
                 theme.typography.body,
@@ -1240,15 +1604,27 @@ export function FoodLogScreen(): React.ReactElement {
                 },
               ]}
             />
-            <Button label="Save" fullWidth size="lg" onPress={onSaveCustomWater} />
+            <Button
+              label="Save"
+              fullWidth
+              size="lg"
+              onPress={() => {
+                Keyboard.dismiss();
+                onSaveCustomWater();
+              }}
+            />
             <Button
               label="Cancel"
               variant="ghost"
               fullWidth
               haptic={false}
-              onPress={() => setCustomWaterOpen(false)}
+              onPress={() => {
+                Keyboard.dismiss();
+                setCustomWaterOpen(false);
+              }}
               style={{ marginTop: 8 }}
             />
+            </ScrollView>
           </View>
         </KeyboardAvoidingView>
       </Modal>
@@ -1274,17 +1650,25 @@ function PresetTile({ preset, onPress }: PresetTileProps): React.ReactElement {
         {
           backgroundColor: theme.colors.surface,
           borderColor: theme.colors.border,
-          borderRadius: theme.radii.lg,
+          borderRadius: theme.radii.md,
           opacity: pressed ? 0.85 : 1,
           transform: [{ scale: pressed ? 0.97 : 1 }],
         },
       ]}
     >
-      <Text style={[theme.typography.heading, { color: theme.colors.primary }]}>+{preset.proteinGrams}g</Text>
-      <Text style={[theme.typography.bodyMedium, { color: theme.colors.text, marginTop: 4 }]}>
+      <Text style={[theme.typography.bodyMedium, { color: theme.colors.primary, fontWeight: '700' }]}>
+        +{preset.proteinGrams}g
+      </Text>
+      <Text
+        style={[theme.typography.captionMedium, { color: theme.colors.text, marginTop: 2 }]}
+        numberOfLines={1}
+      >
         {preset.name}
       </Text>
-      <Text style={[theme.typography.caption, { color: theme.colors.textMuted, marginTop: 2 }]}>
+      <Text
+        style={[theme.typography.caption, { color: theme.colors.textMuted, marginTop: 1, fontSize: 11 }]}
+        numberOfLines={1}
+      >
         {preset.serving}
       </Text>
     </Pressable>
@@ -1311,15 +1695,20 @@ function WaterPresetTile({ preset, isMetric, onPress }: WaterPresetTileProps): R
         {
           backgroundColor: theme.colors.surface,
           borderColor: theme.colors.border,
-          borderRadius: theme.radii.lg,
+          borderRadius: theme.radii.md,
           opacity: pressed ? 0.85 : 1,
           transform: [{ scale: pressed ? 0.97 : 1 }],
         },
       ]}
     >
-      <Text style={{ fontSize: 24, marginBottom: 2 }}>{preset.icon}</Text>
-      <Text style={[theme.typography.heading, { color: theme.colors.primary }]}>{displayAmount}</Text>
-      <Text style={[theme.typography.bodyMedium, { color: theme.colors.text, marginTop: 4 }]}>
+      <Text style={{ fontSize: 18, marginBottom: 1 }}>{preset.icon}</Text>
+      <Text style={[theme.typography.bodyMedium, { color: theme.colors.primary, fontWeight: '700' }]}>
+        {displayAmount}
+      </Text>
+      <Text
+        style={[theme.typography.captionMedium, { color: theme.colors.text, marginTop: 2 }]}
+        numberOfLines={1}
+      >
         {preset.name}
       </Text>
     </Pressable>
@@ -1349,13 +1738,24 @@ function timeOf(iso: string): string {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   titleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
-  plusBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+  snapBtn: {
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    minHeight: 40,
+    paddingHorizontal: 14,
+    borderRadius: 20,
     marginTop: 2,
+  },
+  calorieCard: {
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: 14,
+  },
+  calorieTop: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    justifyContent: 'space-between',
+    gap: 10,
   },
   segmentedWrapper: {
     flexDirection: 'row',
@@ -1385,19 +1785,19 @@ const styles = StyleSheet.create({
   grid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 10,
+    gap: 8,
   },
   tile: {
     flexBasis: '47%',
     flexGrow: 1,
     borderWidth: 1,
-    paddingVertical: 16,
-    paddingHorizontal: 14,
+    paddingVertical: 10,
+    paddingHorizontal: 10,
   },
   customTile: {
     alignItems: 'center',
     justifyContent: 'center',
-    minHeight: 110,
+    minHeight: 72,
     borderStyle: 'dashed',
   },
   entryRow: {
@@ -1431,5 +1831,95 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     marginTop: 12,
     minHeight: 48,
+  },
+  reviewPhotoWrap: {
+    overflow: 'hidden',
+    marginBottom: 4,
+  },
+  reviewPhoto: {
+    width: '100%',
+    height: 280,
+    backgroundColor: '#0F172A',
+  },
+  reviewMacroOverlay: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  reviewMacroKcal: {
+    marginRight: 10,
+  },
+  reviewMacroKcalValue: {
+    color: '#FFFFFF',
+    fontSize: 24,
+    fontWeight: '700',
+    lineHeight: 28,
+  },
+  reviewMacroKcalUnit: {
+    color: 'rgba(255,255,255,0.75)',
+    fontSize: 11,
+    fontWeight: '600',
+    marginTop: 1,
+  },
+  reviewMacroRow: {
+    flex: 1,
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+  },
+  reviewMacroItem: {
+    alignItems: 'center',
+    minWidth: 44,
+  },
+  reviewMacroValue: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  reviewMacroLabel: {
+    color: 'rgba(255,255,255,0.7)',
+    fontSize: 10,
+    fontWeight: '600',
+    marginTop: 2,
+    textTransform: 'uppercase',
+    letterSpacing: 0.3,
+  },
+  reviewNameInput: {
+    marginTop: 6,
+    paddingVertical: 12,
+    minHeight: 44,
+  },
+  reviewFooter: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  macroEditGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginBottom: 6,
+  },
+  macroEditTile: {
+    width: '47%',
+    flexGrow: 1,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 10,
+    paddingVertical: 10,
+    minHeight: 64,
+  },
+  macroEditRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    marginTop: 6,
+  },
+  macroEditInput: {
+    flex: 1,
+    paddingVertical: 4,
+    minHeight: 44,
   },
 });

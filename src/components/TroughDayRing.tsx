@@ -165,46 +165,59 @@ export function TroughDayRing({
         {state.insight}
       </Text>
 
-      {onShare ? (
-        <Pressable
-          onPress={() => {
-            Haptics.selectionAsync().catch(() => {});
-            onShare();
-          }}
-          accessibilityRole="button"
-          accessibilityLabel="Share Trough Day"
-          style={({ pressed }) => [
-            styles.shareBtn,
-            {
-              borderColor: theme.colors.border,
-              backgroundColor: theme.colors.surfaceMuted,
-              borderRadius: theme.radii.full,
-              opacity: pressed ? 0.75 : 1,
-            },
-          ]}
-        >
-          <Text style={[theme.typography.captionMedium, { color: theme.colors.primary }]}>
-            {state.isTroughDay ? 'Share Trough Day' : 'Share this day'}
-          </Text>
-        </Pressable>
-      ) : null}
     </View>
   );
 
-  if (!onPress) return body;
-
-  return (
+  const shareBtn = onShare ? (
     <Pressable
       onPress={() => {
         Haptics.selectionAsync().catch(() => {});
-        onPress();
+        onShare();
       }}
       accessibilityRole="button"
-      accessibilityLabel={`${state.badge}. ${state.headline}. ${state.insight}`}
-      style={({ pressed }) => [{ opacity: pressed ? 0.94 : 1, marginBottom: 14 }]}
+      accessibilityLabel="Share Trough Day"
+      hitSlop={8}
+      style={({ pressed }) => [
+        styles.shareBtn,
+        {
+          borderColor: theme.colors.border,
+          backgroundColor: theme.colors.surfaceMuted,
+          borderRadius: theme.radii.full,
+          opacity: pressed ? 0.75 : 1,
+        },
+      ]}
     >
-      {body}
+      <Text style={[theme.typography.captionMedium, { color: theme.colors.primary }]}>
+        {state.isTroughDay ? 'Share Trough Day' : 'Share this day'}
+      </Text>
     </Pressable>
+  ) : null;
+
+  // Keep Share outside the ring pressable so taps don’t fight Medication Levels / shot log.
+  if (!onPress) {
+    return (
+      <View style={{ marginBottom: 14 }}>
+        {body}
+        {shareBtn}
+      </View>
+    );
+  }
+
+  return (
+    <View style={{ marginBottom: 14 }}>
+      <Pressable
+        onPress={() => {
+          Haptics.selectionAsync().catch(() => {});
+          onPress();
+        }}
+        accessibilityRole="button"
+        accessibilityLabel={`${state.badge}. ${state.headline}. ${state.insight}`}
+        style={({ pressed }) => [{ opacity: pressed ? 0.94 : 1 }]}
+      >
+        {body}
+      </Pressable>
+      {shareBtn}
+    </View>
   );
 }
 

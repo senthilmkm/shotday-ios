@@ -10,14 +10,15 @@ Upload in this order (App Store → Screenshots → 6.5" / compatible slot):
 |---|---|---|
 | 1 | `1242x2688/screenshot-01-home-1242x2688.png` | Home — shot week made clear |
 | 2 | `1242x2688/screenshot-02-sites-1242x2688.png` | Shot — rotate injection sites |
-| 3 | `1242x2688/screenshot-03-fuel-1242x2688.png` | Fuel — protein first |
+| 3 | `1242x2688/screenshot-03-fuel-1242x2688.png` | Fuel — protein first + calories + 7-day bars |
 | 4 | `1242x2688/screenshot-04-food-snap-1242x2688.png` | Food Snap — estimate · edit · save |
 | 5 | `1242x2688/screenshot-05-symptoms-1242x2688.png` | Symptoms — quick check-in |
 | 6 | `1242x2688/screenshot-06-levels-1242x2688.png` | Pro — medication level curve |
 | 7 | `1242x2688/screenshot-07-refill-1242x2688.png` | Refill countdown |
-| 8 | `1242x2688/screenshot-08-history-1242x2688.png` | History calendar + timeline |
-| 9 | `1242x2688/screenshot-09-paywall-1242x2688.png` | Pro — 7-day trial, $9.99 / $34.99, Save 71% |
-| 10 | `1242x2688/screenshot-10-privacy-1242x2688.png` | Private by design |
+| 8 | `1242x2688/screenshot-08-history-1242x2688.png` | History Charts — calorie + protein trends |
+| 9 | `1242x2688/screenshot-09-paywall-1242x2688.png` | Pro — PDF, calorie trends, Food Snap, 7-day trial |
+| 10 | `1242x2688/screenshot-10-privacy-1242x2688.png` | Settings — calorie goal + private by design |
+| 11 | `1242x2688/screenshot-11-weekly-progress-1242x2688.png` | Weekly progress — score, weight milestone, 8-week rhythm |
 
 Regenerate after UI copy changes:
 
@@ -37,6 +38,6 @@ Still in `docs/store/` (illustrative banners, not in-app UI):
 
 ## Notes
 
-- Brand teal `#0E9F8E`. Screenshot set mirrors live light-mode UI structure and strings; they are **code-faithful HTML captures**, not Simulator/TestFlight device photos.
+- Brand teal `#0E9F8E`. Screenshot set mirrors live light-mode UI structure and strings from `src/screens/**` (Fuel calories, Food Snap Review overlay, History Charts, Paywall bullets, Settings calorie goal); they are **code-faithful HTML captures**, not Simulator/TestFlight device photos.
 - Prices / trial on paywall: **$9.99/mo**, **$34.99/yr**, **Save 71%**, **7-day** trial.
 - Older `docs/store/screenshot-*-1242x2688.png` files are superseded marketing art — prefer `1242x2688/`.

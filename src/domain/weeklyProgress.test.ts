@@ -43,6 +43,22 @@ describe('summarizeWeeklyProgress', () => {
     expect(out.shot.daysLate).toBe(0);
   });
 
+  it('treats a day-before injection as on time for this cycle', () => {
+    const out = summarizeWeeklyProgress(
+      db({
+        profile: { ...EMPTY_DB.profile, shotDay: 'MONDAY' },
+        injections: [
+          { id: 'i1', takenAt: '2026-06-14T20:00:00', zone: 'BELLY_UL', doseMg: 0.5 },
+        ],
+      }),
+      new Date('2026-06-19T12:00:00'),
+    );
+
+    expect(out.shot.status).toBe('ON_TIME');
+    expect(out.shot.daysLate).toBe(0);
+    expect(out.shot.label).toContain('early');
+  });
+
   it('marks a shot as late when logged after the scheduled day', () => {
     const out = summarizeWeeklyProgress(
       db({
@@ -161,6 +177,17 @@ describe('summarizeWeeklyProgress', () => {
     expect(out.weight.hasCurrentCycleEntry).toBe(true);
     expect(out.weight.needsCurrentCycleWeight).toBe(false);
     expect(out.weight.needsAnotherWeight).toBe(true);
+  });
+
+  it('builds the previous window with calendar days (not raw ms)', () => {
+    const out = summarizeWeeklyProgress(
+      db({ profile: { ...EMPTY_DB.profile, shotDay: 'MONDAY' } }),
+      new Date('2026-06-19T12:00:00'),
+    );
+    expect(localDate(out.previousWindow.start)).toBe('2026-06-08');
+    expect(localDate(out.previousWindow.end)).toBe('2026-06-15');
+    expect(out.previousWindow.start.getHours()).toBe(0);
+    expect(out.previousWindow.start.getMinutes()).toBe(0);
   });
 });
 

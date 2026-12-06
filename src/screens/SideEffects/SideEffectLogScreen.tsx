@@ -5,11 +5,23 @@ import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import * as Haptics from 'expo-haptics';
 import React, { useEffect, useState } from 'react';
-import { Alert, AppState, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import {
+  Alert,
+  AppState,
+  Keyboard,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button } from '../../components/Button';
 import { Chip } from '../../components/Chip';
+import { FieldGuide } from '../../components/FieldGuide';
 import { IntensityRow } from '../../components/IntensityRow';
+import { textKeyboardProps } from '../../components/KeyboardDoneBar';
 import { SIDE_EFFECT_DISCLAIMER } from '../../copy/disclaimers';
 import { dayAfterShot, dayAfterShotClamped, mostRecentInjection } from '../../domain/dateMath';
 import {
@@ -197,17 +209,31 @@ export function SideEffectLogScreen(): React.ReactElement {
     <SafeAreaView style={[styles.flex, { backgroundColor: theme.colors.bg }]} edges={['top']}>
       <ScrollView
         keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="on-drag"
+        keyboardDismissMode="interactive"
         contentContainerStyle={{ padding: theme.spacing.lg, paddingBottom: tabBarHeight + theme.spacing.lg }}
       >
         <Text style={[theme.typography.title, { color: theme.colors.text }]}>How are you feeling?</Text>
         <Text style={[theme.typography.caption, { color: theme.colors.textMuted, marginTop: 4 }]}>
           {subtitle}
         </Text>
+        {!last ? (
+          <FieldGuide
+            message="Tip: log a shot first when you can — symptom check-ins then line up with your dose week for doctor reports."
+            style={{ marginTop: 8, marginBottom: 4 }}
+          />
+        ) : (
+          <FieldGuide
+            message="Even a quick “Feeling Great” helps your clinician see the week — optional but useful."
+            style={{ marginTop: 8, marginBottom: 4 }}
+          />
+        )}
 
         {/* ─── 1-Tap "Feeling Great" Fast Action ────────── */}
         <Pressable
-          onPress={onFeelingGreat}
+          onPress={() => {
+            Keyboard.dismiss();
+            onFeelingGreat();
+          }}
           accessibilityRole="button"
           accessibilityLabel="Feeling great today, all clear. Fast-logs zero symptoms."
           style={({ pressed }) => [
@@ -298,9 +324,8 @@ export function SideEffectLogScreen(): React.ReactElement {
             onChangeText={setCustomDraft}
             placeholder="e.g. cold sweats"
             placeholderTextColor={theme.colors.textMuted}
-            onSubmitEditing={addCustom}
-            returnKeyType="done"
             accessibilityLabel="Custom symptom name"
+            {...textKeyboardProps(addCustom)}
             style={[
               styles.input,
               theme.typography.body,
@@ -316,7 +341,10 @@ export function SideEffectLogScreen(): React.ReactElement {
             label="Add"
             variant="secondary"
             haptic={false}
-            onPress={addCustom}
+            onPress={() => {
+              Keyboard.dismiss();
+              addCustom();
+            }}
             disabled={customDraft.trim().length === 0}
             style={{ marginLeft: 8, minWidth: 64 }}
           />
@@ -361,7 +389,15 @@ export function SideEffectLogScreen(): React.ReactElement {
         </Text>
 
         <View style={{ height: 16 }} />
-        <Button label="Save" fullWidth size="lg" onPress={onSave} />
+        <Button
+          label="Save"
+          fullWidth
+          size="lg"
+          onPress={() => {
+            Keyboard.dismiss();
+            onSave();
+          }}
+        />
       </ScrollView>
     </SafeAreaView>
   );

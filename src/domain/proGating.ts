@@ -41,11 +41,21 @@ export type ProOnlyFeature = (typeof PRO_ONLY_FEATURES)[number];
 export const FREE_FOREVER_SUMMARY = [
   'Your shot-week ring on Home',
   'Log shots, food, and how you feel',
-  'One free Food Snap meal estimate',
+  'One free Food Snap calorie estimate',
   'Dose steps, refill countdown, and weight',
   'History, export, and reminders on this iPhone',
 ] as const;
 
+/** Compact paywall bullets — keep the plan picker above the fold. */
+export const PRO_PAYWALL_BULLETS = [
+  'Weekly dose curve and day-by-day tips',
+  'Smarter reminders (shot, check-in, refill)',
+  'Doctor-ready PDF report (shots, protein, calories)',
+  'Unlimited Food Snap calorie estimates',
+  'Weekly Progress, weight milestones, and medication curves',
+] as const;
+
+/** Longer cards — kept for docs / Settings detail if needed. Prefer bullets on Paywall. */
 export const PRO_PAYWALL_BENEFITS = [
   {
     title: 'See how your dose rides through the week',
@@ -64,12 +74,12 @@ export const PRO_PAYWALL_BENEFITS = [
     body: 'A clear look at how consistent you’ve been — and weight trends when you log them.',
   },
   {
-    title: 'A report ready for your doctor visit',
-    body: 'Shots, symptoms, weight, protein, and refills in one summary you can share.',
+    title: 'A PDF report ready for your doctor visit',
+    body: 'Shots, symptoms, weight, protein, calories (on days you logged them), and refills in one summary you can share.',
   },
   {
     title: 'Unlimited Food Snap estimates',
-    body: 'Snap a meal photo for calorie and protein estimates. Edit before you save. Logging food by hand stays free.',
+    body: 'Snap a meal photo for calorie and protein estimates. Edit before you save. Logging food by hand stays free. Protein stays first on Fuel.',
   },
 ] as const;
 
