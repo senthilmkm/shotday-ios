@@ -270,6 +270,29 @@ describe('planNotifications — refill nudge', () => {
     const nudge = plan.find((p) => p.category === 'REFILL_NUDGE');
     expect(nudge?.title).toContain('No doses');
   });
+
+  it('skips refill nudge when the hour falls in quiet hours', () => {
+    const injections = [
+      inj('2026-06-08T09:00:00Z'),
+      inj('2026-06-15T09:00:00Z'),
+      inj('2026-06-22T09:00:00Z'),
+    ];
+    const db = dbOf(
+      {
+        refillReminderHour: 23,
+        quietHoursStart: 22,
+        quietHoursEnd: 7,
+      },
+      injections,
+      {
+        dosesPerPen: 4,
+        lastFilledAt: '2026-06-01T00:00:00Z',
+        refillRequested: false,
+      },
+    );
+    const plan = planNotifications(db, new Date(2026, 5, 23, 14, 0));
+    expect(plan.find((p) => p.category === 'REFILL_NUDGE')).toBeUndefined();
+  });
 });
 
 describe('planNotifications — identifier stability', () => {

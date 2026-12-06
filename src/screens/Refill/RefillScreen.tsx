@@ -20,8 +20,13 @@ import { Button } from '../../components/Button';
 import { DateTimePickerSheet } from '../../components/DateTimePickerSheet';
 import { padKeyboardProps } from '../../components/KeyboardDoneBar';
 import { NOT_MEDICAL_ADVICE_SHORT } from '../../copy/disclaimers';
-import { dateOnly } from '../../domain/dateMath';
 import { defaultDosesPerPen, refillStatus } from '../../domain/refill';
+import {
+  applyRefillDisabled,
+  applyRefillPickedUp,
+  applyRefillRequested,
+  applyRefillSetup,
+} from '../../domain/refillMutations';
 import { useShotdayDb } from '../../hooks/useShotdayDb';
 import { useTheme } from '../../theme/ThemeProvider';
 import type { AppStackParamList } from '../../navigation/AppNavigator';
@@ -74,74 +79,29 @@ export function RefillScreen(): React.ReactElement {
       );
       return;
     }
+    let saved = false;
     updateDb((prev) => {
-      const nowIso = new Date().toISOString();
-      const lastFilledAt = dateOnly(filledDate).toISOString();
-      const prior = prev.refill;
-      const nextRefill = {
+      const next = applyRefillSetup(prev, {
         dosesPerPen: dosesPerPenNum,
-        lastFilledAt,
-        refillRequested: prior?.refillRequested ?? false,
-      };
-      const refillHistory = [...prev.refillHistory];
-      if (!prior) {
-        refillHistory.push({
-          id: `refill-${Date.now()}-setup`,
-          type: 'SETUP',
-          loggedAt: nowIso,
-          dosesPerPen: dosesPerPenNum,
-          lastFilledAt,
-        });
-      } else {
-        if (prior.lastFilledAt !== lastFilledAt) {
-          refillHistory.push({
-            id: `refill-${Date.now()}-last-filled`,
-            type: 'LAST_FILLED_CHANGED',
-            loggedAt: nowIso,
-            dosesPerPen: dosesPerPenNum,
-            lastFilledAt,
-          });
-        }
-        if (prior.dosesPerPen !== dosesPerPenNum) {
-          refillHistory.push({
-            id: `refill-${Date.now()}-config`,
-            type: 'CONFIG_CHANGED',
-            loggedAt: nowIso,
-            dosesPerPen: dosesPerPenNum,
-            lastFilledAt,
-          });
-        }
-      }
-      return {
-        ...prev,
-        refill: nextRefill,
-        refillHistory,
-      };
+        filledDate,
+      });
+      if (!next) return prev;
+      saved = true;
+      return next;
     });
+    if (!saved) {
+      Alert.alert(
+        'Doses per pen needed',
+        'Enter a positive whole number so Shotday can estimate when you’ll run low.',
+      );
+      return;
+    }
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
     Alert.alert('Saved', 'Refill tracking is on.');
   };
 
   const onToggleRequested = (next: boolean): void => {
-    updateDb((prev) => {
-      if (!prev.refill) return prev;
-      return {
-        ...prev,
-        refill: { ...prev.refill, refillRequested: next },
-        refillHistory: next
-          ? [
-              ...prev.refillHistory,
-              {
-                id: `refill-${Date.now()}-requested`,
-                type: 'REQUESTED',
-                loggedAt: new Date().toISOString(),
-                dosesPerPen: prev.refill.dosesPerPen,
-                lastFilledAt: prev.refill.lastFilledAt,
-              },
-            ]
-          : prev.refillHistory,
-      };
-    });
+    updateDb((prev) => applyRefillRequested(prev, next));
     Haptics.selectionAsync().catch(() => {});
   };
 
@@ -156,25 +116,12 @@ export function RefillScreen(): React.ReactElement {
           style: 'default',
           onPress: () => {
             const pickedUpAt = new Date();
-            const pickedUpDayIso = dateOnly(pickedUpAt).toISOString();
-            updateDb((prev) => ({
-              ...prev,
-              refill: {
-                dosesPerPen: prev.refill?.dosesPerPen ?? defaultDosesPerPen(prev.profile.drug),
-                lastFilledAt: pickedUpDayIso,
-                refillRequested: false,
-              },
-              refillHistory: [
-                ...prev.refillHistory,
-                {
-                  id: `refill-${Date.now()}-picked-up`,
-                  type: 'PICKED_UP',
-                  loggedAt: pickedUpAt.toISOString(),
-                  dosesPerPen: prev.refill?.dosesPerPen ?? defaultDosesPerPen(prev.profile.drug),
-                  lastFilledAt: pickedUpDayIso,
-                },
-              ],
-            }));
+            updateDb((prev) =>
+              applyRefillPickedUp(prev, {
+                dosesPerPenOverride: validDoses ? dosesPerPenNum : undefined,
+                now: pickedUpAt,
+              }),
+            );
             setFilledDate(pickedUpAt);
             Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
           },
@@ -190,7 +137,7 @@ export function RefillScreen(): React.ReactElement {
         text: 'Disable',
         style: 'destructive',
         onPress: () => {
-          updateDb((prev) => ({ ...prev, refill: null }));
+          updateDb((prev) => applyRefillDisabled(prev));
           safeGoBack(navigation);
         },
       },

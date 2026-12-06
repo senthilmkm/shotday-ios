@@ -5,7 +5,6 @@ import {
   Modal,
   Pressable,
   ScrollView,
-  Share,
   StyleSheet,
   Text,
   View,
@@ -16,6 +15,7 @@ import type { ShotdayDb } from '../types/domain';
 import { summarizeActiveLevel } from '../domain/medicationLevel';
 import { weightMilestoneSummary } from '../domain/weight';
 import { adherenceCount, recentWeeklyAdherence } from '../domain/adherence';
+import { sharePlainText } from '../utils/sharePlainText';
 import { useTheme } from '../theme/ThemeProvider';
 import { Button } from './Button';
 
@@ -112,32 +112,19 @@ export function ShareableProgressCard({
 
   const onShareText = async (): Promise<void> => {
     Haptics.selectionAsync().catch(() => {});
-    const shareBody = buildShareBody('SOCIAL');
-
-    try {
-      await Share.share({
-        message: shareBody,
-        title: 'My GLP-1 Progress with Shotday',
-      });
-    } catch {
-      // User cancelled
-    }
+    await sharePlainText(buildShareBody('SOCIAL'), 'My GLP-1 Progress with Shotday');
   };
 
   const onShareReddit = async (): Promise<void> => {
+    Haptics.selectionAsync().catch(() => {});
+    const ok = await sharePlainText(
+      buildShareBody('REDDIT'),
+      'Reddit r/Zepbound / r/semaglutide Update',
+    );
+    if (!ok) return;
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-    const redditBody = buildShareBody('REDDIT');
     setCopiedReddit(true);
     setTimeout(() => setCopiedReddit(false), 2500);
-
-    try {
-      await Share.share({
-        message: redditBody,
-        title: 'Reddit r/Zepbound / r/semaglutide Update',
-      });
-    } catch {
-      // User cancelled
-    }
   };
 
   return (

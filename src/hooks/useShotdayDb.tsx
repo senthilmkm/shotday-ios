@@ -29,11 +29,25 @@ interface ProviderProps {
   children: React.ReactNode;
 }
 
+function cloneEmpty(): ShotdayDb {
+  return JSON.parse(JSON.stringify(EMPTY_DB)) as ShotdayDb;
+}
+
 export function ShotdayDbProvider({ store = asyncStorageWrapper, children }: ProviderProps): React.ReactElement {
   const [hydrated, setHydrated] = useState(false);
   const [db, setDbState] = useState<ShotdayDb>(EMPTY_DB);
   const persistTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pendingDb = useRef<ShotdayDb | null>(null);
+  /** Bumped on reset so in-flight / queued saves cannot resurrect wiped data. */
+  const writeGeneration = useRef(0);
+  /** Serializes AsyncStorage writes so reset can wait out prior saves. */
+  const persistChain = useRef<Promise<void>>(Promise.resolve());
+
+  const enqueuePersist = useCallback((op: () => Promise<void>): Promise<void> => {
+    const next = persistChain.current.then(op, op);
+    persistChain.current = next.catch(() => {});
+    return next;
+  }, []);
 
   // Hydrate once on mount.
   useEffect(() => {
@@ -58,8 +72,16 @@ export function ShotdayDbProvider({ store = asyncStorageWrapper, children }: Pro
     const next = pendingDb.current;
     if (!next) return;
     pendingDb.current = null;
-    saveDb(store, next).catch((e) => console.warn('[shotday] saveDb failed', e));
-  }, [store]);
+    const gen = writeGeneration.current;
+    void enqueuePersist(async () => {
+      if (writeGeneration.current !== gen) return;
+      try {
+        await saveDb(store, next);
+      } catch (e) {
+        console.warn('[shotday] saveDb failed', e);
+      }
+    });
+  }, [enqueuePersist, store]);
 
   // Flush pending writes when the app backgrounds — protects trial/Pro + journal
   // from loss if the process is killed inside the debounce window.
@@ -85,12 +107,19 @@ export function ShotdayDbProvider({ store = asyncStorageWrapper, children }: Pro
         persistTimer.current = null;
         const toSave = pendingDb.current;
         pendingDb.current = null;
-        if (toSave) {
-          saveDb(store, toSave).catch((e) => console.warn('[shotday] saveDb failed', e));
-        }
+        if (!toSave) return;
+        const gen = writeGeneration.current;
+        void enqueuePersist(async () => {
+          if (writeGeneration.current !== gen) return;
+          try {
+            await saveDb(store, toSave);
+          } catch (e) {
+            console.warn('[shotday] saveDb failed', e);
+          }
+        });
       }, 250);
     },
-    [store],
+    [enqueuePersist, store],
   );
 
   const setDb = useCallback(
@@ -113,12 +142,23 @@ export function ShotdayDbProvider({ store = asyncStorageWrapper, children }: Pro
   );
 
   const resetDb = useCallback(async () => {
+    writeGeneration.current += 1;
+    const gen = writeGeneration.current;
     if (persistTimer.current) clearTimeout(persistTimer.current);
     persistTimer.current = null;
     pendingDb.current = null;
-    await clearDb(store);
-    setDbState(EMPTY_DB);
-  }, [store]);
+    const empty = cloneEmpty();
+    // Wait out any in-flight save, then clear + barrier-write empty so a
+    // stale save cannot rehydrate wiped data on next launch.
+    await enqueuePersist(async () => {
+      if (writeGeneration.current !== gen) return;
+      await clearDb(store);
+      await saveDb(store, empty);
+    });
+    if (writeGeneration.current === gen) {
+      setDbState(empty);
+    }
+  }, [enqueuePersist, store]);
 
   const value = useMemo<DbContextValue>(
     () => ({ hydrated, db, setDb, updateDb, resetDb }),

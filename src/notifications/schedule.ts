@@ -133,12 +133,14 @@ export function planNotifications(
     });
   }
 
-  // 3. Refill nudge (one-shot).
+  // 3. Refill nudge (one-shot) — honor quiet hours like weekly channels
+  // so Settings warnings match what actually gets scheduled.
   const refill = refillStatus(db.refill, db.injections, now);
   if (
     !refill.unconfigured &&
     (refill.alertLevel === 'URGENT' || refill.alertLevel === 'EMPTY') &&
-    !refill.refillRequested
+    !refill.refillRequested &&
+    !isInQuietHours(profile.refillReminderHour, profile)
   ) {
     const fireAt = nextHour(now, profile.refillReminderHour);
     plan.push({

@@ -15,6 +15,12 @@
 import * as Notifications from 'expo-notifications';
 import { navigateFromNotification } from '../navigation/navigationRef';
 import type { PlannedNotification } from './schedule';
+import {
+  permissionAllows,
+  permissionClearlyDenied,
+} from './permissionStatus';
+
+export { permissionAllows, permissionClearlyDenied } from './permissionStatus';
 
 let handlerInstalled = false;
 let responseSubscription: Notifications.EventSubscription | null = null;
@@ -65,7 +71,19 @@ export function categoryFromNotificationId(id: string): string {
 /** True when notifications are allowed by the OS. */
 export async function hasPermission(): Promise<boolean> {
   const status = await Notifications.getPermissionsAsync();
-  return status.granted || status.ios?.status === Notifications.IosAuthorizationStatus.PROVISIONAL;
+  return permissionAllows(status);
+}
+
+/**
+ * Ensure OS permission for reminders. Returns true when scheduling is allowed
+ * (granted or provisional). Does not throw on probe failure.
+ */
+export async function ensureNotificationPermission(): Promise<boolean> {
+  const current = await Notifications.getPermissionsAsync().catch(() => null);
+  if (permissionAllows(current)) return true;
+  if (permissionClearlyDenied(current)) return false;
+  const requested = await Notifications.requestPermissionsAsync().catch(() => null);
+  return permissionAllows(requested);
 }
 
 /**
@@ -89,8 +107,11 @@ export async function cancelAllShotdayNotifications(): Promise<void> {
 
 /** Applies a notification plan to the OS scheduler. Clears prior Shotday plans first. */
 export async function applyPlan(plan: PlannedNotification[]): Promise<void> {
-  if (!(await hasPermission())) return;
+  // Always clear first — turning reminders off (or losing OS permission)
+  // must remove leftover schedules, not no-op and leave ghosts.
   await cancelAllShotdayNotifications();
+  if (!(await hasPermission())) return;
+  if (plan.length === 0) return;
 
   for (const item of plan) {
     try {

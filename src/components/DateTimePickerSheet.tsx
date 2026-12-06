@@ -47,13 +47,28 @@ export function DateTimePickerSheet(props: Props): React.ReactElement {
   const bottomPad = useBottomSafePad(20);
   const { visible, onClose, title, initialDate, onConfirm, mode, maximumDate, minimumDate } = props;
   const [draft, setDraft] = useState<Date>(initialDate);
+  const wasVisible = React.useRef(false);
 
+  // Seed draft only when the sheet opens — not on every parent re-render
+  // (Settings entitlement sync used to reset the wheel mid-edit).
   React.useEffect(() => {
-    if (visible) setDraft(initialDate);
+    if (visible && !wasVisible.current) {
+      setDraft(initialDate);
+    }
+    wasVisible.current = visible;
   }, [visible, initialDate]);
 
   const handleChange = (_e: DateTimePickerEvent, next?: Date): void => {
-    if (next) setDraft(next);
+    if (!next) return;
+    if (mode === 'time') {
+      // Reminder planner fires on the hour — snap minutes so the wheel
+      // cannot imply :45 while we only persist getHours().
+      const snapped = new Date(next);
+      snapped.setMinutes(0, 0, 0);
+      setDraft(snapped);
+      return;
+    }
+    setDraft(next);
   };
 
   return (
@@ -85,6 +100,21 @@ export function DateTimePickerSheet(props: Props): React.ReactElement {
             {title}
           </Text>
 
+          {mode === 'time' ? (
+            <Text
+              style={[
+                theme.typography.caption,
+                {
+                  color: theme.colors.textMuted,
+                  paddingHorizontal: theme.spacing.lg,
+                  marginTop: 4,
+                },
+              ]}
+            >
+              Reminder times fire on the hour.
+            </Text>
+          ) : null}
+
           <DateTimePicker
             value={draft}
             mode={mode}
@@ -92,6 +122,7 @@ export function DateTimePickerSheet(props: Props): React.ReactElement {
             onChange={handleChange}
             maximumDate={maximumDate}
             minimumDate={minimumDate}
+            minuteInterval={mode === 'time' ? 60 : undefined}
             themeVariant={theme.mode === 'dark' ? 'dark' : 'light'}
             style={styles.picker}
           />

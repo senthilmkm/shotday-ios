@@ -876,13 +876,9 @@ export function HomeScreen(): React.ReactElement {
                 >
                   {comfortInsight.detail}
                 </Text>
-                {comfortInsight.cta ? (
+                {comfortInsight.kind === 'FOOD_SNAP' && comfortInsight.cta ? (
                   <Pressable
-                    onPress={
-                      comfortInsight.kind === 'FOOD_SNAP'
-                        ? tryFoodSnapFromHomeTip
-                        : undefined
-                    }
+                    onPress={tryFoodSnapFromHomeTip}
                     hitSlop={8}
                     accessibilityRole="button"
                     accessibilityLabel={comfortInsight.cta}

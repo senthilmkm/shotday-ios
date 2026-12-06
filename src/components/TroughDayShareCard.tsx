@@ -4,7 +4,6 @@ import React from 'react';
 import {
   Modal,
   Pressable,
-  Share,
   StyleSheet,
   Text,
   View,
@@ -14,6 +13,7 @@ import {
   buildTroughDayShareText,
   type TroughDayState,
 } from '../domain/troughDay';
+import { sharePlainText } from '../utils/sharePlainText';
 import { useTheme } from '../theme/ThemeProvider';
 import { Button } from './Button';
 
@@ -37,14 +37,13 @@ export function TroughDayShareCard({
   const accent = state.isTroughDay ? theme.colors.warning : theme.colors.primary;
 
   const onShare = async (): Promise<void> => {
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-    try {
-      await Share.share({
-        message: shareBody,
-        title: state.isTroughDay ? 'Trough Day' : 'Shotday cycle day',
-      });
-    } catch {
-      // cancelled
+    Haptics.selectionAsync().catch(() => {});
+    const ok = await sharePlainText(
+      shareBody,
+      state.isTroughDay ? 'Trough Day' : 'Shotday cycle day',
+    );
+    if (ok) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
     }
   };
 

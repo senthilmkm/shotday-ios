@@ -11,6 +11,7 @@ import * as Notifications from 'expo-notifications';
 import React, { useCallback, useMemo, useState } from 'react';
 import { FoodSnapAIConsentModal } from '../../components/FoodSnapAIConsentModal';
 import {
+  ActivityIndicator,
   Alert,
   Keyboard,
   KeyboardAvoidingView,
@@ -47,7 +48,12 @@ import { proteinTargetGrams } from '../../domain/protein';
 import { isInQuietHours } from '../../notifications/schedule';
 import { restorePurchases } from '../../iap/iap';
 import { PRO_PRICE_SUMMARY } from '../../iap/pricing';
-import { cancelAllShotdayNotifications } from '../../notifications/scheduler';
+import {
+  cancelAllShotdayNotifications,
+  ensureNotificationPermission,
+  permissionClearlyDenied,
+  permissionAllows,
+} from '../../notifications/scheduler';
 import { deferPresentation } from '../../utils/deferPresentation';
 import { openExternalUrl, openSystemSettings } from '../../utils/openExternalUrl';
 import { parseLocaleNumber } from '../../utils/parseLocaleNumber';
@@ -142,7 +148,6 @@ export function SettingsScreen(): React.ReactElement {
   const appBuildLabel = resolveAppBuild();
 
   const ent = computeEntitlement(profile, new Date());
-  const isDev = Boolean((globalThis as { __DEV__?: boolean }).__DEV__ ?? false);
   const refill = useMemo(() => refillStatus(db.refill, db.injections, new Date()), [db.refill, db.injections]);
 
   const proteinTarget = (() => {
@@ -157,6 +162,7 @@ export function SettingsScreen(): React.ReactElement {
   const [editingHour, setEditingHour] = useState<HourField | null>(null);
   const [scheduleExpanded, setScheduleExpanded] = useState(false);
   const [aiConsentOpen, setAiConsentOpen] = useState(false);
+  const [restoringPurchases, setRestoringPurchases] = useState(false);
   const [drugSheetOpen, setDrugSheetOpen] = useState(false);
   const [draftDrug, setDraftDrug] = useState<DrugFamily>(profile.drug);
   const [draftCustomDrug, setDraftCustomDrug] = useState<string>(profile.customDrugName ?? '');
@@ -284,21 +290,17 @@ export function SettingsScreen(): React.ReactElement {
 
   const onToggleNotifications = async (next: boolean): Promise<void> => {
     if (next) {
-      // Re-enabling — make sure system permission is granted first.
-      const status = await Notifications.getPermissionsAsync().catch(() => null);
-      if (!status || status.status !== 'granted') {
-        const req = await Notifications.requestPermissionsAsync().catch(() => null);
-        if (!req || req.status !== 'granted') {
-          Alert.alert(
-            'Notifications are off in iOS Settings',
-            'To get reminders you need to allow notifications for Shotday in the iOS Settings app.',
-            [
-              { text: 'Cancel', style: 'cancel' },
-              { text: 'Open Settings', onPress: () => openSystemSettings() },
-            ],
-          );
-          return;
-        }
+      const granted = await ensureNotificationPermission();
+      if (!granted) {
+        Alert.alert(
+          'Notifications are off in system Settings',
+          'To get reminders you need to allow notifications for Shotday in system Settings.',
+          [
+            { text: 'Cancel', style: 'cancel' },
+            { text: 'Open Settings', onPress: () => openSystemSettings() },
+          ],
+        );
+        return;
       }
     }
     updateDb((prev) => ({
@@ -308,8 +310,9 @@ export function SettingsScreen(): React.ReactElement {
     Haptics.selectionAsync().catch(() => {});
   };
 
-  // If the user revoked Shotday notifications in iOS Settings, don't leave
-  // the in-app switch looking "on" while the OS will no-op schedules.
+  // If the user clearly revoked Shotday notifications in system Settings,
+  // don't leave the in-app switch looking "on". Never force-off on probe
+  // failure or provisional/undetermined — that falsely disables reminders.
   useFocusEffect(
     useCallback(() => {
       let cancelled = false;
@@ -317,7 +320,9 @@ export function SettingsScreen(): React.ReactElement {
         if (!profile.notificationsEnabled) return;
         const status = await Notifications.getPermissionsAsync().catch(() => null);
         if (cancelled) return;
-        if (status?.status === 'granted') return;
+        if (!status) return;
+        if (permissionAllows(status)) return;
+        if (!permissionClearlyDenied(status)) return;
         updateDb((prev) => {
           if (!prev.profile.notificationsEnabled) return prev;
           return {
@@ -459,13 +464,20 @@ export function SettingsScreen(): React.ReactElement {
           </Pressable>
           <Pressable
             onPress={() => {
-              restorePurchases()
-                .then((result) => {
+              if (restoringPurchases) return;
+              Haptics.selectionAsync().catch(() => {});
+              setRestoringPurchases(true);
+              void (async () => {
+                try {
+                  const result = await restorePurchases();
                   if (result.success && result.proUntil) {
                     updateDb((prev) => ({
                       ...prev,
                       profile: { ...prev.profile, proUntil: result.proUntil },
                     }));
+                    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(
+                      () => {},
+                    );
                     Alert.alert('Restored', 'Your subscription has been restored.');
                     return;
                   }
@@ -480,13 +492,17 @@ export function SettingsScreen(): React.ReactElement {
                     'No active subscription',
                     'We didn’t find an active subscription on this Apple ID.',
                   );
-                })
-                .catch(() => {
+                } catch {
                   Alert.alert('Restore failed', 'Try again in a moment.');
-                });
+                } finally {
+                  setRestoringPurchases(false);
+                }
+              })();
             }}
+            disabled={restoringPurchases}
             accessibilityRole="button"
-            accessibilityLabel="Restore purchases"
+            accessibilityState={{ busy: restoringPurchases, disabled: restoringPurchases }}
+            accessibilityLabel={restoringPurchases ? 'Restoring purchases' : 'Restore purchases'}
             accessibilityHint="Looks up an existing Shotday Pro subscription on this Apple ID"
             style={({ pressed }) => [
               styles.row,
@@ -494,18 +510,25 @@ export function SettingsScreen(): React.ReactElement {
                 backgroundColor: theme.colors.surface,
                 borderRadius: theme.radii.md,
                 marginTop: 8,
-                opacity: pressed ? 0.85 : 1,
+                opacity: restoringPurchases ? 0.7 : pressed ? 0.85 : 1,
               },
             ]}
           >
             <View style={{ flex: 1 }}>
               <Text style={[theme.typography.bodyMedium, { color: theme.colors.text }]}>
-                Restore purchases
+                {restoringPurchases ? 'Restoring…' : 'Restore purchases'}
               </Text>
               <Text style={[theme.typography.caption, { color: theme.colors.textMuted, marginTop: 2 }]}>
-                Reinstall or new phone? Restore Pro here.
+                {restoringPurchases
+                  ? 'Checking this Apple ID for Shotday Pro…'
+                  : 'Reinstall or new phone? Restore Pro here.'}
               </Text>
             </View>
+            {restoringPurchases ? (
+              <ActivityIndicator color={theme.colors.primary} />
+            ) : (
+              <Text style={[theme.typography.bodyMedium, { color: theme.colors.primary }]}>›</Text>
+            )}
           </Pressable>
           <Text
             style={[
@@ -602,7 +625,11 @@ export function SettingsScreen(): React.ReactElement {
               <Text style={[theme.typography.bodyMedium, { color: theme.colors.text, marginTop: 2 }]}>
                 {refill.unconfigured
                   ? 'Set up refill tracking'
-                  : `${refill.dosesRemaining} / ${refill.dosesPerPen} doses left`}
+                  : refill.alertLevel === 'EMPTY'
+                    ? 'No doses left — tap to update'
+                    : refill.alertLevel === 'URGENT'
+                      ? `${refill.dosesRemaining} / ${refill.dosesPerPen} left · refill soon`
+                      : `${refill.dosesRemaining} / ${refill.dosesPerPen} doses left`}
               </Text>
             </View>
             <Text style={[theme.typography.bodyMedium, { color: theme.colors.primary }]}>›</Text>
@@ -750,7 +777,12 @@ export function SettingsScreen(): React.ReactElement {
             <Switch
               value={profile.notificationsEnabled}
               onValueChange={(next) => {
-                onToggleNotifications(next).catch(() => {});
+                onToggleNotifications(next).catch(() => {
+                  Alert.alert(
+                    'Couldn’t update reminders',
+                    'Try again in a moment. If this keeps happening, check system notification permissions.',
+                  );
+                });
               }}
               trackColor={{ false: theme.colors.border, true: theme.colors.primary }}
               accessibilityLabel="Send reminders"
@@ -759,8 +791,8 @@ export function SettingsScreen(): React.ReactElement {
           <Pressable
             onPress={() => openSystemSettings()}
             accessibilityRole="button"
-            accessibilityLabel="Open iOS Settings"
-            accessibilityHint="Opens the iOS Settings app to manage notification permissions"
+            accessibilityLabel="Open system Settings"
+            accessibilityHint="Opens system Settings to manage notification permissions"
             style={({ pressed }) => [
               styles.row,
               {
@@ -776,7 +808,7 @@ export function SettingsScreen(): React.ReactElement {
                 System permissions
               </Text>
               <Text style={[theme.typography.caption, { color: theme.colors.textMuted, marginTop: 2 }]}>
-                Granular control in iOS Settings
+                Granular control in system Settings
               </Text>
             </View>
             <Text style={[theme.typography.bodyMedium, { color: theme.colors.primary }]}>›</Text>
@@ -888,7 +920,7 @@ export function SettingsScreen(): React.ReactElement {
               </Text>
             </View>
             <Switch
-              value={profile.hasConsentedAiMealAnalysis === true}
+              value={aiConsentOpen || profile.hasConsentedAiMealAnalysis === true}
               onValueChange={onToggleAiMealAnalysis}
               trackColor={{ false: theme.colors.border, true: theme.colors.primary }}
               accessibilityLabel="AI meal analysis"
@@ -969,8 +1001,8 @@ export function SettingsScreen(): React.ReactElement {
           </Pressable>
         </Section>
 
-        {/* ─── Dev tools (only in __DEV__) ──────────────── */}
-        {isDev && (
+        {/* ─── Dev tools (compile-time __DEV__ for DCE) ─── */}
+        {__DEV__ ? (
           <Section title="DEV TOOLS" theme={theme}>
             <View
               style={[
@@ -1013,7 +1045,6 @@ export function SettingsScreen(): React.ReactElement {
                   profile: {
                     ...prev.profile,
                     proUntil: until.toISOString(),
-                    entitlementSource: 'dev',
                     devProOverride: false,
                   },
                 }));
@@ -1031,7 +1062,6 @@ export function SettingsScreen(): React.ReactElement {
                   profile: {
                     ...prev.profile,
                     proUntil: null,
-                    entitlementSource: 'none',
                     devProOverride: false,
                   },
                 }));
@@ -1039,7 +1069,7 @@ export function SettingsScreen(): React.ReactElement {
               style={{ marginTop: 8 }}
             />
           </Section>
-        )}
+        ) : null}
 
         {/* ─── About ──────────────────────────────────────── */}
         <Section title="ABOUT" theme={theme}>
@@ -1233,7 +1263,7 @@ export function SettingsScreen(): React.ReactElement {
                 placeholderTextColor={theme.colors.textMuted}
                 keyboardType="decimal-pad"
                 accessibilityLabel="Body weight"
-                maxLength={5}
+                maxLength={6}
                 {...padKeyboardProps()}
                 style={[
                   styles.weightInput,
