@@ -74,6 +74,7 @@ describe('buildWeeklyWrapStats', () => {
           id: 'f1',
           name: 'Eggs',
           proteinGrams: 20,
+          fiberGrams: 4,
           preset: true,
           loggedAt: new Date(2026, 5, 9, 12, 0, 0).toISOString(),
         },
@@ -88,6 +89,7 @@ describe('buildWeeklyWrapStats', () => {
           id: 'f3',
           name: 'Old',
           proteinGrams: 30,
+          fiberGrams: 8,
           preset: true,
           loggedAt: new Date(2026, 4, 1, 8, 0, 0).toISOString(),
         },
@@ -96,6 +98,8 @@ describe('buildWeeklyWrapStats', () => {
     const stats = buildWeeklyWrapStats(db, now);
     expect(stats.shotsLast7).toBe(1);
     expect(stats.proteinDaysLast7).toBe(2);
+    expect(stats.fiberDaysLast7).toBe(1);
+    expect(stats.avgFiberOnLoggedDays).toBe(4);
     expect(stats.nextShotLabel).toContain('Sunday');
   });
 
@@ -168,6 +172,16 @@ describe('buildHomeComfortInsight priority', () => {
     const sat = new Date(2026, 5, 6, 12, 0, 0); // Sat, shotDay Sunday
     const db = dbWith({
       injections: [inj('1', new Date(2026, 5, 1, 10, 0, 0).toISOString())],
+      foods: [
+        {
+          id: 'f-fiber',
+          name: 'Oats',
+          proteinGrams: 5,
+          fiberGrams: 6,
+          preset: false,
+          loggedAt: new Date(2026, 5, 5, 9, 0, 0).toISOString(),
+        },
+      ],
       profile: {
         hasDismissedFirstWeekCalm: true,
         hasSeenFreeForeverTip: true,
@@ -178,6 +192,7 @@ describe('buildHomeComfortInsight priority', () => {
     const insight = buildHomeComfortInsight(db, sat, false);
     expect(insight?.kind).toBe('WEEKLY_WRAP');
     expect(insight?.detail).toMatch(/next shot tomorrow/);
+    expect(insight?.detail).toMatch(/fiber/i);
   });
 
   it('does not show weekly wrap mid-week', () => {

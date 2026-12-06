@@ -171,31 +171,48 @@ export function WeeklyProgressScreen(): React.ReactElement {
           <RhythmRow label="Symptom checks" values={reward.rhythm.symptoms} />
         </Card>
 
-        {progress.fiber.goalG != null || progress.fiber.loggedDays > 0 ? (
-          <Card
-            style={{ marginBottom: theme.spacing.md }}
-            onPress={
-              progress.fiber.goalG == null
-                ? () => navigation.navigate('MainTabs', { screen: 'Settings', params: { openFiberGoal: true } })
-                : undefined
-            }
-            accessibilityLabel={
-              progress.fiber.goalG == null
-                ? `${progress.fiber.label}. Tap to set a fiber goal in Settings.`
-                : progress.fiber.label
-            }
+        <Card
+          style={{ marginBottom: theme.spacing.md }}
+          onPress={
+            progress.fiber.goalG == null
+              ? () =>
+                  navigation.navigate('MainTabs', {
+                    screen: 'Settings',
+                    params: { openFiberGoal: true },
+                  })
+              : undefined
+          }
+          accessibilityLabel={
+            progress.fiber.goalG == null
+              ? `${progress.fiber.label}. Tap to set a fiber goal in Settings.`
+              : progress.fiber.label
+          }
+        >
+          <Text style={[theme.typography.captionMedium, { color: theme.colors.primary }]}>
+            FIBER THIS CYCLE
+          </Text>
+          <Text style={[theme.typography.heading, { color: theme.colors.text, marginTop: 4 }]}>
+            {progress.fiber.label}
+          </Text>
+          <Text
+            style={[
+              theme.typography.caption,
+              { color: theme.colors.textMuted, marginTop: 6, lineHeight: 18 },
+            ]}
           >
-            <Text style={[theme.typography.captionMedium, { color: theme.colors.primary }]}>
-              FIBER THIS CYCLE
+            {progress.fiber.detail}
+          </Text>
+          {progress.fiber.goalG == null ? (
+            <Text
+              style={[
+                theme.typography.captionMedium,
+                { color: theme.colors.primary, marginTop: 8 },
+              ]}
+            >
+              Set optional fiber goal ›
             </Text>
-            <Text style={[theme.typography.heading, { color: theme.colors.text, marginTop: 4 }]}>
-              {progress.fiber.label}
-            </Text>
-            <Text style={[theme.typography.caption, { color: theme.colors.textMuted, marginTop: 6, lineHeight: 18 }]}>
-              {progress.fiber.detail}
-            </Text>
-          </Card>
-        ) : null}
+          ) : null}
+        </Card>
 
         <Card style={{ marginBottom: theme.spacing.md }}>
           <Text style={[theme.typography.captionMedium, { color: theme.colors.primary }]}>

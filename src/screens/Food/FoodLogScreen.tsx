@@ -40,6 +40,7 @@ import {
   dayHasLoggedCalories,
 } from '../../domain/foodCalories';
 import {
+  avgFiberOnLoggedDays,
   buildFiberOnlyEntry,
   dayHasLoggedFiber,
   fiberForDay,
@@ -179,11 +180,17 @@ export function FoodLogScreen(): React.ReactElement {
   const weekAvg = useMemo(() => avgCaloriesOnLoggedDays(db.foods, now, 7), [db.foods, now]);
   const weekAvgLabel =
     weekAvg != null ? `Avg ${Math.round(weekAvg)} on logged days` : null;
+  const weekFiberSeries = useMemo(() => fiberSeriesLastDays(db.foods, now, 7), [db.foods, now]);
+  const weekFiberAvg = useMemo(() => avgFiberOnLoggedDays(db.foods, now, 7), [db.foods, now]);
+  const weekFiberAvgLabel =
+    weekFiberAvg != null ? `Avg ${Math.round(weekFiberAvg)} g on logged days` : null;
   const hasAnyWeekKcal = weekSeries.some((p) => p.hasKcal);
+  const hasAnyWeekFiber = weekFiberSeries.some((p) => p.hasFiber);
   const hasAnyRecentFiber = useMemo(
     () => fiberSeriesLastDays(db.foods, now, 14).some((p) => p.hasFiber),
     [db.foods, now],
   );
+  const showWeekBars = hasAnyWeekKcal || hasAnyWeekFiber;
   const showFuelChartsLink = hasAnyWeekKcal || hasAnyRecentFiber;
 
   const openFoodSnap = (): void => {
@@ -1157,11 +1164,14 @@ export function FoodLogScreen(): React.ReactElement {
               />
             </View>
 
-            {hasAnyWeekKcal ? (
+            {showWeekBars ? (
               <CalorieWeekBars
                 series={weekSeries}
                 goalKcal={calorieGoal}
                 avgLabel={weekAvgLabel}
+                fiberSeries={weekFiberSeries}
+                goalFiberG={fiberGoal}
+                fiberAvgLabel={weekFiberAvgLabel}
               />
             ) : null}
             {showFuelChartsLink ? (
@@ -1171,7 +1181,7 @@ export function FoodLogScreen(): React.ReactElement {
                 accessibilityLabel="Open History charts for calorie and fiber trends"
                 hitSlop={8}
                 style={({ pressed }) => [
-                  { marginTop: hasAnyWeekKcal ? 10 : 14, opacity: pressed ? 0.7 : 1 },
+                  { marginTop: showWeekBars ? 10 : 14, opacity: pressed ? 0.7 : 1 },
                 ]}
               >
                 <Text style={[theme.typography.captionMedium, { color: theme.colors.primary }]}>

@@ -16,6 +16,7 @@ import {
   daysUntilNext,
 } from './dateMath';
 import { avgCaloriesOnLoggedDays } from './foodCalories';
+import { avgFiberOnLoggedDays, dayHasLoggedFiber } from './foodFiber';
 import { FOOD_SNAP_HOME_TIP, shouldShowFoodSnapHomeTip } from './foodSnapHomeTip';
 import { totalProteinForDay } from './food';
 import type { DayOfWeek, ShotdayDb } from '../types/domain';
@@ -87,8 +88,11 @@ export function firstWeekCalmCopy(dayIndex: number): { headline: string; detail:
 export function buildWeeklyWrapStats(db: ShotdayDb, now: Date): {
   shotsLast7: number;
   proteinDaysLast7: number;
+  fiberDaysLast7: number;
   /** Mean kcal on days with ≥1 calorie entry; null if none. */
   avgKcalOnLoggedDays: number | null;
+  /** Mean fiber g on days with ≥1 fiber entry; null if none. */
+  avgFiberOnLoggedDays: number | null;
   nextShotLabel: string;
 } {
   const today = dateOnly(now);
@@ -104,10 +108,12 @@ export function buildWeeklyWrapStats(db: ShotdayDb, now: Date): {
   }
 
   let proteinDaysLast7 = 0;
+  let fiberDaysLast7 = 0;
   for (let i = 0; i < 7; i += 1) {
     const day = new Date(start);
     day.setDate(start.getDate() + i);
     if (totalProteinForDay(db.foods, day) > 0) proteinDaysLast7 += 1;
+    if (dayHasLoggedFiber(db.foods, day)) fiberDaysLast7 += 1;
   }
 
   const until = daysUntilNext(db.profile.shotDay, now);
@@ -118,7 +124,9 @@ export function buildWeeklyWrapStats(db: ShotdayDb, now: Date): {
   return {
     shotsLast7,
     proteinDaysLast7,
+    fiberDaysLast7,
     avgKcalOnLoggedDays: avgCaloriesOnLoggedDays(db.foods, now, 7),
+    avgFiberOnLoggedDays: avgFiberOnLoggedDays(db.foods, now, 7),
     nextShotLabel,
   };
 }
@@ -204,11 +212,17 @@ export function buildHomeComfortInsight(
       stats.avgKcalOnLoggedDays != null
         ? ` · avg ~${Math.round(stats.avgKcalOnLoggedDays)} kcal on logged days`
         : '';
+    const fiberClause =
+      stats.avgFiberOnLoggedDays != null
+        ? ` · avg ~${Math.round(stats.avgFiberOnLoggedDays)} g fiber on logged days`
+        : stats.fiberDaysLast7 > 0
+          ? ` · fiber on ${stats.fiberDaysLast7}/7 days`
+          : '';
     return {
       kind: 'WEEKLY_WRAP',
       badge: 'WEEKLY WRAP',
       headline: 'Quiet look at your week',
-      detail: `${stats.shotsLast7} shot${stats.shotsLast7 === 1 ? '' : 's'} · protein on ${stats.proteinDaysLast7}/7 days${kcalClause} · next shot ${stats.nextShotLabel}.`,
+      detail: `${stats.shotsLast7} shot${stats.shotsLast7 === 1 ? '' : 's'} · protein on ${stats.proteinDaysLast7}/7 days${kcalClause}${fiberClause} · next shot ${stats.nextShotLabel}.`,
       dismissible: false,
     };
   }
