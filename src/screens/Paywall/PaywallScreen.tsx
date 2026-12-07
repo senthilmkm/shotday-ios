@@ -40,6 +40,7 @@ import {
   savingsLabelForProducts,
 } from '../../iap/pricing';
 import { useTheme } from '../../theme/ThemeProvider';
+import { deferPresentation } from '../../utils/deferPresentation';
 import { openExternalUrl } from '../../utils/openExternalUrl';
 import { safeGoBack } from '../../utils/safeGoBack';
 
@@ -90,13 +91,17 @@ export function PaywallScreen(): React.ReactElement {
 
   const dismiss = useCallback((): void => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-    if (!db.profile.onboardingComplete) {
-      // Root swaps OnboardingNavigator → AppNavigator when this flips.
-      completeOnboarding();
+    // Onboarding exit must never goBack() to SetupComplete — even for a frame
+    // after subscribe/restore already flipped onboardingComplete (Pro Done).
+    if (!db.profile.onboardingComplete || fromOnboarding) {
+      if (!db.profile.onboardingComplete) {
+        // Root swaps OnboardingNavigator → AppNavigator when this flips.
+        completeOnboarding();
+      }
       return;
     }
     safeGoBack(navigation);
-  }, [completeOnboarding, db.profile.onboardingComplete, navigation]);
+  }, [completeOnboarding, db.profile.onboardingComplete, fromOnboarding, navigation]);
 
   const loadProducts = async (): Promise<void> => {
     setLoading(true);
@@ -167,12 +172,14 @@ export function PaywallScreen(): React.ReactElement {
       }));
       if (finishing) finishingRef.current = true;
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+      if (finishing) {
+        // Root already swapping to Home — no extra Alert/Done tap to exit setup.
+        return;
+      }
       Alert.alert('Welcome to Pro', 'Thanks for supporting Shotday.', [
         {
           text: 'OK',
-          onPress: () => {
-            if (!finishing) safeGoBack(navigation);
-          },
+          onPress: () => deferPresentation(() => safeGoBack(navigation)),
         },
       ]);
     } else if (result.error !== 'user_cancelled') {
@@ -196,12 +203,14 @@ export function PaywallScreen(): React.ReactElement {
         },
       }));
       if (finishing) finishingRef.current = true;
+      if (finishing) {
+        // Same as purchase: leave setup in one step after Restore succeeds.
+        return;
+      }
       Alert.alert('Restored', 'Your subscription is active again.', [
         {
           text: 'OK',
-          onPress: () => {
-            if (!finishing) safeGoBack(navigation);
-          },
+          onPress: () => deferPresentation(() => safeGoBack(navigation)),
         },
       ]);
     } else if (result.error === 'unavailable') {
@@ -331,7 +340,15 @@ export function PaywallScreen(): React.ReactElement {
                 })
               }
             />
-            <Button label="Done" variant="ghost" fullWidth size="lg" haptic={false} onPress={dismiss} />
+            <Button
+              label="Done"
+              variant="ghost"
+              fullWidth
+              size="lg"
+              haptic={false}
+              onPress={dismiss}
+              style={{ minHeight: 52 }}
+            />
           </View>
         </View>
       ) : (

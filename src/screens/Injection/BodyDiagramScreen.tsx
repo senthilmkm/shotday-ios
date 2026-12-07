@@ -218,7 +218,10 @@ export function BodyDiagramScreen({ onLogged }: BodyDiagramScreenProps): React.R
           { text: 'Cancel', style: 'cancel' },
           {
             text: 'Set dose',
-            onPress: () => navigation.navigate('DoseLadder'),
+            onPress: () =>
+              deferPresentation(() => {
+                navigation.navigate('DoseLadder');
+              }),
           },
           {
             text: 'Log without dose',

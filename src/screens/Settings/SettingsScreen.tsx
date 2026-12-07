@@ -1032,7 +1032,10 @@ export function SettingsScreen(): React.ReactElement {
                 'A doctor-ready progress summary is included with Shotday Pro. Logging shots, food, and symptoms stays free.',
                 [
                   { text: 'Not now', style: 'cancel' },
-                  { text: 'See Pro plans', onPress: openPaywall },
+                  {
+                    text: 'See Pro plans',
+                    onPress: () => deferPresentation(() => openPaywall()),
+                  },
                 ],
               );
             }}

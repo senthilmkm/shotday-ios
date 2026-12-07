@@ -377,7 +377,10 @@ export function FoodLogScreen(): React.ReactElement {
               { text: 'Not now', style: 'cancel' },
               {
                 text: 'See Pro',
-                onPress: () => stackNav.navigate('Paywall'),
+                onPress: () =>
+                  deferPresentation(() => {
+                    stackNav.navigate('Paywall');
+                  }),
               },
             ]);
           });
