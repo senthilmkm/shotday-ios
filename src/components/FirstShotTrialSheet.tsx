@@ -1,6 +1,7 @@
 import { Sparkles } from 'lucide-react-native';
 import React from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { APPLE_TRIAL_LABEL } from '../domain/entitlement';
 import { PRO_PRICE_SUMMARY } from '../iap/pricing';
 import { useTheme } from '../theme/ThemeProvider';
@@ -31,6 +32,7 @@ export function FirstShotTrialSheet({
       onRequestClose={onNotNow}
       accessibilityViewIsModal
     >
+      <GestureHandlerRootView style={styles.modalRoot}>
       <View style={styles.modalRoot}>
         <Pressable
           style={styles.backdrop}
@@ -99,6 +101,7 @@ export function FirstShotTrialSheet({
           </Text>
         </View>
       </View>
+      </GestureHandlerRootView>
     </Modal>
   );
 }

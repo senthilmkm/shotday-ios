@@ -2,6 +2,7 @@ import * as Haptics from 'expo-haptics';
 import { Award, Calendar, CheckCircle2, Sparkles, Syringe, X } from 'lucide-react-native';
 import React, { useEffect } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { Button } from './Button';
 import { useTheme } from '../theme/ThemeProvider';
 
@@ -39,6 +40,7 @@ export function ShotCelebrationModal({
 
   return (
     <Modal animationType="fade" transparent visible={visible} onRequestClose={onClose}>
+      <GestureHandlerRootView style={styles.backdrop}>
       <View style={styles.backdrop}>
         <View
           style={[
@@ -129,6 +131,7 @@ export function ShotCelebrationModal({
           ) : null}
         </View>
       </View>
+      </GestureHandlerRootView>
     </Modal>
   );
 }

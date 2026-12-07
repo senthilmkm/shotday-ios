@@ -11,6 +11,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useBottomSafePad } from '../hooks/useBottomSafePad';
 import { useTheme } from '../theme/ThemeProvider';
 import type { WeightUnit } from '../types/domain';
@@ -77,6 +78,7 @@ export function AddWeightSheet({
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+      <GestureHandlerRootView style={styles.flex}>
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         style={styles.modalRoot}
@@ -205,11 +207,13 @@ export function AddWeightSheet({
           </ScrollView>
         </View>
       </KeyboardAvoidingView>
+      </GestureHandlerRootView>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
+  flex: { flex: 1 },
   modalRoot: {
     flex: 1,
     justifyContent: 'flex-end',

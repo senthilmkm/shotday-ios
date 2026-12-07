@@ -1,0 +1,10 @@
+# Keep EAS upload lean — store PNGs / design drafts are not needed for the binary.
+docs/store/
+docs/design/
+coverage/
+*.log
+.env
+.env.*
+.vscode/
+.idea/
+agent-transcripts/

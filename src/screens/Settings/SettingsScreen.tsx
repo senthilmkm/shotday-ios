@@ -113,7 +113,7 @@ function resolveAppVersion(): string {
     Application.nativeApplicationVersion ??
     Constants.nativeApplicationVersion ??
     Constants.expoConfig?.version ??
-    '1.1.0'
+    '1.1.1'
   );
 }
 

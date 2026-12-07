@@ -5,7 +5,7 @@ describe('analyzeFoodSnap', () => {
     imageBase64: 'abc',
     deviceCheckToken: null,
     rcAppUserId: 'rc-user',
-    appVersion: '1.1.0',
+    appVersion: '1.1.1',
   };
 
   it('falls back to the production proxy URL when env is missing', async () => {

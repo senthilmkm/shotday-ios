@@ -3,6 +3,7 @@ import DateTimePicker, {
 } from '@react-native-community/datetimepicker';
 import React, { useState } from 'react';
 import { Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useBottomSafePad } from '../hooks/useBottomSafePad';
 import { useTheme } from '../theme/ThemeProvider';
 import { Button } from './Button';
@@ -73,6 +74,7 @@ export function DateTimePickerSheet(props: Props): React.ReactElement {
 
   return (
     <Modal animationType="slide" transparent visible={visible} onRequestClose={onClose}>
+      <GestureHandlerRootView style={styles.root}>
       <View style={styles.root}>
         <Pressable
           style={styles.backdrop}
@@ -148,6 +150,7 @@ export function DateTimePickerSheet(props: Props): React.ReactElement {
           </View>
         </View>
       </View>
+      </GestureHandlerRootView>
     </Modal>
   );
 }

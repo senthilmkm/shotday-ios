@@ -8,6 +8,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { openExternalUrl } from '../utils/openExternalUrl';
 import { Button } from './Button';
@@ -33,6 +34,7 @@ export function FoodSnapAIConsentModal({
 
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onDecline}>
+      <GestureHandlerRootView style={styles.flex}>
       {/* pageSheet already clears the status bar — only pad the home indicator. */}
       <View
         style={[
@@ -137,6 +139,7 @@ export function FoodSnapAIConsentModal({
           />
         </ScrollView>
       </View>
+      </GestureHandlerRootView>
     </Modal>
   );
 }

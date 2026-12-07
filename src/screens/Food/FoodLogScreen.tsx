@@ -356,7 +356,7 @@ export function FoodLogScreen(): React.ReactElement {
         deviceCheckToken,
         rcAppUserId,
         snapUserId,
-        appVersion: Constants.expoConfig?.version ?? '1.1.0',
+        appVersion: Constants.expoConfig?.version ?? '1.1.1',
         signal: abort.signal,
       });
       if (abort.signal.aborted) return;

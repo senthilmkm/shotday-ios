@@ -9,6 +9,7 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button } from './Button';
 import { useTheme } from '../theme/ThemeProvider';
@@ -94,6 +95,7 @@ export function FoodSnapAnalyzingModal({
 
   return (
     <Modal visible={visible} animationType="fade" transparent onRequestClose={onCancel}>
+      <GestureHandlerRootView style={styles.root}>
       <View
         style={[
           styles.root,
@@ -218,6 +220,7 @@ export function FoodSnapAnalyzingModal({
           Or log protein by hand anytime on Fuel.
         </Text>
       </View>
+      </GestureHandlerRootView>
     </Modal>
   );
 }
