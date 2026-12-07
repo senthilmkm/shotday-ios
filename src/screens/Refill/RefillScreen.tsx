@@ -1,7 +1,6 @@
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import * as Haptics from 'expo-haptics';
-import { X } from 'lucide-react-native';
 import React, { useMemo, useState } from 'react';
 import {
   Alert,
@@ -19,6 +18,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button } from '../../components/Button';
 import { DateTimePickerSheet } from '../../components/DateTimePickerSheet';
 import { padKeyboardProps } from '../../components/KeyboardDoneBar';
+import { ModalCloseButton } from '../../components/ModalCloseButton';
 import { NOT_MEDICAL_ADVICE_SHORT } from '../../copy/disclaimers';
 import { defaultDosesPerPen, refillStatus } from '../../domain/refill';
 import {
@@ -30,6 +30,7 @@ import {
 import { useShotdayDb } from '../../hooks/useShotdayDb';
 import { useTheme } from '../../theme/ThemeProvider';
 import type { AppStackParamList } from '../../navigation/AppNavigator';
+import { deferPresentation } from '../../utils/deferPresentation';
 import { parseLocaleNumber } from '../../utils/parseLocaleNumber';
 import { safeGoBack } from '../../utils/safeGoBack';
 
@@ -138,7 +139,9 @@ export function RefillScreen(): React.ReactElement {
         style: 'destructive',
         onPress: () => {
           updateDb((prev) => applyRefillDisabled(prev));
-          safeGoBack(navigation);
+          deferPresentation(() => {
+            safeGoBack(navigation);
+          });
         },
       },
     ]);
@@ -161,22 +164,10 @@ export function RefillScreen(): React.ReactElement {
             We count down from each shot you log so you don't run out.
           </Text>
         </View>
-        <Pressable
+        <ModalCloseButton
           onPress={() => safeGoBack(navigation)}
-          hitSlop={12}
-          accessibilityRole="button"
           accessibilityLabel="Close refill"
-          style={({ pressed }) => [
-            styles.closeButton,
-            {
-              backgroundColor: theme.colors.surface,
-              borderRadius: 999,
-              opacity: pressed ? 0.6 : 1,
-            },
-          ]}
-        >
-          <X size={18} color={theme.colors.text} strokeWidth={2} />
-        </Pressable>
+        />
       </View>
       <ScrollView
         keyboardShouldPersistTaps="handled"

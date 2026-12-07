@@ -1,23 +1,24 @@
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import * as Haptics from 'expo-haptics';
-import { X } from 'lucide-react-native';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Alert,
   Keyboard,
-  Pressable,
+  KeyboardAvoidingView,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
-import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { GestureHandlerRootView, Pressable } from 'react-native-gesture-handler';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button } from '../../components/Button';
 import { Card } from '../../components/Card';
 import { padKeyboardProps } from '../../components/KeyboardDoneBar';
+import { ModalCloseButton } from '../../components/ModalCloseButton';
 import { buildDoctorReport } from '../../domain/doctorReport';
 import { buildDoctorReportHtml } from '../../domain/doctorReportPdf';
 import {
@@ -93,6 +94,7 @@ export function DoctorReportScreen(): React.ReactElement {
         [
           { text: 'Keep editing', style: 'cancel' },
           {
+            // openGap already defers navigation past this Alert dismiss.
             text: 'Fix first',
             onPress: () => openGap(gaps[0]!),
           },
@@ -135,6 +137,11 @@ export function DoctorReportScreen(): React.ReactElement {
   return (
     <GestureHandlerRootView style={styles.flex}>
     <SafeAreaView style={[styles.flex, { backgroundColor: theme.colors.bg }]} edges={['top', 'bottom']}>
+      <KeyboardAvoidingView
+        style={styles.flex}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        keyboardVerticalOffset={8}
+      >
       <View style={[styles.headerRow, { paddingHorizontal: theme.spacing.lg, paddingTop: theme.spacing.sm }]}>
         <View style={{ flex: 1 }}>
           <Text style={[theme.typography.title, { color: theme.colors.text }]}>
@@ -144,22 +151,10 @@ export function DoctorReportScreen(): React.ReactElement {
             Add notes, then share a PDF progress summary with your clinician.
           </Text>
         </View>
-        <Pressable
+        <ModalCloseButton
           onPress={() => safeGoBack(navigation)}
-          hitSlop={12}
-          accessibilityRole="button"
           accessibilityLabel="Close doctor report"
-          style={({ pressed }) => [
-            styles.closeButton,
-            {
-              backgroundColor: theme.colors.surface,
-              borderRadius: 999,
-              opacity: pressed ? 0.6 : 1,
-            },
-          ]}
-        >
-          <X size={18} color={theme.colors.text} strokeWidth={2} />
-        </Pressable>
+        />
       </View>
 
       <ScrollView
@@ -341,6 +336,7 @@ export function DoctorReportScreen(): React.ReactElement {
           }}
         />
       </View>
+      </KeyboardAvoidingView>
     </SafeAreaView>
     </GestureHandlerRootView>
   );

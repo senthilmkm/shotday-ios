@@ -1,11 +1,11 @@
-import { X } from 'lucide-react-native';
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { PRO_PRICE_SUMMARY } from '../iap/pricing';
 import { useTheme } from '../theme/ThemeProvider';
 import { Button } from './Button';
+import { ModalCloseButton } from './ModalCloseButton';
 
 interface LockedFeatureScreenProps {
   title: string;
@@ -28,22 +28,7 @@ export function LockedFeatureScreen({
       {onClose ? (
         <View style={[styles.headerRow, { paddingHorizontal: theme.spacing.lg, paddingTop: theme.spacing.sm }]}>
           <View style={{ flex: 1 }} />
-          <Pressable
-            onPress={onClose}
-            hitSlop={12}
-            accessibilityRole="button"
-            accessibilityLabel="Close"
-            style={({ pressed }) => [
-              styles.closeButton,
-              {
-                backgroundColor: theme.colors.surface,
-                borderRadius: 999,
-                opacity: pressed ? 0.6 : 1,
-              },
-            ]}
-          >
-            <X size={18} color={theme.colors.text} strokeWidth={2} />
-          </Pressable>
+          <ModalCloseButton onPress={onClose} />
         </View>
       ) : null}
 

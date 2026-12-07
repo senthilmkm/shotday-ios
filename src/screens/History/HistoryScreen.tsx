@@ -2,12 +2,13 @@ import { useNavigation, useRoute } from '@react-navigation/native';
 import type { RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import * as Haptics from 'expo-haptics';
-import { Calendar as CalendarIcon, ChartLine, List as ListIcon, X } from 'lucide-react-native';
+import { Calendar as CalendarIcon, ChartLine, List as ListIcon } from 'lucide-react-native';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { DateTimePickerSheet } from '../../components/DateTimePickerSheet';
+import { ModalCloseButton } from '../../components/ModalCloseButton';
 import { useShotdayDb } from '../../hooks/useShotdayDb';
 import type { AppStackParamList } from '../../navigation/AppNavigator';
 import { useTheme } from '../../theme/ThemeProvider';
@@ -137,22 +138,10 @@ export function HistoryScreen(): React.ReactElement {
     <SafeAreaView style={[styles.flex, { backgroundColor: theme.colors.bg }]} edges={['top', 'bottom']}>
       <View style={[styles.headerRow, { paddingHorizontal: theme.spacing.lg, paddingTop: theme.spacing.sm }]}>
         <Text style={[theme.typography.title, { color: theme.colors.text, flex: 1 }]}>History</Text>
-        <Pressable
+        <ModalCloseButton
           onPress={() => safeGoBack(navigation)}
-          hitSlop={12}
-          accessibilityRole="button"
           accessibilityLabel="Close history"
-          style={({ pressed }) => [
-            styles.closeButton,
-            {
-              backgroundColor: theme.colors.surface,
-              borderRadius: 999,
-              opacity: pressed ? 0.6 : 1,
-            },
-          ]}
-        >
-          <X size={18} color={theme.colors.text} strokeWidth={2} />
-        </Pressable>
+        />
       </View>
 
       {/* ─── Mode toggle ───────────────────────────────────────── */}

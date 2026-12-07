@@ -1,7 +1,6 @@
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import * as Haptics from 'expo-haptics';
-import { X } from 'lucide-react-native';
 import React, { useMemo, useState } from 'react';
 import {
   Alert,
@@ -20,6 +19,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button } from '../../components/Button';
 import { padKeyboardProps } from '../../components/KeyboardDoneBar';
+import { ModalCloseButton } from '../../components/ModalCloseButton';
 import { useBottomSafePad } from '../../hooks/useBottomSafePad';
 import { DOSE_CHANGE_DISCLAIMER } from '../../copy/disclaimers';
 import {
@@ -167,22 +167,10 @@ export function DoseLadderScreen(): React.ReactElement {
             {!isCustom && ` · ${ladder === 'SEMAGLUTIDE' ? 'semaglutide' : 'tirzepatide'}`}
           </Text>
         </View>
-        <Pressable
+        <ModalCloseButton
           onPress={() => safeGoBack(navigation)}
-          hitSlop={12}
-          accessibilityRole="button"
           accessibilityLabel="Close dose ladder"
-          style={({ pressed }) => [
-            styles.closeButton,
-            {
-              backgroundColor: theme.colors.surface,
-              borderRadius: 999,
-              opacity: pressed ? 0.6 : 1,
-            },
-          ]}
-        >
-          <X size={18} color={theme.colors.text} strokeWidth={2} />
-        </Pressable>
+        />
       </View>
       <ScrollView
         keyboardShouldPersistTaps="handled"

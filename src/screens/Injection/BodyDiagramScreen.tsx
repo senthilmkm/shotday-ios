@@ -226,7 +226,9 @@ export function BodyDiagramScreen({ onLogged }: BodyDiagramScreenProps): React.R
           {
             text: 'Log without dose',
             style: 'destructive',
-            onPress: () => commitLogWithSafety(),
+            // Defer: nested Alert (dose safety) in the same tick as this
+            // Alert dismiss is often dropped on iOS — looks like a dead tap.
+            onPress: () => deferPresentation(() => commitLogWithSafety()),
           },
         ],
       );
@@ -261,7 +263,7 @@ export function BodyDiagramScreen({ onLogged }: BodyDiagramScreenProps): React.R
           {
             text: 'Replace earlier log',
             style: 'destructive',
-            onPress: () => replaceInjection(safety.existing.id),
+            onPress: () => deferPresentation(() => replaceInjection(safety.existing.id)),
           },
         ],
       );
@@ -278,7 +280,8 @@ export function BodyDiagramScreen({ onLogged }: BodyDiagramScreenProps): React.R
         {
           text: 'Log anyway',
           style: 'destructive',
-          onPress: () => appendInjection(true),
+          // Defer celebration Modal until this Alert finishes dismissing.
+          onPress: () => deferPresentation(() => appendInjection(true)),
         },
       ],
     );

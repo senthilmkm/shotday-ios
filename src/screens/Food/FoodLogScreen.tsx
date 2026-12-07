@@ -131,17 +131,17 @@ export function FoodLogScreen(): React.ReactElement {
   const stackNav = useNavigation<NativeStackNavigationProp<AppStackParamList>>();
 
   useEffect(() => {
-    if (route.params?.initialTab) {
-      setActiveTab(route.params.initialTab);
-    }
-  }, [route.params?.initialTab]);
+    if (!route.params?.initialTab) return;
+    setActiveTab(route.params.initialTab);
+    // Clear so a later Home tap with the same tab re-fires (e.g. Water → Protein).
+    navigation.setParams({ initialTab: undefined });
+  }, [route.params?.initialTab, navigation]);
 
   useEffect(() => {
     if (!route.params?.openSnap) return;
-    navigation.setParams({ openSnap: undefined });
-    // Defer until tab transition finishes — consent Modal / ActionSheet in the
-    // same tick as navigate('Food') blanks the window on iOS.
+    // Clear param inside deferred open — clearing first cancels via effect cleanup.
     return deferPresentation(() => {
+      navigation.setParams({ openSnap: undefined });
       openFoodSnap();
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- open once per param
@@ -194,15 +194,14 @@ export function FoodLogScreen(): React.ReactElement {
   const showFuelChartsLink = hasAnyWeekKcal || hasAnyRecentFiber;
 
   const openFoodSnap = (): void => {
-    if (
-      analyzing ||
-      picking ||
-      reviewOpen ||
-      savingSnap ||
-      consentOpen ||
-      chooserOpen ||
-      cancelDeferredPresentationRef.current
-    ) {
+    // Soft-reset stuck chooser / deferred handoff so Snap never stays dead
+    // after a missed ActionSheet callback.
+    if (chooserOpen) setChooserOpen(false);
+    if (cancelDeferredPresentationRef.current) {
+      cancelDeferredPresentationRef.current();
+      cancelDeferredPresentationRef.current = null;
+    }
+    if (analyzing || picking || reviewOpen || savingSnap || consentOpen) {
       return;
     }
     if (db.profile.hasConsentedAiMealAnalysis !== true) {

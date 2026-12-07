@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   InputAccessoryView,
   Keyboard,
@@ -49,11 +49,25 @@ export function dismissKeyboard(): void {
 /**
  * Global iOS “Done” bar above number pads. Mount once near the app root
  * so every TextInput with `padKeyboardProps()` can attach to it.
+ *
+ * Remounts when the keyboard will show so Fabric re-binds the accessory
+ * to the focused TextInput (a root-mounted accessory often never attaches
+ * if no TextInput existed at first window attach).
  */
 export function KeyboardDoneBar(): React.ReactElement | null {
+  const [mountKey, setMountKey] = useState(0);
+
+  useEffect(() => {
+    if (Platform.OS !== 'ios') return;
+    const show = Keyboard.addListener('keyboardWillShow', () => {
+      setMountKey((k) => k + 1);
+    });
+    return () => show.remove();
+  }, []);
+
   if (Platform.OS !== 'ios') return null;
   return (
-    <InputAccessoryView nativeID={KEYBOARD_DONE_NATIVE_ID}>
+    <InputAccessoryView nativeID={KEYBOARD_DONE_NATIVE_ID} key={mountKey}>
       <View style={styles.bar} accessibilityRole="toolbar">
         <View style={styles.spacer} />
         <Pressable

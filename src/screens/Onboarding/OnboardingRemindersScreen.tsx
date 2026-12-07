@@ -5,6 +5,7 @@ import { Alert, StyleSheet, Switch, Text, View } from 'react-native';
 import { Button } from '../../components/Button';
 import { useShotdayDb } from '../../hooks/useShotdayDb';
 import { useTheme } from '../../theme/ThemeProvider';
+import { deferPresentation } from '../../utils/deferPresentation';
 import { openSystemSettings } from '../../utils/openExternalUrl';
 import { flushOnboardingDraft } from './flushOnboardingDraft';
 import { OnboardingChrome } from './OnboardingChrome';
@@ -76,13 +77,18 @@ export function OnboardingRemindersScreen({ navigation }: Props): React.ReactEle
             {
               text: 'Continue',
               style: 'cancel',
-              onPress: () => navigation.navigate('SetupComplete'),
+              onPress: () =>
+                deferPresentation(() => {
+                  navigation.navigate('SetupComplete');
+                }),
             },
             {
               text: 'Open Settings',
               onPress: () => {
                 openSystemSettings();
-                navigation.navigate('SetupComplete');
+                deferPresentation(() => {
+                  navigation.navigate('SetupComplete');
+                });
               },
             },
           ],

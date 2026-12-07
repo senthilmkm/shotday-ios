@@ -193,9 +193,10 @@ export function SettingsScreen(): React.ReactElement {
 
   // Deep links from Home / Fuel / Weekly Progress — defer sheet open until
   // the tab transition finishes (same iOS race as Fuel openSnap).
+  // Clear params inside the deferred callback — clearing first re-runs the
+  // effect and cancels the sheet open (dead "set goal" taps).
   useEffect(() => {
     if (!route.params?.openCalorieGoal) return;
-    navigation.setParams({ openCalorieGoal: undefined });
     setDraftCalorieGoal(
       profile.dailyCalorieGoalKcal != null && profile.dailyCalorieGoalKcal > 0
         ? String(profile.dailyCalorieGoalKcal)
@@ -203,13 +204,13 @@ export function SettingsScreen(): React.ReactElement {
     );
     setCalorieGoalError(null);
     return deferPresentation(() => {
+      navigation.setParams({ openCalorieGoal: undefined });
       setCalorieGoalSheetOpen(true);
     });
   }, [route.params?.openCalorieGoal, navigation, profile.dailyCalorieGoalKcal]);
 
   useEffect(() => {
     if (!route.params?.openFiberGoal) return;
-    navigation.setParams({ openFiberGoal: undefined });
     setDraftFiberGoal(
       profile.dailyFiberGoalG != null && profile.dailyFiberGoalG > 0
         ? String(profile.dailyFiberGoalG)
@@ -217,6 +218,7 @@ export function SettingsScreen(): React.ReactElement {
     );
     setFiberGoalError(null);
     return deferPresentation(() => {
+      navigation.setParams({ openFiberGoal: undefined });
       setFiberGoalSheetOpen(true);
     });
   }, [route.params?.openFiberGoal, navigation, profile.dailyFiberGoalG]);
@@ -325,9 +327,10 @@ export function SettingsScreen(): React.ReactElement {
             { text: 'Later', style: 'cancel' },
             {
               text: 'Open dose ladder',
-              onPress: () => {
-                navigation.navigate('DoseLadder');
-              },
+              onPress: () =>
+                deferPresentation(() => {
+                  navigation.navigate('DoseLadder');
+                }),
             },
           ],
         );

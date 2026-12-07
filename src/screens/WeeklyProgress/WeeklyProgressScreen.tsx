@@ -1,6 +1,5 @@
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { X } from 'lucide-react-native';
 import React, { useEffect, useMemo, useState } from 'react';
 import { AppState, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -8,6 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { AddWeightSheet } from '../../components/AddWeightSheet';
 import { Button } from '../../components/Button';
 import { Card } from '../../components/Card';
+import { ModalCloseButton } from '../../components/ModalCloseButton';
 import { NOT_MEDICAL_ADVICE_SHORT } from '../../copy/disclaimers';
 import { weightMilestoneSummary } from '../../domain/weight';
 import { buildWeeklyRewardSummary } from '../../domain/weeklyReward';
@@ -63,22 +63,10 @@ export function WeeklyProgressScreen(): React.ReactElement {
             Based on your shot cycle: {formatRange(progress.currentWindow.start, progress.currentWindow.end)}.
           </Text>
         </View>
-        <Pressable
+        <ModalCloseButton
           onPress={() => safeGoBack(navigation)}
-          hitSlop={12}
-          accessibilityRole="button"
           accessibilityLabel="Close weekly progress"
-          style={({ pressed }) => [
-            styles.closeButton,
-            {
-              backgroundColor: theme.colors.surface,
-              borderRadius: 999,
-              opacity: pressed ? 0.6 : 1,
-            },
-          ]}
-        >
-          <X size={18} color={theme.colors.text} strokeWidth={2} />
-        </Pressable>
+        />
       </View>
 
       <ScrollView

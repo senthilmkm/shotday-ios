@@ -173,10 +173,12 @@ export function HomeScreen(): React.ReactElement {
 
   // Doctor Report weight gaps deep-link here with openWeight=true.
   // Defer until the Doctor Report modal (or other UI) finishes dismissing.
+  // Clear the param INSIDE the deferred callback — clearing it first re-runs
+  // this effect and cancels the open (dead "add weight" tap).
   useEffect(() => {
     if (!route.params?.openWeight) return;
-    navigation.setParams({ openWeight: undefined });
     return deferPresentation(() => {
+      navigation.setParams({ openWeight: undefined });
       openWeightSheet();
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- open once per param

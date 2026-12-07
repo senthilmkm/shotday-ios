@@ -9,7 +9,6 @@ import {
   Scale,
   Share2,
   TrendingUp,
-  X,
 } from 'lucide-react-native';
 import React, { useMemo, useState } from 'react';
 import {
@@ -20,9 +19,10 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
-import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { GestureHandlerRootView, Pressable as GHPressable } from 'react-native-gesture-handler';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Card } from '../../components/Card';
+import { ModalCloseButton } from '../../components/ModalCloseButton';
 import { MedicationLevelChart } from '../../components/MedicationLevelChart';
 import { ShareableProgressCard } from '../../components/ShareableProgressCard';
 import { rungsForDrug } from '../../domain/dose';
@@ -117,7 +117,7 @@ export function MedicationLevelScreen(): React.ReactElement {
           </Text>
         </View>
 
-        <Pressable
+        <GHPressable
           onPress={() => setShareOpen(true)}
           hitSlop={12}
           accessibilityRole="button"
@@ -133,24 +133,12 @@ export function MedicationLevelScreen(): React.ReactElement {
           ]}
         >
           <Share2 size={18} color={theme.colors.primary} strokeWidth={2} />
-        </Pressable>
+        </GHPressable>
 
-        <Pressable
+        <ModalCloseButton
           onPress={() => safeGoBack(navigation)}
-          hitSlop={12}
-          accessibilityRole="button"
           accessibilityLabel="Close medication levels"
-          style={({ pressed }) => [
-            styles.iconBtn,
-            {
-              backgroundColor: theme.colors.surface,
-              borderRadius: 999,
-              opacity: pressed ? 0.6 : 1,
-            },
-          ]}
-        >
-          <X size={18} color={theme.colors.text} strokeWidth={2} />
-        </Pressable>
+        />
       </View>
 
       {/* Segmented View Mode Toggle */}
