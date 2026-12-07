@@ -10,7 +10,7 @@ import {
   Text,
   View,
 } from 'react-native';
-import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { GestureHandlerRootView, Pressable as GHPressable } from 'react-native-gesture-handler';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button } from '../../components/Button';
 import { CircleBackButton } from '../../components/CircleBackButton';
@@ -72,7 +72,7 @@ export function PaywallScreen(): React.ReactElement {
   const ent = computeEntitlement(db.profile, new Date());
 
   const completeOnboarding = useCallback((): void => {
-    if (finishingRef.current) return;
+    // Idempotent — never no-op Done/back because purchase already set finishingRef.
     finishingRef.current = true;
     updateDb((prev) => {
       if (prev.profile.onboardingComplete && prev.profile.hasSeenOnboardingPaywall) {
@@ -91,17 +91,14 @@ export function PaywallScreen(): React.ReactElement {
 
   const dismiss = useCallback((): void => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-    // Onboarding exit must never goBack() to SetupComplete — even for a frame
-    // after subscribe/restore already flipped onboardingComplete (Pro Done).
-    if (!db.profile.onboardingComplete || fromOnboarding) {
-      if (!db.profile.onboardingComplete) {
-        // Root swaps OnboardingNavigator → AppNavigator when this flips.
-        completeOnboarding();
-      }
+    // Incomplete setup: flip the flag so Root swaps to App (never goBack to SetupComplete).
+    if (!db.profile.onboardingComplete) {
+      completeOnboarding();
       return;
     }
+    // Already finished (Pro Done after subscribe, or Manage from Settings) — leave in one tap.
     safeGoBack(navigation);
-  }, [completeOnboarding, db.profile.onboardingComplete, fromOnboarding, navigation]);
+  }, [completeOnboarding, db.profile.onboardingComplete, navigation]);
 
   const loadProducts = async (): Promise<void> => {
     setLoading(true);
@@ -340,15 +337,22 @@ export function PaywallScreen(): React.ReactElement {
                 })
               }
             />
-            <Button
-              label="Done"
-              variant="ghost"
-              fullWidth
-              size="lg"
-              haptic={false}
+            {/* GH Pressable: native-stack + RN Pressable often ate Pro Done taps. */}
+            <GHPressable
+              accessibilityRole="button"
+              accessibilityLabel="Done"
               onPress={dismiss}
-              style={{ minHeight: 52 }}
-            />
+              style={({ pressed }) => ({
+                alignSelf: 'stretch',
+                alignItems: 'center',
+                justifyContent: 'center',
+                minHeight: 52,
+                paddingVertical: 16,
+                opacity: pressed ? 0.65 : 1,
+              })}
+            >
+              <Text style={[theme.typography.button, { color: theme.colors.primary }]}>Done</Text>
+            </GHPressable>
           </View>
         </View>
       ) : (
