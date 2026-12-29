@@ -67,13 +67,15 @@ export function Card({
   const baseStyle: ViewStyle = {
     backgroundColor: muted ? theme.colors.surfaceMuted : theme.colors.surface,
     borderRadius: theme.radii.lg,
-    padding: theme.spacing.lg,
-    borderLeftWidth: accent ? 4 : 0,
-    borderLeftColor: accent ? theme.colors.primary : 'transparent',
-    shadowColor: theme.mode === 'dark' ? '#000' : '#0F172A',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: theme.mode === 'dark' ? 0.4 : 0.06,
-    shadowRadius: 6,
+    padding: 18,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: theme.colors.border,
+    borderLeftWidth: accent ? 4 : StyleSheet.hairlineWidth,
+    borderLeftColor: accent ? theme.colors.primary : theme.colors.border,
+    shadowColor: theme.mode === 'dark' ? '#000000' : '#141A18',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: theme.mode === 'dark' ? 0.35 : 0.05,
+    shadowRadius: 14,
     elevation: 2,
   };
 

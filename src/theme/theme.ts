@@ -6,29 +6,42 @@
 // SF-style typography, soft shadows.
 
 export const palette = {
-  // Neutrals
+  // Neutrals — warm alabaster light + true obsidian dark
   white: '#FFFFFF',
   black: '#000000',
-  grey50: '#F8FAFC',
-  grey100: '#F1F5F9',
-  grey200: '#E2E8F0',
-  grey300: '#CBD5E1',
-  grey400: '#94A3B8',
-  grey500: '#64748B',
-  grey700: '#334155',
-  grey800: '#1E293B',
-  grey900: '#0F172A',
+  ivory50: '#F7F6F2',
+  ivory100: '#EFECE6',
+  ivory200: '#E6E2DA',
+  ivory300: '#D4CFC5',
+  obsidian950: '#0B0F13',
+  obsidian900: '#141A21',
+  obsidian800: '#1C242E',
+  obsidian700: '#28323E',
+  ink900: '#141A18',
+  ink600: '#5F6B66',
+  ink400: '#94A0AD',
+  ink100: '#F4F6F8',
+  grey50: '#F7F6F2',
+  grey100: '#EFECE6',
+  grey200: '#E6E2DA',
+  grey300: '#D4CFC5',
+  grey400: '#94A0AD',
+  grey500: '#5F6B66',
+  grey700: '#28323E',
+  grey800: '#141A21',
+  grey900: '#0B0F13',
 
-  // Brand teal — medical, calm, not over-saturated.
-  teal500: '#0E9F8E',
-  teal600: '#0B8276',
+  // Brand emerald-teal — calm, clinical, luminous
+  teal500: '#0C8577',
+  teal400: '#12A594',
+  teal600: '#096B60',
   teal100: '#CCEEEA',
   teal900: '#053C36',
 
   // Semantic
-  amber500: '#F59E0B',
-  red500: '#EF4444',
-  green500: '#10B981',
+  amber500: '#D97706',
+  red500: '#DC2626',
+  green500: '#059669',
 } as const;
 
 export interface ThemeColors {
@@ -63,35 +76,35 @@ export interface ThemeColors {
 export type ThemeMode = 'light' | 'dark';
 
 export const lightColors: ThemeColors = {
-  bg: palette.grey50,
+  bg: palette.ivory50,
   surface: palette.white,
-  surfaceMuted: palette.grey100,
+  surfaceMuted: palette.ivory100,
   primary: palette.teal500,
   onPrimary: palette.white,
-  text: palette.grey900,
-  textMuted: palette.grey500,
-  border: palette.grey200,
+  text: palette.ink900,
+  textMuted: palette.ink600,
+  border: palette.ivory200,
   warning: palette.amber500,
   success: palette.green500,
   danger: palette.red500,
   highlight: palette.teal500,
-  zoneStale: palette.grey300,
+  zoneStale: palette.ivory300,
 };
 
 export const darkColors: ThemeColors = {
-  bg: palette.grey900,
-  surface: palette.grey800,
-  surfaceMuted: palette.grey700,
-  primary: palette.teal500,
+  bg: palette.obsidian950,
+  surface: palette.obsidian900,
+  surfaceMuted: palette.obsidian800,
+  primary: palette.teal400,
   onPrimary: palette.white,
-  text: palette.grey50,
-  textMuted: palette.grey400,
-  border: palette.grey700,
-  warning: palette.amber500,
-  success: palette.green500,
-  danger: palette.red500,
-  highlight: palette.teal500,
-  zoneStale: palette.grey700,
+  text: palette.ink100,
+  textMuted: palette.ink400,
+  border: 'rgba(255, 255, 255, 0.08)',
+  warning: '#F59E0B',
+  success: '#10B981',
+  danger: '#EF4444',
+  highlight: palette.teal400,
+  zoneStale: palette.obsidian700,
 };
 
 export const spacing = {
@@ -106,8 +119,8 @@ export const spacing = {
 
 export const radii = {
   sm: 6,
-  md: 10,
-  lg: 16,
+  md: 12,
+  lg: 18,
   xl: 24,
   full: 999,
 } as const;

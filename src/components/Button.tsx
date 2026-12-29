@@ -1,4 +1,5 @@
 import * as Haptics from 'expo-haptics';
+import { LinearGradient } from 'expo-linear-gradient';
 import React from 'react';
 import {
   ActivityIndicator,
@@ -65,6 +66,10 @@ export function Button({
 
   const borderColor = variant === 'secondary' ? theme.colors.border : 'transparent';
 
+  const isPrimary = variant === 'primary';
+  const gradientColors: [string, string] =
+    theme.mode === 'dark' ? ['#18BDAA', '#0D9182'] : ['#13A392', '#0A7569'];
+
   return (
     <Pressable
       accessibilityRole="button"
@@ -75,15 +80,33 @@ export function Button({
         styles.base,
         size === 'lg' ? styles.lg : styles.md,
         {
-          backgroundColor: bg,
-          borderColor,
+          backgroundColor: isPrimary ? 'transparent' : bg,
+          borderColor: isPrimary ? 'transparent' : borderColor,
           borderRadius: theme.radii.lg,
-          opacity: isDisabled ? 0.5 : pressed ? 0.85 : 1,
+          opacity: isDisabled ? 0.5 : pressed ? 0.88 : 1,
+          overflow: 'hidden',
+          ...(isPrimary
+            ? {
+                shadowColor: theme.colors.primary,
+                shadowOffset: { width: 0, height: 4 },
+                shadowOpacity: 0.24,
+                shadowRadius: 10,
+                elevation: 3,
+              }
+            : null),
         },
         fullWidth && styles.fullWidth,
         style,
       ]}
     >
+      {isPrimary && (
+        <LinearGradient
+          colors={gradientColors}
+          start={{ x: 0.5, y: 0 }}
+          end={{ x: 0.5, y: 1 }}
+          style={StyleSheet.absoluteFill}
+        />
+      )}
       {loading ? (
         <ActivityIndicator color={fg} />
       ) : (
