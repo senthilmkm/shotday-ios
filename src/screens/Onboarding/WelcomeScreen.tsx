@@ -1,5 +1,5 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { Flame, ShieldCheck, Syringe, Utensils } from 'lucide-react-native';
+import { Camera, Flame, ShieldCheck, Syringe, Utensils } from 'lucide-react-native';
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Button } from '../../components/Button';
@@ -27,6 +27,12 @@ export function WelcomeScreen({ navigation }: Props): React.ReactElement {
       iconColor: '#10B981',
       title: 'Protein & how you feel',
       body: 'Quick food and symptom logs — free forever, on this iPhone.',
+    },
+    {
+      Icon: Camera,
+      iconColor: theme.colors.primary,
+      title: 'AI Food Snap',
+      body: 'Snap a meal photo to estimate protein, fiber, and calories in seconds.',
     },
   ];
 
