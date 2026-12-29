@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useMemo, useState } from 'react';
 import type { DayOfWeek, DrugFamily, WeightUnit } from '../../types/domain';
+import { defaultWeightUnitForLocale } from '../../utils/defaultWeightUnit';
 
 export type OnboardingDraft = {
   drug: DrugFamily;
@@ -39,7 +40,11 @@ export function OnboardingDraftProvider({
 }: {
   children: React.ReactNode;
 }): React.ReactElement {
-  const [draft, setDraft] = useState<OnboardingDraft>(INITIAL);
+  const [draft, setDraft] = useState<OnboardingDraft>(() => ({
+    ...INITIAL,
+    doseStartedAt: new Date(),
+    weightUnit: defaultWeightUnitForLocale(),
+  }));
   const value = useMemo<Ctx>(
     () => ({
       draft,

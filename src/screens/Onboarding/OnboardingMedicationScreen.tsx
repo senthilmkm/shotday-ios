@@ -19,7 +19,7 @@ const DRUG_OPTIONS: { value: DrugFamily; label: string }[] = [
   { value: 'WEGOVY', label: 'Wegovy' },
   { value: 'MOUNJARO', label: 'Mounjaro' },
   { value: 'ZEPBOUND', label: 'Zepbound' },
-  { value: 'OTHER', label: 'Something else' },
+  { value: 'OTHER', label: 'Peptide / Other' },
 ];
 
 export function OnboardingMedicationScreen({ navigation }: Props): React.ReactElement {
@@ -90,7 +90,7 @@ export function OnboardingMedicationScreen({ navigation }: Props): React.ReactEl
           <TextInput
             value={draft.customDrugName}
             onChangeText={(customDrugName) => patch({ customDrugName })}
-            placeholder="Medication name"
+            placeholder="e.g. Retatrutide, compounded tirzepatide"
             placeholderTextColor={theme.colors.textMuted}
             accessibilityLabel="Medication name"
             style={[
