@@ -1,6 +1,7 @@
 import { Bell } from 'lucide-react-native';
 import React from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useTheme } from '../theme/ThemeProvider';
 
 interface ShotReminderSheetProps {
@@ -35,6 +36,7 @@ export function ShotReminderSheet({
       onRequestClose={onNotNow}
       accessibilityViewIsModal
     >
+      <GestureHandlerRootView style={styles.modalRoot}>
       <View style={styles.modalRoot}>
         <Pressable
           style={styles.backdrop}
@@ -117,6 +119,7 @@ export function ShotReminderSheet({
           </View>
         </View>
       </View>
+      </GestureHandlerRootView>
     </Modal>
   );
 }

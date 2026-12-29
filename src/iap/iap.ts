@@ -94,14 +94,38 @@ function asPurchases(): PurchasesLike | null {
   return (mod as PurchasesLike) ?? null;
 }
 
+let configurePromise: Promise<void> | null = null;
+let iapConfigured = false;
+
 /** One-time RevenueCat configuration call. Safe to invoke when unavailable. */
 export async function configureIap(apiKey: string): Promise<void> {
+  if (iapConfigured) return;
+  if (configurePromise) return configurePromise;
   const p = asPurchases();
-  if (!p?.configure) return;
-  try {
-    await p.configure({ apiKey });
-  } catch (e) {
-    console.warn('[shotday] configureIap failed', e);
+  const configureFn = p?.configure;
+  if (!configureFn) return;
+  configurePromise = (async () => {
+    try {
+      await configureFn({ apiKey });
+      iapConfigured = true;
+    } catch (e) {
+      console.warn('[shotday] configureIap failed', e);
+    } finally {
+      configurePromise = null;
+    }
+  })();
+  return configurePromise;
+}
+
+async function ensureIapConfigured(): Promise<void> {
+  if (iapConfigured) return;
+  if (configurePromise) {
+    await configurePromise;
+    return;
+  }
+  const key = process.env.EXPO_PUBLIC_REVENUECAT_IOS_KEY;
+  if (key && isIapAvailable()) {
+    await configureIap(key);
   }
 }
 
@@ -110,6 +134,7 @@ export async function configureIap(apiKey: string): Promise<void> {
  * Null when Purchases is unavailable — callers should fall back locally.
  */
 export async function getRevenueCatAppUserId(): Promise<string | null> {
+  await ensureIapConfigured();
   const p = asPurchases();
   if (!p?.getAppUserID) return null;
   try {
@@ -149,6 +174,7 @@ export async function fetchProducts(): Promise<SubscriptionProduct[]> {
     },
   ];
   if (!isIapAvailable()) return mock;
+  await ensureIapConfigured();
 
   const p = asPurchases();
   if (!p?.getOfferings) return mock;
@@ -220,6 +246,7 @@ export async function purchaseProduct(productId: string): Promise<PurchaseResult
   if (!isIapAvailable()) {
     return { success: false, proUntil: null, error: 'unavailable' };
   }
+  await ensureIapConfigured();
   const p = asPurchases();
   if (!p?.getOfferings || !p?.purchasePackage) {
     return { success: false, proUntil: null, error: 'unavailable' };
@@ -289,6 +316,7 @@ export async function syncProEntitlement(): Promise<PurchaseResult> {
   if (!isIapAvailable()) {
     return { success: false, proUntil: null, error: 'unavailable' };
   }
+  await ensureIapConfigured();
   const p = asPurchases();
   if (!p?.getCustomerInfo) {
     return { success: false, proUntil: null, error: 'unavailable' };
@@ -311,6 +339,7 @@ export async function restorePurchases(): Promise<PurchaseResult> {
   if (!isIapAvailable()) {
     return { success: false, proUntil: null, error: 'unavailable' };
   }
+  await ensureIapConfigured();
   const p = asPurchases();
   if (!p?.restorePurchases) {
     return { success: false, proUntil: null, error: 'unavailable' };

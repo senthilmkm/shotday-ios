@@ -105,6 +105,33 @@ export async function cancelAllShotdayNotifications(): Promise<void> {
   }
 }
 
+/**
+ * Schedules a one-shot local reminder on Day 5 of a 7-day free trial
+ * (2 days before renewal) if OS notifications are already permitted.
+ * Never prompts for permission or throws.
+ */
+export async function scheduleTrialDay5Reminder(): Promise<void> {
+  try {
+    if (!(await hasPermission())) return;
+    await Notifications.cancelScheduledNotificationAsync('TRIAL_DAY5_REMINDER').catch(() => {});
+    const day5Date = new Date(Date.now() + 5 * 24 * 60 * 60 * 1000);
+    await Notifications.scheduleNotificationAsync({
+      identifier: 'TRIAL_DAY5_REMINDER',
+      content: {
+        title: 'Your Shotday Pro trial ends in 2 days',
+        body: 'Keep your medication curves and insights, or cancel anytime in Apple ID Settings.',
+        sound: false,
+      },
+      trigger: {
+        type: Notifications.SchedulableTriggerInputTypes.DATE,
+        date: day5Date,
+      },
+    });
+  } catch (e) {
+    console.warn('[shotday] scheduleTrialDay5Reminder failed', e);
+  }
+}
+
 /** Applies a notification plan to the OS scheduler. Clears prior Shotday plans first. */
 export async function applyPlan(plan: PlannedNotification[]): Promise<void> {
   // Always clear first — turning reminders off (or losing OS permission)

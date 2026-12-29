@@ -2,7 +2,7 @@ import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { PRO_PRICE_SUMMARY } from '../iap/pricing';
+import { useSubscriptionPricing } from '../iap/useSubscriptionPricing';
 import { useTheme } from '../theme/ThemeProvider';
 import { Button } from './Button';
 import { ModalCloseButton } from './ModalCloseButton';
@@ -21,6 +21,7 @@ export function LockedFeatureScreen({
   onClose,
 }: LockedFeatureScreenProps): React.ReactElement {
   const theme = useTheme();
+  const { priceSummary, trialLabel } = useSubscriptionPricing();
 
   return (
     <GestureHandlerRootView style={styles.flex}>
@@ -65,7 +66,7 @@ export function LockedFeatureScreen({
             },
           ]}
         >
-          7-day free trial, then {PRO_PRICE_SUMMARY}
+          {trialLabel}, then {priceSummary}
         </Text>
       </View>
     </SafeAreaView>

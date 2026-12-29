@@ -17,11 +17,11 @@ export function dateOnly(d: Date): Date {
   return out;
 }
 
-/** Whole calendar days between two dates (local time). Negative if `to` is before `from`. */
+/** Whole calendar days between two dates (local time, DST-safe). Negative if `to` is before `from`. */
 export function calendarDaysBetween(from: Date, to: Date): number {
-  const a = dateOnly(from).getTime();
-  const b = dateOnly(to).getTime();
-  return Math.round((b - a) / (1000 * 60 * 60 * 24));
+  const a = Date.UTC(from.getFullYear(), from.getMonth(), from.getDate());
+  const b = Date.UTC(to.getFullYear(), to.getMonth(), to.getDate());
+  return Math.round((b - a) / 86_400_000);
 }
 
 /**

@@ -5,7 +5,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Button } from '../../components/Button';
 import { ScreenContainer } from '../../components/ScreenContainer';
 import { NOT_MEDICAL_ADVICE_LONG } from '../../copy/disclaimers';
-import { PRO_PRICE_SUMMARY } from '../../iap/pricing';
+import { useSubscriptionPricing } from '../../iap/useSubscriptionPricing';
 import { useTheme } from '../../theme/ThemeProvider';
 import type { OnboardingStackParamList } from './OnboardingNavigator';
 
@@ -13,6 +13,7 @@ type Props = NativeStackScreenProps<OnboardingStackParamList, 'Welcome'>;
 
 export function WelcomeScreen({ navigation }: Props): React.ReactElement {
   const theme = useTheme();
+  const { priceSummary, trialLabel } = useSubscriptionPricing();
 
   const features = [
     {
@@ -129,7 +130,7 @@ export function WelcomeScreen({ navigation }: Props): React.ReactElement {
               },
             ]}
           >
-            Logging stays free forever. Optional Pro: 7-day Apple trial, then {PRO_PRICE_SUMMARY} — you can skip.
+            Logging stays free forever. Optional Pro: {trialLabel}, then {priceSummary} — you can skip.
           </Text>
 
           <Text

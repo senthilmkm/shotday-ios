@@ -98,7 +98,7 @@ export function RefillScreen(): React.ReactElement {
       return;
     }
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-    Alert.alert('Saved', 'Refill tracking is on.');
+    safeGoBack(navigation);
   };
 
   const onToggleRequested = (next: boolean): void => {

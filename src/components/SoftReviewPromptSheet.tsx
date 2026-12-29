@@ -7,6 +7,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useTheme } from '../theme/ThemeProvider';
 
 interface SoftReviewPromptSheetProps {
@@ -30,6 +31,7 @@ export function SoftReviewPromptSheet({
       onRequestClose={onLater}
       accessibilityViewIsModal
     >
+      <GestureHandlerRootView style={styles.modalRoot}>
       <View style={styles.modalRoot}>
         <Pressable
           style={styles.backdrop}
@@ -101,6 +103,7 @@ export function SoftReviewPromptSheet({
           </View>
         </View>
       </View>
+      </GestureHandlerRootView>
     </Modal>
   );
 }

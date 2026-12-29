@@ -19,6 +19,8 @@ import { SmartAlertsSheet } from '../../components/SmartAlertsSheet';
 import { TroughDayRing } from '../../components/TroughDayRing';
 import { TroughDayShareCard } from '../../components/TroughDayShareCard';
 import { QuickLogMicroBar } from '../../components/QuickLogMicroBar';
+import { AnimatedBar } from '../../components/AnimatedBar';
+import { MedicationCurvePreview } from '../../components/MedicationCurvePreview';
 import { buildCsv, buildJson } from '../../domain/export';
 import { buildDataExportHtml, dataExportBaseName } from '../../domain/exportPdf';
 import { shareHtmlAsPdf } from '../../utils/sharePdf';
@@ -49,7 +51,7 @@ import { weightMilestoneSummary } from '../../domain/weight';
 import { summarizeWeeklyProgress } from '../../domain/weeklyProgress';
 import { useProAccess } from '../../hooks/useProAccess';
 import { useShotdayDb } from '../../hooks/useShotdayDb';
-import { PRO_PRICE_SUMMARY } from '../../iap/pricing';
+import { useSubscriptionPricing } from '../../iap/useSubscriptionPricing';
 import { useTheme } from '../../theme/ThemeProvider';
 import type { AppStackParamList } from '../../navigation/AppNavigator';
 import type { MainTabsParamList } from '../../navigation/MainTabs';
@@ -110,6 +112,7 @@ export function HomeScreen(): React.ReactElement {
 
   const [today, setToday] = useState(() => new Date());
   const { hasProAccess, requireProAccess } = useProAccess(today);
+  const { priceSummary, trialLabel } = useSubscriptionPricing();
 
   useEffect(() => {
     const refresh = (): void => setToday(new Date());
@@ -652,16 +655,20 @@ export function HomeScreen(): React.ReactElement {
               accessibilityLabel="View history and calendar"
               accessibilityHint="Opens the calendar timeline and progress charts"
               style={({ pressed }) => [
-                styles.headerIconButton,
+                styles.headerHistoryPill,
                 {
                   backgroundColor: theme.colors.surface,
+                  borderColor: theme.colors.border,
                   borderRadius: 999,
                   opacity: pressed ? 0.6 : 1,
-                  marginRight: hasProAccess ? 8 : 0,
+                  marginRight: hasProAccess ? 4 : 0,
                 },
               ]}
             >
-              <Calendar size={18} color={theme.colors.text} strokeWidth={2} />
+              <Calendar size={15} color={theme.colors.text} strokeWidth={2} />
+              <Text style={[theme.typography.captionMedium, { color: theme.colors.text, marginLeft: 5 }]}>
+                History
+              </Text>
             </Pressable>
             {hasProAccess ? (
               <>
@@ -722,7 +729,7 @@ export function HomeScreen(): React.ReactElement {
           </View>
         </View>
 
-        {showWeightNudge && (
+        {showWeightNudge && nextStep.action !== 'WEIGHT' && (
           <Pressable
             onPress={openWeightSheet}
             accessibilityRole="button"
@@ -799,7 +806,7 @@ export function HomeScreen(): React.ReactElement {
                 {nextStep.cta}
               </Text>
             </Card>
-            {nextStep.action === 'FOOD' ? (
+            {nextStep.action === 'FOOD' && comfortInsight?.kind !== 'FOOD_SNAP' ? (
               <Pressable
                 onPress={() => openFoodLog(nextStep.foodTab ?? 'PROTEIN', { openSnap: true })}
                 hitSlop={10}
@@ -1066,6 +1073,7 @@ export function HomeScreen(): React.ReactElement {
                             ? theme.colors.primary
                             : theme.colors.text,
                         marginLeft: 8,
+                        fontVariant: ['tabular-nums'],
                       },
                     ]}
                   >
@@ -1073,15 +1081,14 @@ export function HomeScreen(): React.ReactElement {
                   </Text>
                 </View>
                 {showBar ? (
-                  <View style={[styles.gaugeBar, { backgroundColor: theme.colors.surfaceMuted, marginTop: 6 }]}>
-                    <View
-                      style={{
-                        width: `${Math.min(100, Math.max(0, guide.progress) * 100)}%`,
-                        height: '100%',
-                        backgroundColor:
-                          guide.state === 'MET' ? theme.colors.success : theme.colors.primary,
-                        borderRadius: 4,
-                      }}
+                  <View style={{ marginTop: 6 }}>
+                    <AnimatedBar
+                      progress={guide.progress}
+                      fillColor={
+                        guide.state === 'MET' ? theme.colors.success : theme.colors.primary
+                      }
+                      trackColor={theme.colors.surfaceMuted}
+                      height={7}
                     />
                   </View>
                 ) : guide.id === 'PROTEIN' ? (
@@ -1113,7 +1120,7 @@ export function HomeScreen(): React.ReactElement {
           <Card
             style={{ marginBottom: theme.spacing.md }}
             onPress={() => navigation.navigate('Paywall')}
-            accessibilityLabel={`Optional Shotday Pro. 7-day free trial, then ${PRO_PRICE_SUMMARY} via Apple.`}
+            accessibilityLabel={`Optional Shotday Pro. ${trialLabel}, then ${priceSummary} via Apple.`}
           >
             <Text style={[theme.typography.captionMedium, { color: theme.colors.primary }]}>
               OPTIONAL · PRO
@@ -1121,11 +1128,14 @@ export function HomeScreen(): React.ReactElement {
             <Text style={[theme.typography.heading, { color: theme.colors.text, marginTop: 4 }]}>
               Want weekly insights & unlimited Food Snap?
             </Text>
-            <Text style={[theme.typography.caption, { color: theme.colors.textMuted, marginTop: 6, lineHeight: 18 }]}>
-              7-day free trial, then {PRO_PRICE_SUMMARY} via Apple. Logging stays free.
+            <View style={{ marginTop: 10 }}>
+              <MedicationCurvePreview compact badge="Pro preview" />
+            </View>
+            <Text style={[theme.typography.caption, { color: theme.colors.textMuted, marginTop: 8, lineHeight: 18 }]}>
+              {trialLabel}, then {priceSummary}. Logging stays free.
             </Text>
             <Text style={[theme.typography.bodyMedium, { color: theme.colors.primary, marginTop: 12 }]}>
-              Start 7-day free trial ›
+              Start {trialLabel} ›
             </Text>
           </Card>
         ) : null}
@@ -1251,6 +1261,14 @@ const styles = StyleSheet.create({
   headerIconButton: {
     width: 36,
     height: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  headerHistoryPill: {
+    height: 36,
+    paddingHorizontal: 12,
+    borderWidth: 1,
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
   },

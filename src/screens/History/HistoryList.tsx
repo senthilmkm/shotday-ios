@@ -2,7 +2,7 @@ import { Sparkles } from 'lucide-react-native';
 import React, { useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useProAccess } from '../../hooks/useProAccess';
-import { PRO_PRICE_SUMMARY } from '../../iap/pricing';
+import { useSubscriptionPricing } from '../../iap/useSubscriptionPricing';
 import { useTheme } from '../../theme/ThemeProvider';
 import type { Theme } from '../../theme/theme';
 import { dayGroupFuelLabel } from './foodTimelineCopy';
@@ -38,11 +38,12 @@ function FreeProExtrasBanner({
   onPress: () => void;
   style?: object;
 }): React.ReactElement {
+  const { priceSummary } = useSubscriptionPricing();
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={`Optional Shotday Pro extras. ${PRO_PRICE_SUMMARY}. Logging stays free. Tap to view subscription.`}
+      accessibilityLabel={`Optional Shotday Pro extras. ${priceSummary}. Logging stays free. Tap to view subscription.`}
       style={({ pressed }) => [
         styles.proBanner,
         {
@@ -60,7 +61,7 @@ function FreeProExtrasBanner({
           OPTIONAL PRO
         </Text>
         <Text style={[theme.typography.caption, { color: theme.colors.textMuted, marginTop: 2 }]}>
-          Levels, alerts & reports — {PRO_PRICE_SUMMARY}. Logging stays free.
+          Levels, alerts & reports — {priceSummary}. Logging stays free.
         </Text>
       </View>
       <Text style={[theme.typography.captionMedium, { color: theme.colors.primary, marginLeft: 6 }]}>

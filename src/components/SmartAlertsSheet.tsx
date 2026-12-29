@@ -19,6 +19,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import type { SmartAlert, SmartAlertAction, SmartAlertIcon } from '../domain/smartAlerts';
 import { useBottomSafePad } from '../hooks/useBottomSafePad';
 import { useTheme } from '../theme/ThemeProvider';
@@ -58,6 +59,7 @@ export function SmartAlertsSheet({
       onRequestClose={onClose}
       accessibilityViewIsModal
     >
+      <GestureHandlerRootView style={styles.modalRoot}>
       <View style={styles.modalRoot}>
         <Pressable
           style={styles.backdrop}
@@ -173,6 +175,7 @@ export function SmartAlertsSheet({
           </ScrollView>
         </View>
       </View>
+      </GestureHandlerRootView>
     </Modal>
   );
 }

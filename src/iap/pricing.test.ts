@@ -3,6 +3,8 @@ import {
   FALLBACK_MONTHLY_USD,
   FALLBACK_YEARLY_PRICE_STRING,
   FALLBACK_YEARLY_USD,
+  formatPriceSummary,
+  GENERIC_PRICE_SUMMARY,
   parsePriceAmount,
   PRO_PRICE_SUMMARY,
   savingsLabelForProducts,
@@ -51,5 +53,21 @@ describe('savingsLabelForProducts', () => {
 
   it('prefers numeric StoreKit prices when provided', () => {
     expect(savingsLabelForProducts('$9.99', '$34.99', 9.99, 34.99)).toBe('Save 71%');
+  });
+});
+
+describe('formatPriceSummary', () => {
+  it('formats live localized prices when available', () => {
+    expect(formatPriceSummary('$9.99', '$29.99')).toBe('$9.99/month or $29.99/year');
+    expect(formatPriceSummary('₺209.99', '₺999.99')).toBe('₺209.99/month or ₺999.99/year');
+  });
+
+  it('handles single-plan availability', () => {
+    expect(formatPriceSummary(null, '$29.99')).toBe('$29.99/year');
+    expect(formatPriceSummary('$9.99', null)).toBe('$9.99/month');
+  });
+
+  it('returns price-agnostic fallback when no live prices are loaded', () => {
+    expect(formatPriceSummary(null, null)).toBe(GENERIC_PRICE_SUMMARY);
   });
 });

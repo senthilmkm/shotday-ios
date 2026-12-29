@@ -14,6 +14,8 @@ import { GestureHandlerRootView, Pressable as GHPressable } from 'react-native-g
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button } from '../../components/Button';
 import { CircleBackButton } from '../../components/CircleBackButton';
+import { MedicationCurvePreview } from '../../components/MedicationCurvePreview';
+import { scheduleTrialDay5Reminder } from '../../notifications/scheduler';
 import { NOT_MEDICAL_ADVICE_SHORT } from '../../copy/disclaimers';
 import {
   MANAGE_SUBSCRIPTIONS_URL,
@@ -33,12 +35,8 @@ import {
   restorePurchases,
   type SubscriptionProduct,
 } from '../../iap/iap';
-import {
-  FALLBACK_MONTHLY_PRICE_STRING,
-  FALLBACK_YEARLY_PRICE_STRING,
-  PRO_PRICE_SUMMARY,
-  savingsLabelForProducts,
-} from '../../iap/pricing';
+import { savingsLabelForProducts } from '../../iap/pricing';
+import { useSubscriptionPricing } from '../../iap/useSubscriptionPricing';
 import { useTheme } from '../../theme/ThemeProvider';
 import { deferPresentation } from '../../utils/deferPresentation';
 import { openExternalUrl } from '../../utils/openExternalUrl';
@@ -157,6 +155,9 @@ export function PaywallScreen(): React.ReactElement {
     const result = await purchaseProduct(selectedId);
     setPurchasing(false);
     if (result.success && result.proUntil) {
+      if (hasIntroTrial) {
+        void scheduleTrialDay5Reminder();
+      }
       const finishing = !db.profile.onboardingComplete;
       updateDb((prev) => ({
         ...prev,
@@ -189,6 +190,9 @@ export function PaywallScreen(): React.ReactElement {
     const result = await restorePurchases();
     setRestoring(false);
     if (result.success && result.proUntil) {
+      if (hasIntroTrial) {
+        void scheduleTrialDay5Reminder();
+      }
       const finishing = !db.profile.onboardingComplete;
       updateDb((prev) => ({
         ...prev,
@@ -230,12 +234,13 @@ export function PaywallScreen(): React.ReactElement {
   const offeringsUnavailable =
     isIapAvailable() && products.length > 0 && products.every((p) => p.isFallback);
   const hasIntroTrial = Boolean(selectedProduct?.introLabel);
+  const { priceSummary } = useSubscriptionPricing();
   const headline = isPro ? 'You’re Pro' : 'Unlock Shotday Pro';
   const description = isPro
     ? 'Thanks for supporting private, ad-free logging.'
     : fromOnboarding
       ? 'Logging stays free. Try Pro free for 7 days — or skip and log your first shot.'
-      : `Logging stays free. Pro adds medication levels, smart alerts, Weekly Progress, a doctor PDF, and unlimited Food Snap — ${APPLE_TRIAL_LABEL}, then ${PRO_PRICE_SUMMARY}.`;
+      : `Logging stays free. Pro adds medication levels, smart alerts, Weekly Progress, a doctor PDF, and unlimited Food Snap — ${APPLE_TRIAL_LABEL}, then ${priceSummary}.`;
 
   const purchaseLabel = purchasing
     ? 'Processing…'
@@ -243,14 +248,16 @@ export function PaywallScreen(): React.ReactElement {
       ? 'Manage subscription'
       : hasIntroTrial
         ? `Start ${selectedProduct?.introLabel ?? '7 days free'} — $0.00 today`
-        : `Subscribe (${selectedProduct?.priceString ?? FALLBACK_YEARLY_PRICE_STRING})`;
+        : selectedProduct?.priceString
+          ? `Subscribe (${selectedProduct.priceString})`
+          : 'Subscribe';
 
   const periodSuffix = selectedProduct?.period === 'YEAR' ? '/year' : '/month';
-  const fallbackPrice =
-    selectedProduct?.period === 'YEAR'
-      ? FALLBACK_YEARLY_PRICE_STRING
-      : FALLBACK_MONTHLY_PRICE_STRING;
-  const priceLabel = `${selectedProduct?.priceString ?? fallbackPrice}${periodSuffix}`;
+  const priceLabel = selectedProduct?.priceString
+    ? `${selectedProduct.priceString}${periodSuffix}`
+    : selectedProduct?.period === 'YEAR'
+      ? 'yearly plan'
+      : 'monthly plan';
   const yearlySavingsLabel = useMemo(() => {
     const monthly = products.find((p) => p.period === 'MONTH');
     const yearly = products.find((p) => p.period === 'YEAR');
@@ -309,6 +316,10 @@ export function PaywallScreen(): React.ReactElement {
             >
               {description}
             </Text>
+
+            <View style={{ marginTop: 14 }}>
+              <MedicationCurvePreview badge="Pro insight" />
+            </View>
           </View>
 
           <View
@@ -376,6 +387,10 @@ export function PaywallScreen(): React.ReactElement {
             >
               {description}
             </Text>
+
+            <View style={{ marginTop: 14 }}>
+              <MedicationCurvePreview badge="Pro insight" />
+            </View>
 
             <Text
               style={[
@@ -450,18 +465,30 @@ export function PaywallScreen(): React.ReactElement {
                   ]}
                 >
                   <View style={{ flex: 1 }}>
-                    <Text style={[theme.typography.bodyMedium, { color: theme.colors.text }]}>
-                      {p.title}
+                    <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
+                      <Text style={[theme.typography.bodyMedium, { color: theme.colors.text }]}>
+                        {p.title}
+                      </Text>
                       {p.period === 'YEAR' && (
-                        <Text
-                          style={[theme.typography.captionMedium, { color: theme.colors.success }]}
+                        <View
+                          style={{
+                            backgroundColor: theme.colors.success + '1F',
+                            paddingHorizontal: 7,
+                            paddingVertical: 2,
+                            borderRadius: theme.radii.full,
+                          }}
                         >
-                          {yearlySavingsLabel
-                            ? `  · ${yearlySavingsLabel}`
-                            : '  · best value'}
-                        </Text>
+                          <Text
+                            style={[
+                              theme.typography.captionMedium,
+                              { color: theme.colors.success, fontSize: 10 },
+                            ]}
+                          >
+                            {yearlySavingsLabel ? `BEST VALUE · ${yearlySavingsLabel}` : 'BEST VALUE'}
+                          </Text>
+                        </View>
                       )}
-                    </Text>
+                    </View>
                     <Text
                       style={[
                         theme.typography.caption,
@@ -475,7 +502,7 @@ export function PaywallScreen(): React.ReactElement {
                   <Text
                     style={[
                       theme.typography.bodyMedium,
-                      { color: theme.colors.primary, fontWeight: '700' },
+                      { color: theme.colors.primary, fontWeight: '700', fontVariant: ['tabular-nums'] },
                     ]}
                   >
                     {p.priceString}
@@ -495,6 +522,32 @@ export function PaywallScreen(): React.ReactElement {
                   Couldn’t load plans. Tap to try again.
                 </Text>
               </Pressable>
+            )}
+
+            {hasIntroTrial && (
+              <View
+                style={[
+                  styles.trialTimeline,
+                  {
+                    backgroundColor: theme.colors.surfaceMuted,
+                    borderColor: theme.colors.border,
+                    borderRadius: theme.radii.md,
+                  },
+                ]}
+              >
+                <Text style={[theme.typography.captionMedium, { color: theme.colors.primary }]}>
+                  HOW YOUR FREE TRIAL WORKS
+                </Text>
+                <Text style={[theme.typography.caption, { color: theme.colors.text, marginTop: 4 }]}>
+                  · Today: Full Pro unlocked ($0.00 charged)
+                </Text>
+                <Text style={[theme.typography.caption, { color: theme.colors.text, marginTop: 2 }]}>
+                  · Day 5: Friendly reminder before your trial ends
+                </Text>
+                <Text style={[theme.typography.caption, { color: theme.colors.textMuted, marginTop: 2 }]}>
+                  · Day 7: Auto-renews at {priceLabel} — cancel anytime in Apple ID
+                </Text>
+              </View>
             )}
 
             <Text
@@ -559,6 +612,32 @@ export function PaywallScreen(): React.ReactElement {
               </Pressable>
             </View>
 
+            {hasIntroTrial && (
+              <View
+                style={[
+                  styles.trialTimeline,
+                  {
+                    backgroundColor: theme.colors.surfaceMuted,
+                    borderColor: theme.colors.border,
+                    borderRadius: theme.radii.md,
+                  },
+                ]}
+              >
+                <Text style={[theme.typography.captionMedium, { color: theme.colors.primary }]}>
+                  HOW YOUR FREE TRIAL WORKS
+                </Text>
+                <Text style={[theme.typography.caption, { color: theme.colors.text, marginTop: 4 }]}>
+                  · Today: Full Pro unlocked ($0.00 charged)
+                </Text>
+                <Text style={[theme.typography.caption, { color: theme.colors.text, marginTop: 2 }]}>
+                  · Day 5: Friendly reminder before your trial ends
+                </Text>
+                <Text style={[theme.typography.caption, { color: theme.colors.textMuted, marginTop: 2 }]}>
+                  · Day 7: Auto-renews at {priceLabel} — cancel anytime in Apple ID
+                </Text>
+              </View>
+            )}
+
             <Text
               style={[
                 theme.typography.caption,
@@ -573,6 +652,32 @@ export function PaywallScreen(): React.ReactElement {
             >
               {SUBSCRIPTION_DISCLOSURE}
             </Text>
+            {hasIntroTrial && (
+              <View
+                style={[
+                  styles.trialTimeline,
+                  {
+                    backgroundColor: theme.colors.surfaceMuted,
+                    borderColor: theme.colors.border,
+                    borderRadius: theme.radii.md,
+                  },
+                ]}
+              >
+                <Text style={[theme.typography.captionMedium, { color: theme.colors.primary }]}>
+                  HOW YOUR FREE TRIAL WORKS
+                </Text>
+                <Text style={[theme.typography.caption, { color: theme.colors.text, marginTop: 4 }]}>
+                  · Today: Full Pro unlocked ($0.00 charged)
+                </Text>
+                <Text style={[theme.typography.caption, { color: theme.colors.text, marginTop: 2 }]}>
+                  · Day 5: Friendly reminder before your trial ends
+                </Text>
+                <Text style={[theme.typography.caption, { color: theme.colors.textMuted, marginTop: 2 }]}>
+                  · Day 7: Auto-renews at {priceLabel} — cancel anytime in Apple ID
+                </Text>
+              </View>
+            )}
+
             <Text
               style={[
                 theme.typography.caption,
@@ -682,6 +787,12 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     paddingHorizontal: 12,
     marginBottom: 8,
+  },
+  trialTimeline: {
+    borderWidth: 1,
+    padding: 12,
+    marginTop: 6,
+    marginBottom: 4,
   },
   linkRow: {
     flexDirection: 'row',

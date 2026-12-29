@@ -17,7 +17,7 @@ import { generateMedicationCurve } from '../../domain/medicationLevel';
 import type { AppStackParamList } from '../../navigation/AppNavigator';
 import { Lock } from 'lucide-react-native';
 import { useProAccess } from '../../hooks/useProAccess';
-import { PRO_PRICE_SUMMARY } from '../../iap/pricing';
+import { useSubscriptionPricing } from '../../iap/useSubscriptionPricing';
 import { useTheme } from '../../theme/ThemeProvider';
 import { ZONE_SHORT_LABEL } from './timeline';
 import {
@@ -64,6 +64,7 @@ export function HistoryCharts({ db }: HistoryChartsProps): React.ReactElement {
   const theme = useTheme();
   const navigation = useNavigation<Nav>();
   const { hasProAccess, requireProAccess } = useProAccess();
+  const { priceSummary } = useSubscriptionPricing();
   const today = useMemo(() => new Date(), []);
 
   // ─── Medication levels curve (30-day window) ────────────
@@ -273,14 +274,14 @@ export function HistoryCharts({ db }: HistoryChartsProps): React.ReactElement {
         >
           <ChartCard
             title="Active Medication Level (mg)"
-            takeaway={`Subscribe (${PRO_PRICE_SUMMARY}) to see estimated medication levels and a 7-day forecast. Shot history stays free.`}
+            takeaway={`Subscribe (${priceSummary}) to see estimated medication levels and a 7-day forecast. Shot history stays free.`}
             emptyMessage={null}
             theme={theme}
           >
             <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 4 }}>
               <Lock size={15} color={theme.colors.primary} style={{ marginRight: 6 }} />
               <Text style={[theme.typography.captionMedium, { color: theme.colors.primary }]}>
-                Subscribe to unlock — {PRO_PRICE_SUMMARY} ›
+                Subscribe to unlock — {priceSummary} ›
               </Text>
             </View>
           </ChartCard>

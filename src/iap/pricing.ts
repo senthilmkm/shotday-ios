@@ -19,6 +19,23 @@ export const FALLBACK_YEARLY_PRICE_STRING = `$${FALLBACK_YEARLY_USD.toFixed(2)}`
  */
 export const PRO_PRICE_SUMMARY = `${FALLBACK_MONTHLY_PRICE_STRING}/month or ${FALLBACK_YEARLY_PRICE_STRING}/year`;
 
+export const GENERIC_PRICE_SUMMARY = 'monthly or annual plans via Apple';
+
+/**
+ * Formats a localized price summary from live StoreKit products
+ * (e.g. "$9.99/month or $29.99/year" or "₺209.99/month or ₺999.99/year").
+ * Returns `GENERIC_PRICE_SUMMARY` when live prices are unavailable.
+ */
+export function formatPriceSummary(
+  monthlyPriceString?: string | null,
+  yearlyPriceString?: string | null,
+): string {
+  const parts: string[] = [];
+  if (monthlyPriceString) parts.push(`${monthlyPriceString}/month`);
+  if (yearlyPriceString) parts.push(`${yearlyPriceString}/year`);
+  return parts.length > 0 ? parts.join(' or ') : GENERIC_PRICE_SUMMARY;
+}
+
 /** Parse a display price like "$9.99" / "US$34.99" into a number. */
 export function parsePriceAmount(priceString: string): number | null {
   const cleaned = priceString.replace(/,/g, '');

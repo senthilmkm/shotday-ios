@@ -13,6 +13,7 @@
 // that their pen literally cannot deliver. Don't merge them again.
 
 import type { DoseRung, DrugFamily, LadderId } from '../types/domain';
+import { calendarDaysBetween } from './dateMath';
 
 /** Ozempic — type 2 diabetes indication. Top dose is 2.0 mg. */
 export const OZEMPIC_LADDER: DoseRung[] = [
@@ -132,8 +133,10 @@ export function daysUntilEligibleToBump(
   now: Date,
   intervalDays: number = STANDARD_ESCALATION_INTERVAL_DAYS,
 ): number {
-  const elapsedMs = now.getTime() - startedAt.getTime();
-  const elapsedDays = Math.floor(elapsedMs / (1000 * 60 * 60 * 24));
+  if (!Number.isFinite(startedAt.getTime()) || !Number.isFinite(now.getTime())) {
+    return intervalDays;
+  }
+  const elapsedDays = calendarDaysBetween(startedAt, now);
   if (elapsedDays < 0) return intervalDays;
   return Math.max(0, intervalDays - elapsedDays);
 }

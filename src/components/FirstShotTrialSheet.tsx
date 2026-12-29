@@ -3,7 +3,7 @@ import React from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { APPLE_TRIAL_LABEL } from '../domain/entitlement';
-import { PRO_PRICE_SUMMARY } from '../iap/pricing';
+import { useSubscriptionPricing } from '../iap/useSubscriptionPricing';
 import { useTheme } from '../theme/ThemeProvider';
 import { Button } from './Button';
 
@@ -23,6 +23,7 @@ export function FirstShotTrialSheet({
   onStartTrial,
 }: FirstShotTrialSheetProps): React.ReactElement {
   const theme = useTheme();
+  const { priceSummary, trialLabel } = useSubscriptionPricing();
 
   return (
     <Modal
@@ -97,7 +98,7 @@ export function FirstShotTrialSheet({
               },
             ]}
           >
-            Then {PRO_PRICE_SUMMARY} via Apple. Cancel anytime. Or tap Not now.
+            {trialLabel}, then {priceSummary}. Cancel anytime. Or tap Not now.
           </Text>
         </View>
       </View>

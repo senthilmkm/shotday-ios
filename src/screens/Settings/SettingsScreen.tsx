@@ -26,6 +26,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { Button } from '../../components/Button';
 import { Chip } from '../../components/Chip';
 import { DateTimePickerSheet } from '../../components/DateTimePickerSheet';
@@ -48,7 +49,7 @@ import { shareTextFile } from '../../utils/shareTextFile';
 import { proteinTargetGrams } from '../../domain/protein';
 import { isInQuietHours } from '../../notifications/schedule';
 import { restorePurchases } from '../../iap/iap';
-import { PRO_PRICE_SUMMARY } from '../../iap/pricing';
+import { useSubscriptionPricing } from '../../iap/useSubscriptionPricing';
 import {
   cancelAllShotdayNotifications,
   ensureNotificationPermission,
@@ -148,6 +149,7 @@ export function SettingsScreen(): React.ReactElement {
   const sheetBottomPad = useBottomSafePad(20);
   const { db, updateDb, resetDb } = useShotdayDb();
   const { openPaywall } = useProAccess();
+  const { priceSummary, trialLabel } = useSubscriptionPricing();
   const profile = db.profile;
   const appVersionLabel = resolveAppVersion();
   const appBuildLabel = resolveAppBuild();
@@ -505,7 +507,7 @@ export function SettingsScreen(): React.ReactElement {
                 {labelForEntitlement(ent)}
               </Text>
               <Text style={[theme.typography.caption, { color: theme.colors.textMuted, marginTop: 2 }]}>
-                {sublabelForEntitlement(ent)}
+                {sublabelForEntitlement(ent, priceSummary, trialLabel)}
               </Text>
             </View>
             <Text style={[theme.typography.bodyMedium, { color: theme.colors.primary }]}>
@@ -1248,6 +1250,7 @@ export function SettingsScreen(): React.ReactElement {
         visible={drugSheetOpen}
         onRequestClose={() => setDrugSheetOpen(false)}
       >
+        <GestureHandlerRootView style={styles.flex}>
         <KeyboardAvoidingView
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
           style={styles.modalRoot}
@@ -1342,6 +1345,7 @@ export function SettingsScreen(): React.ReactElement {
             />
           </View>
         </KeyboardAvoidingView>
+        </GestureHandlerRootView>
       </Modal>
 
       {/* ─── Weight-edit sheet ──────────────────────────── */}
@@ -1351,6 +1355,7 @@ export function SettingsScreen(): React.ReactElement {
         visible={weightSheetOpen}
         onRequestClose={() => setWeightSheetOpen(false)}
       >
+        <GestureHandlerRootView style={styles.flex}>
         <KeyboardAvoidingView
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
           style={styles.modalRoot}
@@ -1444,6 +1449,7 @@ export function SettingsScreen(): React.ReactElement {
             />
           </View>
         </KeyboardAvoidingView>
+        </GestureHandlerRootView>
       </Modal>
 
       {/* ─── Daily calorie goal sheet ───────────────────── */}
@@ -1453,6 +1459,7 @@ export function SettingsScreen(): React.ReactElement {
         visible={calorieGoalSheetOpen}
         onRequestClose={() => setCalorieGoalSheetOpen(false)}
       >
+        <GestureHandlerRootView style={styles.flex}>
         <KeyboardAvoidingView
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
           style={styles.modalRoot}
@@ -1577,6 +1584,7 @@ export function SettingsScreen(): React.ReactElement {
             />
           </View>
         </KeyboardAvoidingView>
+        </GestureHandlerRootView>
       </Modal>
 
       {/* ─── Daily fiber goal sheet ─────────────────────── */}
@@ -1586,6 +1594,7 @@ export function SettingsScreen(): React.ReactElement {
         visible={fiberGoalSheetOpen}
         onRequestClose={() => setFiberGoalSheetOpen(false)}
       >
+        <GestureHandlerRootView style={styles.flex}>
         <KeyboardAvoidingView
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
           style={styles.modalRoot}
@@ -1710,6 +1719,7 @@ export function SettingsScreen(): React.ReactElement {
             />
           </View>
         </KeyboardAvoidingView>
+        </GestureHandlerRootView>
       </Modal>
 
       <FoodSnapAIConsentModal
@@ -1834,10 +1844,14 @@ function labelForEntitlement(ent: string): string {
   return ent === 'PRO' ? 'Shotday Pro' : 'Free logging';
 }
 
-function sublabelForEntitlement(ent: string): string {
+function sublabelForEntitlement(
+  ent: string,
+  priceSummary: string,
+  trialLabel: string,
+): string {
   return ent === 'PRO'
     ? 'Insights, alerts, reports, and unlimited Food Snap are active'
-    : `Logging, 1 Food Snap, and calorie/fiber goals stay free. Pro adds levels, alerts, Weekly Progress, doctor PDF, and unlimited Food Snap — 7-day trial, then ${PRO_PRICE_SUMMARY}`;
+    : `Logging, 1 Food Snap, and calorie/fiber goals stay free. Pro adds levels, alerts, Weekly Progress, doctor PDF, and unlimited Food Snap — ${trialLabel}, then ${priceSummary}`;
 }
 
 const styles = StyleSheet.create({

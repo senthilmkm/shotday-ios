@@ -8,6 +8,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   buildTroughDayShareText,
@@ -54,6 +55,7 @@ export function TroughDayShareCard({
       presentationStyle="pageSheet"
       onRequestClose={onClose}
     >
+      <GestureHandlerRootView style={styles.flex}>
       <SafeAreaView style={[styles.flex, { backgroundColor: theme.colors.bg }]}>
         <View style={[styles.headerRow, { paddingHorizontal: theme.spacing.lg }]}>
           <Text style={[theme.typography.heading, { color: theme.colors.text, flex: 1 }]}>
@@ -150,6 +152,7 @@ export function TroughDayShareCard({
           </View>
         </View>
       </SafeAreaView>
+      </GestureHandlerRootView>
     </Modal>
   );
 }

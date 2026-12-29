@@ -4,7 +4,7 @@ import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import * as Haptics from 'expo-haptics';
 import React, { useMemo, useState } from 'react';
-import { Alert, Dimensions, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button } from '../../components/Button';
 import { DateTimePickerSheet } from '../../components/DateTimePickerSheet';
@@ -80,8 +80,8 @@ export function BodyDiagramScreen({ onLogged }: BodyDiagramScreenProps): React.R
   const [pickerOpen, setPickerOpen] = useState<boolean>(false);
   const takenAt = customTakenAt ?? new Date();
 
-  const window = Dimensions.get('window');
-  const svgHeight = Math.min(Math.max(window.height - 360, 340), 500);
+  const { height: windowHeight } = useWindowDimensions();
+  const svgHeight = Math.min(Math.max(windowHeight - 360, 260), 500);
   const svgWidth = svgHeight / 2;
 
   const last = useMemo(() => lastUsedZone(db.injections), [db.injections]);

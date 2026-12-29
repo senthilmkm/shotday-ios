@@ -1,4 +1,5 @@
 import * as Haptics from 'expo-haptics';
+import { LinearGradient } from 'expo-linear-gradient';
 import React, { useEffect } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, {
@@ -68,11 +69,13 @@ export function TroughDayRing({
   );
 
   const body = (
-    <View
+    <LinearGradient
+      colors={[accent + '14', theme.colors.surface]}
+      start={{ x: 0.5, y: 0 }}
+      end={{ x: 0.5, y: 0.65 }}
       style={[
         styles.card,
         {
-          backgroundColor: theme.colors.surface,
           borderColor: accent + '55',
           borderRadius: theme.radii.xl,
           marginBottom: onPress ? 0 : 14,
@@ -128,6 +131,7 @@ export function TroughDayRing({
                 fontSize: state.isTroughDay ? 22 : 18,
                 textAlign: 'center',
                 marginTop: 2,
+                fontVariant: ['tabular-nums'],
               },
             ]}
           >
@@ -165,7 +169,7 @@ export function TroughDayRing({
         {state.insight}
       </Text>
 
-    </View>
+    </LinearGradient>
   );
 
   const shareBtn = onShare ? (
